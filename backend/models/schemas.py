@@ -1,0 +1,45 @@
+"""
+Pydantic 모델 정의
+- 앱 항목, 페이지 설정, API 응답 스키마
+"""
+from pydantic import BaseModel
+from typing import Optional
+
+
+class AppItem(BaseModel):
+    """앱 카드 하나의 데이터 모델"""
+    id: str
+    title: str
+    description: str
+    icon: str = "📦"
+    category: str = "기타"
+    status: str = "placeholder"  # "ready" | "placeholder"
+    type: str = "web"            # "web" (향후 확장 가능)
+    path: Optional[str] = None
+    open_mode: str = "iframe"    # "iframe" | "newtab"
+    size: str = "medium"         # "large" | "medium" | "small"
+    color_accent: str = "#6366f1"
+    preview_image: Optional[str] = None
+    order: int = 0
+
+
+class PagesConfig(BaseModel):
+    """페이지네이션 설정"""
+    cards_per_page: int = 9
+    grid_columns: int = 3
+
+
+class AppsConfig(BaseModel):
+    """apps.json 전체 구조"""
+    apps: list[AppItem] = []
+    pages_config: PagesConfig = PagesConfig()
+
+
+class PageResponse(BaseModel):
+    """페이지네이션 API 응답"""
+    apps: list[AppItem]
+    total: int
+    page: int
+    per_page: int
+    total_pages: int
+    category: str

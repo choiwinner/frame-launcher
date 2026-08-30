@@ -1,0 +1,98 @@
+{
+    "apps": [
+        {
+            "id": "socket-simulator",
+            "title": "소켓 접촉 시뮬레이터",
+            "description": "Latch/HeatSink 통합 소켓 접촉 시뮬레이션 도구. 다이얼 값과 오프셋을 조절하여 소켓 접촉 상태를 실시간으로 확인합니다.",
+            "icon": "🔧",
+            "category": "시뮬레이션",
+            "status": "ready",
+            "type": "web",
+            "path": "/apps/socket-simulator/",
+            "open_mode": "iframe",
+            "size": "large",
+            "color_accent": "#1565C0",
+            "preview_image": null,
+            "order": 1
+        },
+        {
+            "id": "sample-notes",
+            "title": "메모장",
+            "description": "마크다운 지원 메모 앱. 간단한 메모를 작성하고 로컬 스토리지에 저장합니다.",
+            "icon": "📝",
+            "category": "도구",
+            "status": "ready",
+            "type": "web",
+            "path": "/apps/sample-notes/",
+            "open_mode": "iframe",
+            "size": "medium",
+            "color_accent": "#4CAF50",
+            "preview_image": null,
+            "order": 2
+        },
+        {
+            "id": "sample-dashboard",
+            "title": "대시보드",
+            "description": "실시간 데이터 모니터링 대시보드. 차트와 그래프를 통해 데이터를 시각화합니다.",
+            "icon": "📊",
+            "category": "분석",
+            "status": "placeholder",
+            "type": "web",
+            "path": null,
+            "open_mode": "iframe",
+            "size": "large",
+            "color_accent": "#8b5cf6",
+            "preview_image": null,
+            "order": 3
+        },
+        {
+            "id": "sample-editor",
+            "title": "코드 에디터",
+            "description": "웹 기반 코드 편집기. 구문 강조와 자동 완성을 지원합니다.",
+            "icon": "✏️",
+            "category": "개발",
+            "status": "placeholder",
+            "type": "web",
+            "path": null,
+            "open_mode": "iframe",
+            "size": "medium",
+            "color_accent": "#f59e0b",
+            "preview_image": null,
+            "order": 4
+        },
+        {
+            "id": "sample-gallery",
+            "title": "이미지 갤러리",
+            "description": "이미지 관리 및 뷰어. 드래그 앤 드롭으로 이미지를 업로드하고 관리합니다.",
+            "icon": "🖼️",
+            "category": "도구",
+            "status": "placeholder",
+            "type": "web",
+            "path": null,
+            "open_mode": "iframe",
+            "size": "medium",
+            "color_accent": "#ec4899",
+            "preview_image": null,
+            "order": 5
+        },
+        {
+            "id": "sample-api-tester",
+            "title": "API 테스터",
+            "description": "REST API 테스트 도구. GET/POST/PUT/DELETE 요청을 보내고 응답을 확인합니다.",
+            "icon": "🔗",
+            "category": "개발",
+            "status": "placeholder",
+            "type": "web",
+            "path": null,
+            "open_mode": "iframe",
+            "size": "medium",
+            "color_accent": "#14b8a6",
+            "preview_image": null,
+            "order": 6
+        }
+    ],
+    "pages_config": {
+        "cards_per_page": 9,
+        "grid_columns": 3
+    }
+}

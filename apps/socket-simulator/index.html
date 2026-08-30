@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>소켓 접촉 시뮬레이터</title>
+    <link rel="stylesheet" href="css/simulator.css">
+</head>
+<body>
+    <div class="simulator-layout">
+        <!-- 좌측 제어 패널 -->
+        <aside class="control-panel">
+            <!-- 모드 전환 -->
+            <div class="mode-switcher">
+                <button class="mode-btn active" id="btn-latch">Latch (Dial)</button>
+                <button class="mode-btn" id="btn-heatsink">HeatSink</button>
+            </div>
+
+            <!-- ==================== LATCH 모드 ==================== -->
+            <div id="latch-panel">
+                <!-- 레시피 선택 -->
+                <div class="section">
+                    <div class="section-title">레시피 선택 (Recipes)</div>
+                    <div class="recipe-grid">
+                        <div class="recipe-item">
+                            <label class="recipe-label">Rubber Socket</label>
+                            <select class="recipe-select" id="recipe-rubber-latch">
+                                <option value="">사용자 입력</option>
+                                <option value="HBM3E">HBM3E</option>
+                                <option value="HBM4">HBM4</option>
+                                <option value="HBM4E">HBM4E</option>
+                            </select>
+                        </div>
+                        <div class="recipe-item">
+                            <label class="recipe-label">Dial Offset</label>
+                            <select class="recipe-select" id="recipe-offset-latch">
+                                <option value="">사용자 입력</option>
+                                <option value="HBM3E Latch">HBM3E Latch</option>
+                                <option value="HBM4 Latch">HBM4 Latch</option>
+                            </select>
+                        </div>
+                        <div class="recipe-item">
+                            <label class="recipe-label">MPGA Socket</label>
+                            <select class="recipe-select" id="recipe-mpga-latch">
+                                <option value="">사용자 입력</option>
+                                <option value="HBM3E">HBM3E</option>
+                                <option value="HBM4">HBM4</option>
+                                <option value="HBM4E">HBM4E</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 입력 파라미터 -->
+                <div class="section">
+                    <div class="section-title">입력 파라미터 (Inputs)</div>
+                    <div class="input-row">
+                        <label class="input-label">Rubber 최대 높이 (S_max)</label>
+                        <input type="range" class="input-slider" id="latch-slider-s_max">
+                        <input type="number" class="input-number" id="latch-input-s_max">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">Rubber Hard Stop (S_hard)</label>
+                        <input type="range" class="input-slider" id="latch-slider-s_hard">
+                        <input type="number" class="input-number" id="latch-input-s_hard">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">MPGA Socket 높이 (M_h)</label>
+                        <input type="range" class="input-slider" id="latch-slider-d_h">
+                        <input type="number" class="input-number" id="latch-input-d_h">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">Dial 값 (Dial)</label>
+                        <input type="range" class="input-slider" id="latch-slider-dial_val">
+                        <input type="number" class="input-number" id="latch-input-dial_val">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">Dial Offset (Offset)</label>
+                        <input type="range" class="input-slider" id="latch-slider-dial_offset">
+                        <input type="number" class="input-number" id="latch-input-dial_offset">
+                    </div>
+                </div>
+
+                <!-- 연산 결과 -->
+                <div class="section">
+                    <div class="section-title">연산 결과 (Outputs)</div>
+                    <div class="output-item highlight" id="latch-res-space">실제 내부 공간 (Space): 0.00 mm</div>
+                    <div class="output-item" id="latch-res-val1">1) Hard Stop + MPGA Socket (최소 허용치): 0.00 mm</div>
+                    <div class="output-status" id="latch-res-status" style="color: #388E3C;">결과: Pass</div>
+                    <div class="output-item" id="latch-res-compression">Rubber Socket 압축량: 0.00 mm</div>
+                    <div class="output-item" id="latch-res-gap"></div>
+                </div>
+            </div>
+
+            <!-- ==================== HEATSINK 모드 ==================== -->
+            <div id="heatsink-panel" style="display:none;">
+                <!-- 레시피 선택 -->
+                <div class="section">
+                    <div class="section-title">레시피 선택 (Recipes)</div>
+                    <div class="recipe-grid">
+                        <div class="recipe-item">
+                            <label class="recipe-label">Rubber Socket</label>
+                            <select class="recipe-select" id="recipe-rubber-heatsink">
+                                <option value="">사용자 입력</option>
+                                <option value="HBM3E">HBM3E</option>
+                                <option value="HBM4">HBM4</option>
+                                <option value="HBM4E">HBM4E</option>
+                            </select>
+                        </div>
+                        <div class="recipe-item">
+                            <label class="recipe-label" style="color:#64748b;">PCB Type</label>
+                            <select class="recipe-select" disabled>
+                                <option>선택 안 함</option>
+                            </select>
+                        </div>
+                        <div class="recipe-item">
+                            <label class="recipe-label">MPGA Socket</label>
+                            <select class="recipe-select" id="recipe-mpga-heatsink">
+                                <option value="">사용자 입력</option>
+                                <option value="HBM3E">HBM3E</option>
+                                <option value="HBM4">HBM4</option>
+                                <option value="HBM4E">HBM4E</option>
+                            </select>
+                        </div>
+                        <div class="recipe-item">
+                            <label class="recipe-label" style="color:#64748b;">Guide Type</label>
+                            <select class="recipe-select" disabled>
+                                <option>선택 안 함</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 입력 파라미터 -->
+                <div class="section">
+                    <div class="section-title">입력 파라미터 (Inputs)</div>
+                    <div class="input-row">
+                        <label class="input-label">Rubber 최대 높이 (S_max)</label>
+                        <input type="range" class="input-slider" id="heatsink-slider-s_max">
+                        <input type="number" class="input-number" id="heatsink-input-s_max">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">Rubber Hard Stop (S_hard)</label>
+                        <input type="range" class="input-slider" id="heatsink-slider-s_hard">
+                        <input type="number" class="input-number" id="heatsink-input-s_hard">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">MPGA Socket 높이 (M_h)</label>
+                        <input type="range" class="input-slider" id="heatsink-slider-d_h">
+                        <input type="number" class="input-number" id="heatsink-input-d_h">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">Socket Guide 높이 (G_h)</label>
+                        <input type="range" class="input-slider" id="heatsink-slider-g_h">
+                        <input type="number" class="input-number" id="heatsink-input-g_h">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">Insert 높이 (I_h)</label>
+                        <input type="range" class="input-slider" id="heatsink-slider-i_h">
+                        <input type="number" class="input-number" id="heatsink-input-i_h">
+                    </div>
+                    <div class="input-row">
+                        <label class="input-label">Heatsink 홈 깊이</label>
+                        <input type="range" class="input-slider" id="heatsink-slider-h_g">
+                        <input type="number" class="input-number" id="heatsink-input-h_g">
+                    </div>
+                </div>
+
+                <!-- 연산 결과 -->
+                <div class="section">
+                    <div class="section-title">연산 결과 (Outputs)</div>
+                    <div class="output-item" id="heatsink-res-val1">1) Hard Stop + MPGA Socket (최소 허용치): 0.00 mm</div>
+                    <div class="output-item" id="heatsink-res-val2">2) Guide + Insert + Groove (목표치): 0.00 mm</div>
+                    <div class="output-status" id="heatsink-res-status" style="color: #388E3C;">결과: Pass</div>
+                    <div class="output-item" id="heatsink-res-compression">Rubber Socket 압축 길이: 0.00 mm</div>
+                    <div class="output-item" id="heatsink-res-gap"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 우측 캔버스 -->
+        <main class="canvas-panel">
+            <canvas id="sim-canvas"></canvas>
+        </main>
+    </div>
+
+    <script type="module" src="js/simulator.js"></script>
+</body>
+</html>

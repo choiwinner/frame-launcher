@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>메모장</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; overflow: hidden; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 헤더 */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            background: #1e293b;
+            border-bottom: 1px solid rgba(148,163,184,0.1);
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .header-icon { font-size: 1.4rem; }
+        .header-title { font-size: 1rem; font-weight: 600; }
+        .header-actions { display: flex; gap: 8px; }
+        .btn {
+            padding: 7px 16px;
+            border: 1px solid rgba(148,163,184,0.15);
+            border-radius: 8px;
+            background: transparent;
+            color: #94a3b8;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:hover { background: rgba(99,102,241,0.1); color: #e2e8f0; border-color: rgba(99,102,241,0.3); }
+        .btn-primary { background: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.3); color: #818cf8; }
+        .btn-danger { border-color: rgba(239,68,68,0.3); color: #f87171; }
+        .btn-danger:hover { background: rgba(239,68,68,0.1); }
+
+        /* 메모 목록 사이드바 */
+        .app-layout { display: flex; flex: 1; overflow: hidden; }
+        .sidebar {
+            width: 260px;
+            background: #1e293b;
+            border-right: 1px solid rgba(148,163,184,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        .sidebar-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(148,163,184,0.08);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .note-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(148,163,184,0.05);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .note-item:hover { background: rgba(99,102,241,0.06); }
+        .note-item.active { background: rgba(99,102,241,0.1); border-left: 3px solid #6366f1; }
+        .note-item-title { font-size: 0.88rem; font-weight: 600; color: #e2e8f0; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .note-item-date { font-size: 0.72rem; color: #64748b; }
+
+        /* 에디터 영역 */
+        .editor-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .editor-title-input {
+            padding: 16px 24px;
+            border: none;
+            border-bottom: 1px solid rgba(148,163,184,0.08);
+            background: transparent;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            outline: none;
+        }
+        .editor-title-input::placeholder { color: #475569; }
+        .editor-textarea {
+            flex: 1;
+            padding: 20px 24px;
+            border: none;
+            background: transparent;
+            color: #cbd5e1;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.92rem;
+            line-height: 1.8;
+            resize: none;
+            outline: none;
+        }
+        .editor-textarea::placeholder { color: #475569; }
+
+        /* 저장 알림 */
+        .save-indicator {
+            padding: 6px 14px;
+            font-size: 0.72rem;
+            color: #64748b;
+            border-top: 1px solid rgba(148,163,184,0.05);
+            text-align: right;
+        }
+        .save-indicator.saved { color: #4ade80; }
+
+        /* 빈 상태 */
+        .empty-editor {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+            color: #475569;
+        }
+        .empty-editor-icon { font-size: 3rem; opacity: 0.5; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-left">
+            <span class="header-icon">📝</span>
+            <span class="header-title">메모장</span>
+        </div>
+        <div class="header-actions">
+            <button class="btn btn-primary" id="btn-new">+ 새 메모</button>
+            <button class="btn btn-danger" id="btn-delete" style="display:none;">삭제</button>
+        </div>
+    </header>
+
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">메모 목록</div>
+            <div id="note-list"></div>
+        </aside>
+
+        <main class="editor-area" id="editor-area">
+            <div class="empty-editor" id="empty-state">
+                <div class="empty-editor-icon">📝</div>
+                <div>새 메모를 작성하거나 기존 메모를 선택하세요</div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // 간단한 메모 앱 (localStorage 저장)
+        class NotesApp {
+            constructor() {
+                this.notes = JSON.parse(localStorage.getItem('frame-launcher-notes') || '[]');
+                this.currentNoteId = null;
+                this.noteList = document.getElementById('note-list');
+                this.editorArea = document.getElementById('editor-area');
+                this.emptyState = document.getElementById('empty-state');
+                this.btnNew = document.getElementById('btn-new');
+                this.btnDelete = document.getElementById('btn-delete');
+
+                this.btnNew.addEventListener('click', () => this.createNote());
+                this.btnDelete.addEventListener('click', () => this.deleteNote());
+                this.renderList();
+            }
+
+            save() {
+                localStorage.setItem('frame-launcher-notes', JSON.stringify(this.notes));
+            }
+
+            createNote() {
+                const note = {
+                    id: Date.now().toString(),
+                    title: '',
+                    content: '',
+                    date: new Date().toLocaleString('ko-KR')
+                };
+                this.notes.unshift(note);
+                this.save();
+                this.renderList();
+                this.openNote(note.id);
+            }
+
+            deleteNote() {
+                if (!this.currentNoteId) return;
+                this.notes = this.notes.filter(n => n.id !== this.currentNoteId);
+                this.currentNoteId = null;
+                this.save();
+                this.renderList();
+                this.showEmpty();
+            }
+
+            openNote(id) {
+                this.currentNoteId = id;
+                const note = this.notes.find(n => n.id === id);
+                if (!note) return;
+
+                this.btnDelete.style.display = 'inline-flex';
+                this.editorArea.innerHTML = `
+                    <input class="editor-title-input" placeholder="제목을 입력하세요..." value="${this.escapeHtml(note.title)}" id="edit-title">
+                    <textarea class="editor-textarea" placeholder="내용을 입력하세요..." id="edit-content">${this.escapeHtml(note.content)}</textarea>
+                    <div class="save-indicator" id="save-indicator">자동 저장됨</div>
+                `;
+
+                const titleInput = document.getElementById('edit-title');
+                const contentArea = document.getElementById('edit-content');
+                const indicator = document.getElementById('save-indicator');
+
+                let saveTimer;
+                const autoSave = () => {
+                    clearTimeout(saveTimer);
+                    indicator.textContent = '저장 중...';
+                    indicator.classList.remove('saved');
+                    saveTimer = setTimeout(() => {
+                        note.title = titleInput.value;
+                        note.content = contentArea.value;
+                        note.date = new Date().toLocaleString('ko-KR');
+                        this.save();
+                        this.renderList();
+                        indicator.textContent = '✓ 저장됨';
+                        indicator.classList.add('saved');
+                    }, 500);
+                };
+
+                titleInput.addEventListener('input', autoSave);
+                contentArea.addEventListener('input', autoSave);
+                titleInput.focus();
+
+                // 사이드바 활성 표시
+                this.noteList.querySelectorAll('.note-item').forEach(el => {
+                    el.classList.toggle('active', el.dataset.id === id);
+                });
+            }
+
+            showEmpty() {
+                this.btnDelete.style.display = 'none';
+                this.editorArea.innerHTML = `
+                    <div class="empty-editor">
+                        <div class="empty-editor-icon">📝</div>
+                        <div>새 메모를 작성하거나 기존 메모를 선택하세요</div>
+                    </div>
+                `;
+            }
+
+            renderList() {
+                this.noteList.innerHTML = '';
+                this.notes.forEach(note => {
+                    const el = document.createElement('div');
+                    el.className = `note-item ${note.id === this.currentNoteId ? 'active' : ''}`;
+                    el.dataset.id = note.id;
+                    el.innerHTML = `
+                        <div class="note-item-title">${this.escapeHtml(note.title || '제목 없음')}</div>
+                        <div class="note-item-date">${note.date}</div>
+                    `;
+                    el.addEventListener('click', () => this.openNote(note.id));
+                    this.noteList.appendChild(el);
+                });
+            }
+
+            escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            }
+        }
+
+        new NotesApp();
+    </script>
+</body>
+</html>

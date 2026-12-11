@@ -4,26 +4,44 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>소켓 접촉 시뮬레이터</title>
-    <link rel="stylesheet" href="css/simulator.css">
+    <link rel="stylesheet" href="css/simulator.css?v=5">
+    <!-- Three.js 로컬 ES Module Import Map (100% 오프라인 지원) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "./vendor/three/three.module.js",
+            "three/addons/": "./vendor/three/addons/"
+        }
+    }
+    </script>
 </head>
 <body>
     <div class="simulator-layout">
         <!-- 좌측 제어 패널 -->
         <aside class="control-panel">
             <!-- 모드 전환 -->
-            <div class="mode-switcher">
-                <button class="mode-btn active" id="btn-latch">Latch (Dial)</button>
-                <button class="mode-btn" id="btn-heatsink">HeatSink</button>
+            <div class="mode-switcher" role="tablist" aria-label="소켓 모드 선택">
+                <button type="button" class="mode-btn active" id="btn-latch" role="tab" aria-selected="true">
+                    <span class="mode-dot mode-dot-latch"></span>
+                    Latch (Dial)
+                </button>
+                <button type="button" class="mode-btn" id="btn-heatsink" role="tab" aria-selected="false">
+                    <span class="mode-dot mode-dot-heatsink"></span>
+                    HeatSink
+                </button>
             </div>
 
             <!-- ==================== LATCH 모드 ==================== -->
-            <div id="latch-panel">
+            <div id="latch-panel" class="mode-panel">
                 <!-- 레시피 선택 -->
-                <div class="section">
-                    <div class="section-title">레시피 선택 (Recipes)</div>
+                <section class="section">
+                    <div class="section-header">
+                        <span class="section-title">레시피 선택</span>
+                        <span class="section-badge">Recipes</span>
+                    </div>
                     <div class="recipe-grid">
                         <div class="recipe-item">
-                            <label class="recipe-label">Rubber Socket</label>
+                            <label class="recipe-label" for="recipe-rubber-latch">Rubber Socket</label>
                             <select class="recipe-select" id="recipe-rubber-latch">
                                 <option value="">사용자 입력</option>
                                 <option value="HBM3E">HBM3E</option>
@@ -32,15 +50,15 @@
                             </select>
                         </div>
                         <div class="recipe-item">
-                            <label class="recipe-label">Dial Offset</label>
+                            <label class="recipe-label" for="recipe-offset-latch">Dial Offset</label>
                             <select class="recipe-select" id="recipe-offset-latch">
                                 <option value="">사용자 입력</option>
                                 <option value="HBM3E Latch">HBM3E Latch</option>
                                 <option value="HBM4 Latch">HBM4 Latch</option>
                             </select>
                         </div>
-                        <div class="recipe-item">
-                            <label class="recipe-label">MPGA Socket</label>
+                        <div class="recipe-item recipe-item-full">
+                            <label class="recipe-label" for="recipe-mpga-latch">MPGA Socket</label>
                             <select class="recipe-select" id="recipe-mpga-latch">
                                 <option value="">사용자 입력</option>
                                 <option value="HBM3E">HBM3E</option>
@@ -49,57 +67,126 @@
                             </select>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 <!-- 입력 파라미터 -->
-                <div class="section">
-                    <div class="section-title">입력 파라미터 (Inputs)</div>
-                    <div class="input-row">
-                        <label class="input-label">Rubber 최대 높이 (S_max)</label>
-                        <input type="range" class="input-slider" id="latch-slider-s_max">
-                        <input type="number" class="input-number" id="latch-input-s_max">
+                <section class="section">
+                    <div class="section-header">
+                        <span class="section-title">입력 파라미터</span>
+                        <span class="section-badge">Inputs (mm)</span>
                     </div>
-                    <div class="input-row">
-                        <label class="input-label">Rubber Hard Stop (S_hard)</label>
-                        <input type="range" class="input-slider" id="latch-slider-s_hard">
-                        <input type="number" class="input-number" id="latch-input-s_hard">
+                    <div class="input-list">
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="latch-input-s_max">
+                                    Rubber 최대 높이 <span class="param-code">S_max</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="latch-input-s_max">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="latch-slider-s_max" aria-label="Rubber 최대 높이">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="latch-input-s_hard">
+                                    Rubber Hard Stop <span class="param-code">S_hard</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="latch-input-s_hard">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="latch-slider-s_hard" aria-label="Rubber Hard Stop">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="latch-input-d_h">
+                                    MPGA Socket 높이 <span class="param-code">M_h</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="latch-input-d_h">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="latch-slider-d_h" aria-label="MPGA Socket 높이">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="latch-input-dial_val">
+                                    Dial 값 <span class="param-code">Dial</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="latch-input-dial_val">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="latch-slider-dial_val" aria-label="Dial 값">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="latch-input-dial_offset">
+                                    Dial Offset <span class="param-code">Offset</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="latch-input-dial_offset">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="latch-slider-dial_offset" aria-label="Dial Offset">
+                        </div>
                     </div>
-                    <div class="input-row">
-                        <label class="input-label">MPGA Socket 높이 (M_h)</label>
-                        <input type="range" class="input-slider" id="latch-slider-d_h">
-                        <input type="number" class="input-number" id="latch-input-d_h">
-                    </div>
-                    <div class="input-row">
-                        <label class="input-label">Dial 값 (Dial)</label>
-                        <input type="range" class="input-slider" id="latch-slider-dial_val">
-                        <input type="number" class="input-number" id="latch-input-dial_val">
-                    </div>
-                    <div class="input-row">
-                        <label class="input-label">Dial Offset (Offset)</label>
-                        <input type="range" class="input-slider" id="latch-slider-dial_offset">
-                        <input type="number" class="input-number" id="latch-input-dial_offset">
-                    </div>
-                </div>
+                </section>
 
                 <!-- 연산 결과 -->
-                <div class="section">
-                    <div class="section-title">연산 결과 (Outputs)</div>
-                    <div class="output-item highlight" id="latch-res-space">실제 내부 공간 (Space): 0.00 mm</div>
-                    <div class="output-item" id="latch-res-val1">1) Hard Stop + MPGA Socket (최소 허용치): 0.00 mm</div>
-                    <div class="output-status" id="latch-res-status" style="color: #388E3C;">결과: Pass</div>
-                    <div class="output-item" id="latch-res-compression">Rubber Socket 압축량: 0.00 mm</div>
-                    <div class="output-item" id="latch-res-gap"></div>
-                </div>
+                <section class="section">
+                    <div class="section-header">
+                        <span class="section-title">연산 결과</span>
+                        <span class="section-badge">Outputs</span>
+                    </div>
+                    <div class="status-banner status-pass" id="latch-status-banner">
+                        <span class="status-banner-label">판정 결과</span>
+                        <strong class="status-banner-value" id="latch-res-status">Pass</strong>
+                    </div>
+                    <div class="metric-grid">
+                        <div class="metric-card metric-accent">
+                            <span class="metric-label">실제 내부 공간 (Space)</span>
+                            <strong class="metric-value" id="latch-res-space">0.00 mm</strong>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-label">최소 허용치 (Hard+MPGA)</span>
+                            <strong class="metric-value" id="latch-res-val1">0.00 mm</strong>
+                        </div>
+                    </div>
+                    <div class="compression-box">
+                        <div class="compression-row">
+                            <span class="compression-label">Rubber Socket 압축량</span>
+                            <strong class="compression-value" id="latch-res-compression">0.00 mm</strong>
+                        </div>
+                        <div class="compression-bar">
+                            <div class="compression-fill" id="latch-comp-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="alert-box" id="latch-res-gap" hidden></div>
+                </section>
             </div>
 
             <!-- ==================== HEATSINK 모드 ==================== -->
-            <div id="heatsink-panel" style="display:none;">
+            <div id="heatsink-panel" class="mode-panel" style="display:none;">
                 <!-- 레시피 선택 -->
-                <div class="section">
-                    <div class="section-title">레시피 선택 (Recipes)</div>
+                <section class="section">
+                    <div class="section-header">
+                        <span class="section-title">레시피 선택</span>
+                        <span class="section-badge">Recipes</span>
+                    </div>
                     <div class="recipe-grid">
                         <div class="recipe-item">
-                            <label class="recipe-label">Rubber Socket</label>
+                            <label class="recipe-label" for="recipe-rubber-heatsink">Rubber Socket</label>
                             <select class="recipe-select" id="recipe-rubber-heatsink">
                                 <option value="">사용자 입력</option>
                                 <option value="HBM3E">HBM3E</option>
@@ -108,13 +195,13 @@
                             </select>
                         </div>
                         <div class="recipe-item">
-                            <label class="recipe-label" style="color:#64748b;">PCB Type</label>
+                            <label class="recipe-label label-muted">PCB Type</label>
                             <select class="recipe-select" disabled>
                                 <option>선택 안 함</option>
                             </select>
                         </div>
                         <div class="recipe-item">
-                            <label class="recipe-label">MPGA Socket</label>
+                            <label class="recipe-label" for="recipe-mpga-heatsink">MPGA Socket</label>
                             <select class="recipe-select" id="recipe-mpga-heatsink">
                                 <option value="">사용자 입력</option>
                                 <option value="HBM3E">HBM3E</option>
@@ -123,67 +210,237 @@
                             </select>
                         </div>
                         <div class="recipe-item">
-                            <label class="recipe-label" style="color:#64748b;">Guide Type</label>
+                            <label class="recipe-label label-muted">Guide Type</label>
                             <select class="recipe-select" disabled>
                                 <option>선택 안 함</option>
                             </select>
                         </div>
                     </div>
-                </div>
+                </section>
 
                 <!-- 입력 파라미터 -->
-                <div class="section">
-                    <div class="section-title">입력 파라미터 (Inputs)</div>
-                    <div class="input-row">
-                        <label class="input-label">Rubber 최대 높이 (S_max)</label>
-                        <input type="range" class="input-slider" id="heatsink-slider-s_max">
-                        <input type="number" class="input-number" id="heatsink-input-s_max">
+                <section class="section">
+                    <div class="section-header">
+                        <span class="section-title">입력 파라미터</span>
+                        <span class="section-badge">Inputs (mm)</span>
                     </div>
-                    <div class="input-row">
-                        <label class="input-label">Rubber Hard Stop (S_hard)</label>
-                        <input type="range" class="input-slider" id="heatsink-slider-s_hard">
-                        <input type="number" class="input-number" id="heatsink-input-s_hard">
+                    <div class="input-list">
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="heatsink-input-s_max">
+                                    Rubber 최대 높이 <span class="param-code">S_max</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="heatsink-input-s_max">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="heatsink-slider-s_max" aria-label="Rubber 최대 높이">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="heatsink-input-s_hard">
+                                    Rubber Hard Stop <span class="param-code">S_hard</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="heatsink-input-s_hard">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="heatsink-slider-s_hard" aria-label="Rubber Hard Stop">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="heatsink-input-d_h">
+                                    MPGA Socket 높이 <span class="param-code">M_h</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="heatsink-input-d_h">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="heatsink-slider-d_h" aria-label="MPGA Socket 높이">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="heatsink-input-g_h">
+                                    Socket Guide 높이 <span class="param-code">G_h</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="heatsink-input-g_h">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="heatsink-slider-g_h" aria-label="Socket Guide 높이">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="heatsink-input-i_h">
+                                    Insert 높이 <span class="param-code">I_h</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="heatsink-input-i_h">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="heatsink-slider-i_h" aria-label="Insert 높이">
+                        </div>
+
+                        <div class="input-group">
+                            <div class="input-header">
+                                <label class="input-label" for="heatsink-input-h_g">
+                                    Heatsink 홈 깊이 <span class="param-code">Groove</span>
+                                </label>
+                                <div class="input-number-wrap">
+                                    <input type="number" class="input-number" id="heatsink-input-h_g">
+                                    <span class="input-unit">mm</span>
+                                </div>
+                            </div>
+                            <input type="range" class="input-slider" id="heatsink-slider-h_g" aria-label="Heatsink 홈 깊이">
+                        </div>
                     </div>
-                    <div class="input-row">
-                        <label class="input-label">MPGA Socket 높이 (M_h)</label>
-                        <input type="range" class="input-slider" id="heatsink-slider-d_h">
-                        <input type="number" class="input-number" id="heatsink-input-d_h">
-                    </div>
-                    <div class="input-row">
-                        <label class="input-label">Socket Guide 높이 (G_h)</label>
-                        <input type="range" class="input-slider" id="heatsink-slider-g_h">
-                        <input type="number" class="input-number" id="heatsink-input-g_h">
-                    </div>
-                    <div class="input-row">
-                        <label class="input-label">Insert 높이 (I_h)</label>
-                        <input type="range" class="input-slider" id="heatsink-slider-i_h">
-                        <input type="number" class="input-number" id="heatsink-input-i_h">
-                    </div>
-                    <div class="input-row">
-                        <label class="input-label">Heatsink 홈 깊이</label>
-                        <input type="range" class="input-slider" id="heatsink-slider-h_g">
-                        <input type="number" class="input-number" id="heatsink-input-h_g">
-                    </div>
-                </div>
+                </section>
 
                 <!-- 연산 결과 -->
-                <div class="section">
-                    <div class="section-title">연산 결과 (Outputs)</div>
-                    <div class="output-item" id="heatsink-res-val1">1) Hard Stop + MPGA Socket (최소 허용치): 0.00 mm</div>
-                    <div class="output-item" id="heatsink-res-val2">2) Guide + Insert + Groove (목표치): 0.00 mm</div>
-                    <div class="output-status" id="heatsink-res-status" style="color: #388E3C;">결과: Pass</div>
-                    <div class="output-item" id="heatsink-res-compression">Rubber Socket 압축 길이: 0.00 mm</div>
-                    <div class="output-item" id="heatsink-res-gap"></div>
-                </div>
+                <section class="section">
+                    <div class="section-header">
+                        <span class="section-title">연산 결과</span>
+                        <span class="section-badge">Outputs</span>
+                    </div>
+                    <div class="status-banner status-pass" id="heatsink-status-banner">
+                        <span class="status-banner-label">판정 결과</span>
+                        <strong class="status-banner-value" id="heatsink-res-status">Pass</strong>
+                    </div>
+                    <div class="metric-grid">
+                        <div class="metric-card metric-accent">
+                            <span class="metric-label">목표치 (G+I+Groove)</span>
+                            <strong class="metric-value" id="heatsink-res-val2">0.00 mm</strong>
+                        </div>
+                        <div class="metric-card">
+                            <span class="metric-label">최소 허용치 (Hard+MPGA)</span>
+                            <strong class="metric-value" id="heatsink-res-val1">0.00 mm</strong>
+                        </div>
+                    </div>
+                    <div class="compression-box">
+                        <div class="compression-row">
+                            <span class="compression-label">Rubber Socket 압축 길이</span>
+                            <strong class="compression-value" id="heatsink-res-compression">0.00 mm</strong>
+                        </div>
+                        <div class="compression-bar">
+                            <div class="compression-fill" id="heatsink-comp-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="alert-box" id="heatsink-res-gap" hidden></div>
+                </section>
             </div>
         </aside>
 
-        <!-- 우측 캔버스 -->
+        <!-- 우측 3D / 2D 시각화 뷰포트 -->
         <main class="canvas-panel">
-            <canvas id="sim-canvas"></canvas>
+            <!-- Three.js 3D 캔버스 컨테이너 (3D 뷰 전환 시 표시) -->
+            <div id="three-container" class="viewport-layer" hidden></div>
+            <!-- 2D 단면도 캔버스 (기본 뷰) -->
+            <canvas id="sim-canvas" class="viewport-layer"></canvas>
+
+            <!-- 상단 좌측: 뷰 모드 & 3D 카메라/단면 컨트롤 HUD -->
+            <div class="viewport-toolbar">
+                <div class="seg-group" role="group" aria-label="렌더링 모드 전환">
+                    <button type="button" class="seg-btn active" id="btn-view-2d">📐 2D 단면도</button>
+                    <button type="button" class="seg-btn" id="btn-view-3d">🧊 3D 뷰</button>
+                </div>
+
+                <div class="three-controls" id="three-controls" hidden>
+                    <div class="seg-group" role="group" aria-label="3D 표시 방식">
+                        <button type="button" class="seg-btn active" data-style="cutaway" title="앞면 절개 단면 보기">단면</button>
+                        <button type="button" class="seg-btn" data-style="xray" title="하우징 반투명 투시">투시</button>
+                        <button type="button" class="seg-btn" data-style="solid" title="전체 조립 형상">전체</button>
+                    </div>
+                    <div class="seg-group" role="group" aria-label="카메라 각도">
+                        <button type="button" class="seg-btn active" data-camera="iso">입체</button>
+                        <button type="button" class="seg-btn" data-camera="front">정면</button>
+                        <button type="button" class="seg-btn" data-camera="side">측면</button>
+                        <button type="button" class="seg-btn" data-camera="top">상단</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 좌측 하단 고정 HUD 스택 (Rubber Socket 압축량 + 다이얼 게이지) -->
+            <div class="viewport-bottom-left">
+                <!-- 핵심 지표: Rubber Socket 압축량 고정 HUD (Latch / HeatSink 공통) -->
+                <section class="compression-hud status-pass" id="compression-hud" aria-label="Rubber Socket 압축량">
+                    <div class="comp-hud-header">
+                        <span class="comp-hud-label">RUBBER SOCKET 압축량</span>
+                        <span class="comp-hud-badge" id="hud-comp-status">Pass</span>
+                    </div>
+                    <div class="comp-hud-main">
+                        <strong class="comp-hud-val" id="hud-comp-val">0.15 <small>mm</small></strong>
+                        <span class="comp-hud-max" id="hud-comp-max">최대 0.15 mm</span>
+                    </div>
+                    <div class="comp-hud-bar">
+                        <div class="comp-hud-fill" id="hud-comp-fill" style="width: 100%;"></div>
+                    </div>
+                    <div class="comp-hud-meta">
+                        <span id="hud-comp-height">현재 높이 0.40 mm</span>
+                        <span class="comp-hud-pct" id="hud-comp-pct">100%</span>
+                    </div>
+                    <div class="comp-hud-alert" id="hud-comp-alert" hidden></div>
+                </section>
+
+                <!-- 다이얼 게이지 HUD (Latch 모드 전용) -->
+                <div class="dial-gauge-hud" id="dial-gauge-hud">
+                    <svg class="dial-svg" viewBox="0 0 120 120" aria-hidden="true">
+                        <circle cx="60" cy="60" r="52" class="dial-ring-bg"></circle>
+                        <circle cx="60" cy="60" r="46" class="dial-face"></circle>
+                        <g id="dial-ticks"></g>
+                        <g id="dial-needle" transform="rotate(0 60 60)">
+                            <line x1="60" y1="60" x2="60" y2="20" class="dial-needle-line"></line>
+                            <polygon points="60,15 56,24 64,24" class="dial-needle-tip"></polygon>
+                        </g>
+                        <circle cx="60" cy="60" r="5" class="dial-center-cap"></circle>
+                    </svg>
+                    <div class="dial-readout">
+                        <span class="dial-readout-label">DIAL GAUGE</span>
+                        <strong class="dial-readout-val" id="hud-dial-val">10.00 mm</strong>
+                        <span class="dial-readout-sub" id="hud-space-val">Space 10.40 mm</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 우측 상단: 크고 선명한 소켓 범례 HUD -->
+            <aside class="legend-card" id="legend-card" aria-label="소켓 범례">
+                <div class="legend-header">
+                    <div class="legend-title-wrap">
+                        <span class="legend-icon">💡</span>
+                        <h2 class="legend-title" id="legend-title">다이얼식 소켓 범례</h2>
+                    </div>
+                    <button type="button" class="legend-toggle" id="legend-toggle" title="범례 접기/펼치기" aria-expanded="true">−</button>
+                </div>
+                <div class="legend-body" id="legend-body">
+                    <ul class="legend-list" id="legend-list">
+                        <!-- JS로 동적 렌더링 -->
+                    </ul>
+                    <div class="legend-formula" id="legend-formula">
+                        내부 공간(Space) = Dial + Dial Offset
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 하단 중앙: 실시간 치수 비교 HUD -->
+            <div class="dimension-hud" id="dimension-hud">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+
+            <!-- 우측 하단: 3D 조작 힌트 -->
+            <div class="viewport-hint" id="viewport-hint" hidden>
+                좌클릭 드래그: 회전 · 휠: 줌 · 우클릭 드래그: 이동
+            </div>
         </main>
     </div>
 
-    <script type="module" src="js/simulator.js"></script>
+    <script type="module" src="js/simulator.js?v=6"></script>
 </body>
 </html>

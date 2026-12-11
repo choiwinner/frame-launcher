@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDN RLC 등가 모델러</title>
+    <style>
+        :root {
+            --bg-bar: #0b1120;
+            --bg-frame: #0f172a;
+            --border: rgba(148, 163, 184, 0.16);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent: #38bdf8;
+            --accent-bg: rgba(56, 189, 248, 0.16);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg-frame);
+            color: var(--text-primary);
+            font-family: 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, -apple-system, sans-serif;
+        }
+
+        .hub-layout {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* 상단 슬림 탭 바 */
+        .hub-topbar {
+            height: 44px;
+            min-height: 44px;
+            padding: 0 14px;
+            background: var(--bg-bar);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .hub-tabs {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .hub-tabs::-webkit-scrollbar {
+            display: none;
+        }
+
+        .hub-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 13px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.18s ease;
+        }
+
+        .hub-tab:hover {
+            color: var(--text-primary);
+            background: rgba(148, 163, 184, 0.1);
+        }
+
+        .hub-tab.active {
+            color: var(--accent);
+            background: var(--accent-bg);
+            border-color: rgba(56, 189, 248, 0.45);
+        }
+
+        .tab-badge {
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.2);
+            color: #7dd3fc;
+        }
+
+        .hub-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .hub-hint {
+            font-size: 0.74rem;
+            color: #64748b;
+            white-space: nowrap;
+        }
+
+        .hub-open-btn {
+            padding: 5px 10px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: rgba(30, 41, 59, 0.6);
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .hub-open-btn:hover {
+            color: var(--text-primary);
+            border-color: rgba(148, 163, 184, 0.35);
+        }
+
+        /* 탭 콘텐츠 프레임 영역 */
+        .hub-frames {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: var(--bg-frame);
+        }
+
+        .hub-frame {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: var(--bg-frame);
+        }
+
+        .hub-frame[hidden] {
+            display: none;
+        }
+
+        @media (max-width: 780px) {
+            .hub-hint {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="hub-layout">
+        <header class="hub-topbar">
+            <nav class="hub-tabs" role="tablist" aria-label="PDN 모델러 선택">
+                <button type="button" class="hub-tab active" data-tab="model-b" role="tab" aria-selected="true">
+                    ⚡ 모델 B · Π 다단 래더 <span class="tab-badge">권장</span>
+                </button>
+                <button type="button" class="hub-tab" data-tab="model-a" role="tab" aria-selected="false">
+                    🔌 모델 A · 병렬 3-Branch
+                </button>
+                <button type="button" class="hub-tab" data-tab="demo" role="tab" aria-selected="false">
+                    🎬 ADS Z(2,2) 데모
+                </button>
+            </nav>
+            <div class="hub-actions">
+                <span class="hub-hint">파일 첨부 불가 시 [메모장 텍스트 붙여넣기] 사용</span>
+                <button type="button" class="hub-open-btn" id="btn-open-current" title="현재 탭을 새 창으로 열기">
+                    ↗ 현재 탭 새 창
+                </button>
+            </div>
+        </header>
+
+        <main class="hub-frames">
+            <iframe
+                id="frame-model-b"
+                class="hub-frame"
+                src="./pdn_pi_ladder_modeler_b.html"
+                data-src="./pdn_pi_ladder_modeler_b.html"
+                title="PDN 모델 B (Π 다단 래더)"
+            ></iframe>
+            <iframe
+                id="frame-model-a"
+                class="hub-frame"
+                data-src="./pdn_pi_ladder_modeler_a.html"
+                title="PDN 모델 A (병렬 3-Branch)"
+                hidden
+            ></iframe>
+            <iframe
+                id="frame-demo"
+                class="hub-frame"
+                data-src="./demo_ads_z22_walkthrough.html"
+                title="ADS Z(2,2) 인터랙티브 데모"
+                hidden
+            ></iframe>
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            const tabs = Array.from(document.querySelectorAll('.hub-tab'));
+            const frameMap = {
+                'model-b': document.getElementById('frame-model-b'),
+                'model-a': document.getElementById('frame-model-a'),
+                'demo': document.getElementById('frame-demo')
+            };
+            let activeTab = 'model-b';
+
+            function switchTab(tabKey) {
+                if (!frameMap[tabKey]) return;
+                activeTab = tabKey;
+
+                tabs.forEach((btn) => {
+                    const isActive = btn.dataset.tab === tabKey;
+                    btn.classList.toggle('active', isActive);
+                    btn.setAttribute('aria-selected', String(isActive));
+                });
+
+                Object.entries(frameMap).forEach(([key, iframe]) => {
+                    if (key === tabKey) {
+                        // 최초 방문 시 지연 로드 후 상태 유지
+                        if (!iframe.getAttribute('src')) {
+                            iframe.setAttribute('src', iframe.dataset.src);
+                        }
+                        iframe.hidden = false;
+                    } else {
+                        iframe.hidden = true;
+                    }
+                });
+            }
+
+            tabs.forEach((btn) => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            document.getElementById('btn-open-current').addEventListener('click', () => {
+                const iframe = frameMap[activeTab];
+                if (iframe && iframe.dataset.src) {
+                    window.open(iframe.dataset.src, '_blank', 'noopener,noreferrer');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,3209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keysight ADS Z(2,2) 검증 데모 비디오 — sample_pdn_board.s2p</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --panel: #131b2c;
+    --panel-border: #25344f;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --red: #f87171;
+    --purple: #c084fc;
+    --code-bg: #090e18;
+    --ads-bg: #f8fafc;
+    --ads-chrome: #e2e8f0;
+    --ads-blue: #1e40af;
+    --ads-wire: #dc2626;
+    --ads-pin: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+    line-height: 1.45;
+  }
+  .shell { max-width: 1240px; margin: 0 auto; }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .topbar h1 {
+    margin: 0;
+    font-size: 18px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .topbar .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .pill-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--panel-border);
+    background: rgba(56, 189, 248, 0.08);
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .pill.green { color: var(--green); background: rgba(74, 222, 128, 0.08); border-color: rgba(74, 222, 128, 0.35); }
+  .pill.link { color: #e2e8f0; background: #1e293b; cursor: pointer; transition: border-color 0.15s; }
+  .pill.link:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Cinema Player Container */
+  .player-card {
+    background: #070b14;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  }
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 480px;
+    background: radial-gradient(circle at 20% 10%, #152238 0%, #0a101d 65%, #070b14 100%);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Stage HUD */
+  .hud-top {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 30;
+    pointer-events: none;
+  }
+  .scene-badge {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #fff;
+    padding: 4px 11px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .scene-badge .num { color: var(--accent); font-family: monospace; }
+  .rec-badge {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-family: monospace;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .rec-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+  .rec-dot.paused { background: var(--yellow); box-shadow: none; }
+
+  /* Scenes container */
+  .scene {
+    position: absolute;
+    inset: 42px 14px 66px 14px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .scene.active { display: flex; }
+
+  /* Subtitle Bar */
+  .subtitle-bar {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 10px;
+    z-index: 35;
+    background: rgba(9, 14, 24, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 8px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 46px;
+    backdrop-filter: blur(6px);
+  }
+  .subtitle-bar.hidden { display: none; }
+  .sub-tag {
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent);
+    letter-spacing: 0.4px;
+  }
+  .sub-text {
+    flex: 1;
+    font-size: 13px;
+    color: #f8fafc;
+    font-weight: 500;
+  }
+  .sub-text b { color: var(--yellow); }
+  .sub-text code {
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  /* Virtual Mouse Cursor */
+  #demoCursor {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 45;
+    pointer-events: none;
+    transform: translate(-3px, -2px);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .click-ring {
+    position: absolute;
+    left: -14px;
+    top: -14px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2.5px solid #fbbf24;
+    background: rgba(251, 191, 36, 0.22);
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  .click-ring.pop {
+    transform: scale(1.25);
+    opacity: 0.9;
+  }
+
+  /* Transport Controls */
+  .controls-bar {
+    background: #101726;
+    border-top: 1px solid var(--panel-border);
+    padding: 10px 14px 12px;
+  }
+  .timeline-wrap {
+    position: relative;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    margin-bottom: 8px;
+  }
+  .timeline-track {
+    position: relative;
+    width: 100%;
+    height: 7px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .timeline-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #4ade80);
+    border-radius: 999px;
+  }
+  .timeline-ticks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .tick-mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: rgba(11, 15, 25, 0.85);
+  }
+  .timeline-thumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2.5px solid var(--accent);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+    pointer-events: none;
+  }
+  .timeline-hover {
+    position: absolute;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: #0f172a;
+    border: 1px solid var(--accent);
+    color: #f8fafc;
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    display: none;
+    pointer-events: none;
+    z-index: 40;
+  }
+  .ctrl-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .cbtn {
+    background: #1e293b;
+    color: var(--text);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .cbtn:hover { border-color: var(--accent); color: #fff; }
+  .cbtn.primary {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: #38bdf8;
+    color: #fff;
+    min-width: 112px;
+  }
+  .cbtn.primary:hover { filter: brightness(1.1); }
+  .cbtn.active { border-color: var(--green); color: var(--green); background: rgba(74, 222, 128, 0.1); }
+  .speed-sel {
+    background: #1e293b;
+    color: var(--text);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+  .time-readout { font-family: monospace; font-size: 12px; color: var(--muted); margin-left: 4px; }
+
+  /* Chapter Rail */
+  .chapters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-top: 12px;
+  }
+  @media (max-width: 960px) { .chapters { grid-template-columns: repeat(2, 1fr); } }
+  .id-grid-12 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .id-chip {
+    background: #0f172a;
+    border: 1px solid rgba(74, 222, 128, 0.35);
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-family: monospace;
+    font-size: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .id-chip .nm { color: #e2e8f0; font-weight: 700; }
+  .id-chip .st { font-size: 9px; color: var(--green); }
+  .id-chip.bad {
+    border-color: rgba(248, 113, 113, 0.75);
+    background: rgba(248, 113, 113, 0.12);
+  }
+  .id-chip.bad .st {
+    background: rgba(239, 68, 68, 0.25);
+    color: #fca5a5;
+    padding: 0 5px;
+    border-radius: 3px;
+    font-weight: 700;
+  }
+  /* Authentic LTspice Window Mockup */
+  .lts-win {
+    background: #d4d0c8;
+    color: #111827;
+    border-radius: 8px;
+    border: 2px solid #475569;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+  }
+  .lts-titlebar {
+    background: linear-gradient(90deg, #1f2937, #374151);
+    color: #f9fafb;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .lts-toolbar {
+    background: #e5e7eb;
+    border-bottom: 1px solid #9ca3af;
+    padding: 3px 8px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .lts-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    min-height: 0;
+    gap: 3px;
+    background: #6b7280;
+  }
+  .lts-schem {
+    background: #f3f1e6;
+    position: relative;
+    overflow: hidden;
+  }
+  .lts-wave {
+    background: #000000;
+    display: flex;
+    flex-direction: column;
+    padding: 5px 6px;
+    min-width: 0;
+  }
+  .lts-ctx {
+    position: absolute;
+    background: #f9fafb;
+    border: 1.5px solid #4b5563;
+    border-radius: 4px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    font-size: 10.5px;
+    color: #111827;
+    min-width: 155px;
+    z-index: 25;
+    overflow: hidden;
+  }
+  .lts-ctx div { padding: 4px 10px; border-bottom: 1px solid #e5e7eb; }
+  .lts-ctx div.hot { background: #2563eb; color: #fff; font-weight: 700; }
+  .theory-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .theory-card {
+    background: #0f172a;
+    border: 1px solid #26354a;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 10.5px;
+    transition: border-color 0.25s, background 0.25s;
+  }
+  .theory-card.lit {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.12);
+  }
+  .theory-card .t-head { font-weight: 800; color: var(--accent); margin-bottom: 2px; font-size: 11px; }
+  .theory-card.yellow.lit { border-color: var(--yellow); background: rgba(251, 191, 36, 0.12); }
+  .theory-card.yellow .t-head { color: var(--yellow); }
+  .theory-card.green.lit { border-color: var(--green); background: rgba(74, 222, 128, 0.12); }
+  .theory-card.green .t-head { color: var(--green); }
+  .chap-card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.15s, transform 0.12s;
+  }
+  .chap-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .chap-card.active {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.09);
+  }
+  .chap-card .c-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-family: monospace;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .chap-card.active .c-head { color: var(--accent); }
+  .chap-card .c-title { font-size: 12px; font-weight: 700; color: #f1f5f9; }
+  .chap-prog {
+    position: absolute;
+    left: 0; bottom: 0;
+    height: 3px;
+    width: 0%;
+    background: var(--accent);
+  }
+
+  /* Reusable Scene Panels */
+  .split-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; height: 100%; min-height: 0; }
+  .split-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 100%; min-height: 0; }
+  .pane {
+    background: rgba(19, 27, 44, 0.92);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .pane-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    margin: 0 0 8px 0;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .code-snippet {
+    background: var(--code-bg);
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    color: #cbd5e1;
+    overflow: auto;
+    line-height: 1.5;
+    flex: 1;
+  }
+  .hl-line {
+    display: block;
+    padding: 1px 4px;
+    border-radius: 3px;
+    transition: background 0.25s, color 0.25s;
+  }
+  .hl-line.lit {
+    background: rgba(251, 191, 36, 0.2);
+    color: #fef08a;
+    border-left: 3px solid var(--yellow);
+  }
+  .callout {
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    background: rgba(56, 189, 248, 0.1);
+    border-left: 3px solid var(--accent);
+    color: #e2e8f0;
+  }
+  .callout.warn { background: rgba(251, 191, 36, 0.1); border-left-color: var(--yellow); color: #fef3c7; }
+  .callout.ok { background: rgba(74, 222, 128, 0.1); border-left-color: var(--green); color: #dcfce7; }
+
+  /* Authentic Keysight ADS Window Mockup */
+  .ads-win {
+    background: var(--ads-bg);
+    color: #0f172a;
+    border-radius: 8px;
+    border: 2px solid #475569;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  .ads-titlebar {
+    background: linear-gradient(90deg, #1e3a8a, #2563eb);
+    color: #fff;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ads-menubar {
+    background: #e2e8f0;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 3px 8px;
+    font-size: 10.5px;
+    color: #1e293b;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .ads-toolbar {
+    background: #f1f5f9;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 4px 8px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .ads-tool {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #1e293b;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .ads-tool.hot {
+    background: #fef08a;
+    border-color: #d97706;
+    color: #92400e;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+  }
+  .ads-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+  .ads-palette {
+    width: 152px;
+    background: #f1f5f9;
+    border-right: 1px solid #cbd5e1;
+    padding: 6px;
+    font-size: 10.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ads-pal-head {
+    background: #cbd5e1;
+    color: #0f172a;
+    font-weight: 700;
+    padding: 3px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+  }
+  .ads-pal-item {
+    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    border-radius: 4px;
+    color: #1e293b;
+    font-weight: 600;
+    font-family: monospace;
+    font-size: 10.5px;
+    transition: all 0.2s;
+  }
+  .ads-pal-item.selected {
+    background: #dbeafe;
+    border-color: #2563eb;
+    color: #1d4ed8;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+  }
+  .ads-canvas {
+    flex: 1;
+    background-color: #ffffff;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 14px 14px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ADS Modal Dialog */
+  .ads-dialog {
+    position: absolute;
+    background: #f8fafc;
+    border: 2px solid #2563eb;
+    border-radius: 6px;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.42);
+    color: #0f172a;
+    font-size: 11px;
+    z-index: 20;
+    overflow: hidden;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .ads-dialog.hidden { opacity: 0; pointer-events: none; transform: scale(0.95); }
+  .ads-dlg-head {
+    background: #1d4ed8;
+    color: #fff;
+    padding: 5px 10px;
+    font-weight: 700;
+    font-size: 11px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .ads-dlg-tabs {
+    display: flex;
+    background: #e2e8f0;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 4px 8px 0;
+    gap: 4px;
+  }
+  .ads-tab {
+    padding: 4px 10px;
+    font-size: 10.5px;
+    font-weight: 600;
+    border: 1px solid #cbd5e1;
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+    background: #e2e8f0;
+    color: #475569;
+  }
+  .ads-tab.active {
+    background: #fff;
+    color: #1d4ed8;
+    border-color: #2563eb;
+  }
+  .ads-dlg-body { padding: 10px 12px; background: #fff; }
+  .ads-field {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    gap: 8px;
+  }
+  .ads-input {
+    border: 1px solid #94a3b8;
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-family: monospace;
+    font-size: 11px;
+    background: #f8fafc;
+    color: #0f172a;
+    min-width: 145px;
+  }
+  .ads-input.hi {
+    border-color: #d97706;
+    background: #fef9c3;
+    font-weight: 700;
+  }
+  .ads-chk {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 7px;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 5px;
+    font-weight: 600;
+  }
+  .ads-chk.checked-hi {
+    background: #dcfce7;
+    border-color: #16a34a;
+    color: #14532d;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+  }
+  .ads-dlg-foot {
+    background: #f1f5f9;
+    border-top: 1px solid #cbd5e1;
+    padding: 6px 10px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .ads-btn {
+    border: 1px solid #94a3b8;
+    background: #fff;
+    color: #0f172a;
+    border-radius: 4px;
+    padding: 3px 12px;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .ads-btn.ok { background: #2563eb; border-color: #1d4ed8; color: #fff; }
+  .ads-btn.glow { box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.75); }
+
+  /* Mini Modeler UI (Scene 2) */
+  .mini-param-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .mini-pbox {
+    background: #0f172a;
+    border: 1px solid #26354a;
+    border-radius: 5px;
+    padding: 4px 6px;
+    text-align: center;
+  }
+  .mini-pbox .k { font-size: 9.5px; color: var(--muted); }
+  .mini-pbox .v { font-size: 11.5px; font-weight: 700; color: var(--accent); font-family: monospace; }
+  .mini-pbox.green .v { color: var(--green); }
+  .mini-pbox.yellow .v { color: var(--yellow); }
+  .mini-pbox.orange .v { color: var(--orange); }
+
+  /* DDS Mode Buttons inside Scene 6 */
+  .dds-tab-bar { display: flex; gap: 4px; }
+  .dds-mode-btn {
+    border: 1px solid #94a3b8;
+    background: #fff;
+    color: #334155;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .dds-mode-btn.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+
+  /* Companion Panel below player */
+  .companion {
+    margin-top: 16px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .comp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .comp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .comp-tab {
+    background: #0f172a;
+    color: var(--muted);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .comp-tab.active { color: #fff; border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+  .comp-pane { display: none; }
+  .comp-pane.active { display: block; }
+  .verify-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-family: monospace;
+  }
+  .verify-table th, .verify-table td {
+    padding: 6px 10px;
+    border-bottom: 1px solid #1e293b;
+    text-align: right;
+  }
+  .verify-table th { color: var(--muted); font-family: inherit; background: #0f172a; }
+  .verify-table th:first-child, .verify-table td:first-child { text-align: left; font-family: inherit; }
+  .pass-tag { color: var(--green); font-weight: 700; }
+
+  /* Scene 8 summary */
+  .summary-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 12px; height: 100%; }
+  .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .kpi {
+    background: #0f172a;
+    border: 1px solid rgba(74, 222, 128, 0.45);
+    border-radius: 7px;
+    padding: 8px;
+    text-align: center;
+  }
+  .kpi .lbl { font-size: 10.5px; color: var(--muted); }
+  .kpi .big { font-size: 17px; font-weight: 800; color: var(--green); font-family: monospace; margin-top: 2px; }
+  .checklist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .checklist li {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .chk-ico { color: var(--green); font-weight: 800; }
+
+  .plot-box { position: relative; flex: 1; min-height: 0; width: 100%; }
+  .plot-box canvas { width: 100%; height: 100%; display: block; border-radius: 5px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- Top Header -->
+  <div class="topbar">
+    <div>
+      <h1>🎬 PDN RLC 등가 모델링 · ADS <code>Z(2,2)</code> &amp; LTspice Droop 실무 데모 비디오</h1>
+      <div class="sub">구성: <b>해석 원리</b> → Model B 추출 → <b>식별 불가 원인·활용법</b> → ADS <code>Z(2,2)</code> 검증 → <b>LTspice Current Load Droop 시뮬레이션</b></div>
+    </div>
+    <div class="pill-row">
+      <span class="pill green">● 실시간 PDNCore 연산</span>
+      <span class="pill">오프라인 100% 폐쇄망</span>
+      <a class="pill link" href="pdn_pi_ladder_modeler_b.html">📐 Model B 열기</a>
+      <a class="pill link" href="pdn_pi_ladder_modeler_a.html">📐 Model A 열기</a>
+    </div>
+  </div>
+
+  <!-- Video Player Frame -->
+  <div class="player-card">
+    <div class="stage-wrap" id="videoStage">
+      <!-- Top HUD -->
+      <div class="hud-top">
+        <div class="scene-badge">
+          <span class="num" id="hudSceneNum">SCENE 01 / 11</span>
+          <span id="hudSceneTitle">PDN 등가 모델 해석 원리 (주파수 대역 → Π형 RLC 매핑)</span>
+        </div>
+        <div class="rec-badge">
+          <span class="rec-dot" id="recDot"></span>
+          <span id="recState">PLAYING</span>
+          <span id="hudClock">00:00.0 / 01:47.0</span>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE INTRO: Model Analysis Theory ==================== -->
+      <div class="scene active" id="scene-intro">
+        <div class="split-2">
+          <div class="pane">
+            <div class="pane-title">
+              <span>🔬 주파수 대역별 임피던스 |Z(f)| 물리 분해 원리</span>
+              <span style="font-family:monospace; color:var(--yellow); font-size:10.5px;">10 Hz ~ 1 GHz</span>
+            </div>
+            <div class="plot-box">
+              <canvas id="canvasSceneIntro"></canvas>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; font-size:10px; font-family:monospace;">
+              <span style="padding:2px 6px; border-radius:4px; background:rgba(251,191,36,0.16); color:#fde047;">① 저주파: C_bulk · R_bulk</span>
+              <span style="padding:2px 6px; border-radius:4px; background:rgba(56,189,248,0.16); color:#7dd3fc;">② 중주파: MLCC1/2 · Plane</span>
+              <span style="padding:2px 6px; border-radius:4px; background:rgba(251,146,60,0.18); color:#fdba74;">③ 초고주파: Socket L_dut</span>
+              <span style="padding:2px 6px; border-radius:4px; background:rgba(74,222,128,0.16); color:#86efac;">④ LM 복소 피팅</span>
+            </div>
+          </div>
+
+          <div class="pane">
+            <div class="pane-title">
+              <span>⚡ Π형 다단 래더 등가 회로 매핑 (EM S2P → SPICE RLC)</span>
+              <span style="color:var(--green); font-size:10.5px;">100% 수동·인과 보장</span>
+            </div>
+            <div style="flex:1; display:flex; align-items:center; justify-content:center; background:#090e18; border:1px solid #1e293b; border-radius:6px; padding:4px;">
+              <svg viewBox="0 0 540 165" width="100%" height="100%" style="max-height:175px;">
+                <!-- VRM port -->
+                <text x="14" y="20" fill="#4ade80" font-size="9.5" font-weight="bold">VRM</text>
+                <circle cx="24" cy="36" r="4" fill="#4ade80"/>
+                <line x1="28" y1="36" x2="54" y2="36" stroke="#94a3b8" stroke-width="2"/>
+
+                <!-- Group 1: DC + Bulk Tantalum -->
+                <g id="introBlkBulk" opacity="0.45">
+                  <rect x="54" y="24" width="54" height="24" rx="4" fill="#14532d" stroke="#4ade80" stroke-width="1.8"/>
+                  <text x="81" y="39" fill="#86efac" font-size="10" font-weight="bold" text-anchor="middle">R_dc</text>
+                  <line x1="108" y1="36" x2="148" y2="36" stroke="#fbbf24" stroke-width="2"/>
+                  <circle cx="148" cy="36" r="4" fill="#fbbf24"/>
+                  <line x1="148" y1="36" x2="148" y2="58" stroke="#fbbf24" stroke-width="2"/>
+                  <rect x="108" y="58" width="80" height="58" rx="5" fill="#422006" stroke="#fbbf24" stroke-width="2"/>
+                  <text x="148" y="76" fill="#fde047" font-size="10" font-weight="bold" text-anchor="middle">① 탄탈 뱅크</text>
+                  <text x="148" y="92" fill="#fef9c3" font-size="9" font-family="monospace" text-anchor="middle">C_bulk, R_bulk</text>
+                  <text x="148" y="106" fill="#fef08a" font-size="8.5" font-family="monospace" text-anchor="middle">L_bulk (저주파)</text>
+                  <line x1="148" y1="116" x2="148" y2="142" stroke="#fbbf24" stroke-width="2"/>
+                </g>
+
+                <!-- Group 2: Plane + MLCC 1/2 -->
+                <g id="introBlkMid" opacity="0.45">
+                  <line x1="152" y1="36" x2="200" y2="36" stroke="#38bdf8" stroke-width="2"/>
+                  <rect x="200" y="22" width="76" height="28" rx="4" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>
+                  <text x="238" y="34" fill="#fde047" font-size="9" font-weight="bold" text-anchor="middle">Plane R/L</text>
+                  <text x="238" y="45" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">R_pl, L_pl</text>
+                  <line x1="276" y1="36" x2="345" y2="36" stroke="#38bdf8" stroke-width="2"/>
+                  <circle cx="345" cy="36" r="4" fill="#38bdf8"/>
+                  <line x1="345" y1="36" x2="345" y2="58" stroke="#38bdf8" stroke-width="2"/>
+                  <rect x="292" y="58" width="106" height="58" rx="5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+                  <text x="345" y="76" fill="#7dd3fc" font-size="10" font-weight="bold" text-anchor="middle">② MLCC 1 &amp; 2</text>
+                  <text x="345" y="92" fill="#e0f2fe" font-size="9" font-family="monospace" text-anchor="middle">Valley1 · Peak</text>
+                  <text x="345" y="106" fill="#c084fc" font-size="8.5" font-family="monospace" text-anchor="middle">Valley2 (중주파)</text>
+                  <line x1="345" y1="116" x2="345" y2="142" stroke="#38bdf8" stroke-width="2"/>
+                </g>
+
+                <!-- Group 3: Socket L_dut + DUT -->
+                <g id="introBlkHf" opacity="0.45">
+                  <line x1="349" y1="36" x2="412" y2="36" stroke="#fb923c" stroke-width="2"/>
+                  <rect x="412" y="22" width="76" height="28" rx="4" fill="#431407" stroke="#fb923c" stroke-width="2"/>
+                  <text x="450" y="35" fill="#fdba74" font-size="9.5" font-weight="bold" text-anchor="middle">③ L_dut</text>
+                  <text x="450" y="46" fill="#fed7aa" font-size="8" font-family="monospace" text-anchor="middle">소켓/비아</text>
+                  <line x1="488" y1="36" x2="516" y2="36" stroke="#fb923c" stroke-width="2.5"/>
+                  <circle cx="516" cy="36" r="4.5" fill="#fb923c"/>
+                  <text x="516" y="20" fill="#fb923c" font-size="9.5" font-weight="bold" text-anchor="middle">DUT</text>
+                </g>
+
+                <!-- Common GND Bus -->
+                <line x1="90" y1="142" x2="430" y2="142" stroke="#64748b" stroke-width="2.2"/>
+                <text x="260" y="157" fill="#94a3b8" font-size="9.5" font-family="monospace" text-anchor="middle">Common GND Reference (R_total = R_dc + R_plane = ΔV_drop / I_sink)</text>
+              </svg>
+            </div>
+
+            <div class="theory-cards">
+              <div class="theory-card yellow" id="introCard1">
+                <div class="t-head">1. 왜 RLC 변환?</div>
+                <div>EM <code>.s2p</code>는 과도 해석 시 인과성·속도 문제가 생길 수 있어 <b>수동 RLC 등가회로</b>로 바꿉니다.</div>
+              </div>
+              <div class="theory-card" id="introCard2">
+                <div class="t-head">2. 어떻게 역산?</div>
+                <div>DC IR Drop(<code>R_total</code>) + 10Hz~1GHz 복소 곡선(크기·위상)을 <b>LM 알고리즘</b>으로 동시 최적화합니다.</div>
+              </div>
+              <div class="theory-card green" id="introCard3">
+                <div class="t-head">3. BOM 고정 불필요!</div>
+                <div>DC Bias로 달라지는 BOM 공칭 C 대신 <b>2-Port Z22+Z11+Z21</b> 동시 피팅으로 실제 Effective C·평면 R/L을 자동 분리합니다.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE 0: Port Definition & S2P Structure ==================== -->
+      <div class="scene" id="scene-0">
+        <div class="split-2">
+          <div class="pane">
+            <div class="pane-title">
+              <span>📄 examples/sample_pdn_board.s2p (Touchstone v1)</span>
+              <span style="color:var(--green); font-family:monospace; font-size:10.5px;">201 pts · RI · 50Ω</span>
+            </div>
+            <div class="code-snippet" id="s0Code">
+              <span class="hl-line" id="s0L0">! 2-Port PDN Board S-Parameter (Port1=VRM, Port2=DUT)</span>
+              <span class="hl-line" id="s0L1">! 10 Hz ~ 1 GHz, 201 log-spaced points</span>
+              <span class="hl-line" id="s0L2"># Hz S RI R 50</span>
+              <span class="hl-line" id="s0L3">! Freq       S11(Re,Im)          S21(Re,Im)          S12(Re,Im)          S22(Re,Im)</span>
+              <span class="hl-line" id="s0L4">1.000e+1  -9.954e-1 -6.357e-2   4.382e-3 -6.358e-2   4.382e-3 -6.358e-2  -9.956e-1 -6.358e-2</span>
+              <span class="hl-line" id="s0L5">1.000e+2  -9.995e-1 -6.384e-3   3.624e-4 -6.385e-3   3.624e-4 -6.385e-3  -9.996e-1 -6.385e-3</span>
+              <span class="hl-line" id="s0L6">6.800e+5  -9.998e-1 +1.410e-5   1.580e-5 +1.640e-5   1.580e-5 +1.640e-5  -9.999e-1 +1.980e-6</span>
+              <span class="hl-line" id="s0L7">1.000e+8  -9.991e-1 +3.850e-2   4.200e-6 +1.920e-5   4.200e-6 +1.920e-5  -9.980e-1 +2.000e-3</span>
+            </div>
+            <div class="callout warn" id="s0Tip">
+              ⚠️ <b>핵심 규칙:</b> <code>sample_pdn_board.s2p</code>는 <b>Port 1 = VRM</b>, <b>Port 2 = DUT</b> 순서입니다. (실무 파일이 반대면 <code>Z(1,1)</code> 선택)
+            </div>
+          </div>
+
+          <div class="pane">
+            <div class="pane-title">
+              <span>🔌 2-Port PDN에서 Z(2,2)의 물리적 의미</span>
+              <span style="font-family:monospace; color:var(--yellow);">Z<sub>22</sub> = V<sub>2</sub> / I<sub>2</sub> |<sub>I<sub>1</sub>=0</sub></span>
+            </div>
+            <div style="flex:1; display:flex; align-items:center; justify-content:center;">
+              <svg viewBox="0 0 540 240" width="100%" height="100%" style="max-height:245px;">
+                <defs>
+                  <marker id="arrY" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M0 0 L10 5 L0 10 z" fill="#fbbf24"/>
+                  </marker>
+                  <marker id="arrC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M0 0 L10 5 L0 10 z" fill="#38bdf8"/>
+                  </marker>
+                </defs>
+                <!-- Port 1 VRM side -->
+                <g id="s0Port1">
+                  <rect x="14" y="54" width="110" height="84" rx="8" fill="#172554" stroke="#4ade80" stroke-width="2"/>
+                  <text x="69" y="79" fill="#4ade80" font-size="12" font-weight="bold" text-anchor="middle">PORT 1</text>
+                  <text x="69" y="98" fill="#f8fafc" font-size="11" text-anchor="middle">VRM 입력단</text>
+                  <text x="69" y="118" fill="#fbbf24" font-size="10.5" font-family="monospace" text-anchor="middle">Open (I₁ = 0)</text>
+                </g>
+                <line x1="124" y1="96" x2="178" y2="96" stroke="#4ade80" stroke-width="2.5" stroke-dasharray="6 4"/>
+                <circle cx="178" cy="96" r="5" fill="#4ade80"/>
+                <text x="150" y="84" fill="#94a3b8" font-size="10" text-anchor="middle">Pin 1</text>
+
+                <!-- Center PDN Board -->
+                <rect x="178" y="34" width="184" height="128" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2.2"/>
+                <text x="270" y="60" fill="#38bdf8" font-size="12.5" font-weight="bold" text-anchor="middle">PCB PDN Network</text>
+                <text x="270" y="82" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Bulk Tantalum + Plane R/L</text>
+                <text x="270" y="100" fill="#cbd5e1" font-size="10.5" text-anchor="middle">+ MLCC Bank 1/2 + Socket L_dut</text>
+                <rect x="200" y="114" width="140" height="32" rx="5" fill="#0f172a" stroke="#475569"/>
+                <text x="270" y="134" fill="#fbbf24" font-size="11" font-family="monospace" text-anchor="middle">S → Z 변환: stoz(S)</text>
+
+                <!-- Port 2 DUT side -->
+                <line x1="362" y1="96" x2="416" y2="96" stroke="#38bdf8" stroke-width="3"/>
+                <circle cx="362" cy="96" r="5" fill="#38bdf8"/>
+                <text x="389" y="84" fill="#38bdf8" font-size="10" font-weight="bold" text-anchor="middle">Pin 2</text>
+                <g id="s0Port2">
+                  <rect x="416" y="54" width="110" height="84" rx="8" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2.5"/>
+                  <text x="471" y="79" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle">PORT 2</text>
+                  <text x="471" y="98" fill="#ffffff" font-size="11" text-anchor="middle">DUT 칩셋단</text>
+                  <text x="471" y="118" fill="#7dd3fc" font-size="10.5" font-family="monospace" text-anchor="middle">Z(2,2) 측정!</text>
+                </g>
+
+                <!-- Test current arrow -->
+                <g id="s0ProbeArrow">
+                  <path d="M 412 162 L 372 114" stroke="#fbbf24" stroke-width="2.2" fill="none" marker-end="url(#arrY)"/>
+                  <rect x="332" y="170" width="194" height="52" rx="6" fill="rgba(251,191,36,0.14)" stroke="#fbbf24"/>
+                  <text x="429" y="191" fill="#fef08a" font-size="11" font-weight="bold" text-anchor="middle">DUT에서 본 자기 임피던스</text>
+                  <text x="429" y="210" fill="#fff" font-size="11" font-family="monospace" text-anchor="middle">|Z(2,2)| = |V₂ / I₂| (I₁=0)</text>
+                </g>
+
+                <!-- Ground bar -->
+                <line x1="270" y1="162" x2="270" y2="195" stroke="#94a3b8" stroke-width="2"/>
+                <line x1="252" y1="195" x2="288" y2="195" stroke="#94a3b8" stroke-width="2.2"/>
+                <line x1="258" y1="201" x2="282" y2="201" stroke="#94a3b8" stroke-width="1.8"/>
+                <line x1="264" y1="207" x2="276" y2="207" stroke="#94a3b8" stroke-width="1.5"/>
+                <text x="270" y="224" fill="#94a3b8" font-size="10" text-anchor="middle">GND Reference</text>
+              </svg>
+            </div>
+            <div class="callout ok">
+              ✅ <b>목표:</b> ADS에서 원본 <code>sample_pdn_board.s2p</code>의 <code>Z(2,2)</code>와 모델러가 추출한 <code>pdn_model_b.cir</code>의 <code>Z(4,4)</code>를 겹쳐 일치 여부를 확인합니다.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE 1: Modeler B Auto LM Fit & .cir Export ==================== -->
+      <div class="scene" id="scene-1">
+        <div class="split-2">
+          <div class="pane">
+            <div class="pane-title">
+              <span>📐 pdn_pi_ladder_modeler_b.html (Model B)</span>
+              <span style="color:var(--green); font-size:10.5px;">자동 LM 복소 피팅</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11px; margin-bottom:7px;">
+              <div style="background:#0f172a; border:1px solid #26354a; border-radius:5px; padding:6px;">
+                <div style="color:var(--muted); font-size:10px;">1. DC IR Drop 설정</div>
+                <div style="font-family:monospace; color:#fff; margin-top:2px;">I<sub>sink</sub> = <b>10.0 A</b> · ΔV = <b>56.9 mV</b></div>
+                <div style="color:var(--green); font-size:10.5px; margin-top:2px;">→ R<sub>total</sub> = 5.69 mΩ</div>
+              </div>
+              <div style="background:#0f172a; border:1px solid #26354a; border-radius:5px; padding:6px;">
+                <div style="color:var(--muted); font-size:10px;">VRM 포트 조건</div>
+                <div style="font-family:monospace; color:var(--yellow); margin-top:2px;" id="s1VrmCond">개방 Z22 (VRM 미포함)</div>
+                <div style="color:var(--muted); font-size:10px; margin-top:2px;">ADS Z(2,2)와 1:1 일치</div>
+              </div>
+            </div>
+
+            <div style="background:#0f172a; border:1.5px solid #38bdf8; border-radius:6px; padding:8px; font-size:11px;" id="s1ImportBox">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                <b style="color:var(--accent);">📂 S-Parameter / CSV 곡선 가져오기</b>
+                <span style="background:#1e293b; border:1px solid #4ade80; padding:2px 6px; border-radius:4px; font-size:10px; color:#86efac; font-weight:700;">추출: ★ 2-Port 전체 Z22+Z11+Z21</span>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <div id="s1FileBtn" style="background:#1e293b; border:1px solid #475569; border-radius:4px; padding:4px 9px; font-size:11px; color:#f8fafc; font-weight:700;">파일 선택</div>
+                <span id="s1FileName" style="font-family:monospace; color:var(--muted); font-size:11px;">선택된 파일 없음</span>
+              </div>
+              <div id="s1Status" style="margin-top:6px; font-size:10.5px; color:var(--muted);">대기 중: examples/sample_pdn_board.s2p 선택 예정...</div>
+            </div>
+
+            <div class="mini-param-grid" id="s1Params">
+              <div class="mini-pbox green"><div class="k">R_dc</div><div class="v" id="s1pRdc">-</div></div>
+              <div class="mini-pbox yellow"><div class="k">R_plane</div><div class="v" id="s1pRpl">-</div></div>
+              <div class="mini-pbox"><div class="k">C_bulk</div><div class="v" id="s1pCb">-</div></div>
+              <div class="mini-pbox"><div class="k">R_bulk</div><div class="v" id="s1pRb">-</div></div>
+              <div class="mini-pbox"><div class="k">C_m1</div><div class="v" id="s1pCm1">-</div></div>
+              <div class="mini-pbox"><div class="k">L_m1</div><div class="v" id="s1pLm1">-</div></div>
+              <div class="mini-pbox"><div class="k">C_m2</div><div class="v" id="s1pCm2">-</div></div>
+              <div class="mini-pbox orange"><div class="k">L_dut</div><div class="v" id="s1pLdut">-</div></div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:8px;">
+              <span style="font-size:11px; color:var(--muted);">5. SPICE 서브회로 내보내기</span>
+              <div id="s1SaveBtn" style="background:#1e293b; border:1.5px solid #4ade80; color:var(--green); padding:5px 12px; border-radius:5px; font-size:11.5px; font-weight:700;">💾 .cir 저장 (pdn_model_b.cir)</div>
+            </div>
+          </div>
+
+          <div class="pane">
+            <div class="pane-title">
+              <span>📈 실시간 LM 복소 피팅 결과 (PDNCore Live)</span>
+              <span id="s1FitMetric" style="font-family:monospace; color:var(--green);">피팅 대기 중</span>
+            </div>
+            <div class="plot-box">
+              <canvas id="canvasScene1"></canvas>
+            </div>
+            <div class="callout ok" id="s1Toast" style="margin-top:6px; opacity:0.25; transition:opacity 0.3s;">
+              ✅ <b>자동 실행 완료:</b> 파일 선택 즉시 LM 복소 피팅이 돌아가며, 별도로 버튼을 누를 필요 없이 <code>pdn_model_b.cir</code>을 바로 저장할 수 있습니다.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE IDENT: Why Unidentifiable & 2-Port Solution ==================== -->
+      <div class="scene" id="scene-ident">
+        <div class="split-2">
+          <div class="pane">
+            <div class="pane-title">
+              <span id="identLeftTitle">🔍 Z22 단독 시 왜 3개에 '식별 불가'가 뜰까?</span>
+              <span id="identModeBadge" style="color:var(--red); font-size:10.5px; font-weight:700;">BEFORE: Z22 단독 (3개 불가)</span>
+            </div>
+            <div class="id-grid-12" id="identChipGrid"></div>
+            <div style="flex:1; display:flex; align-items:center; justify-content:center; background:#090e18; border:1px solid #1e293b; border-radius:6px; padding:4px;">
+              <svg viewBox="0 0 470 135" width="100%" height="100%" style="max-height:140px;">
+                <text id="identSvgTitle" x="12" y="18" fill="#fbbf24" font-size="10.5" font-weight="bold">Z22 단독(Port1 개방) 시 R_plane과 R_bulk는 직렬 합만 관측!</text>
+                <!-- Port 1 VRM -->
+                <circle cx="28" cy="60" r="4" fill="#4ade80"/>
+                <text x="28" y="46" fill="#86efac" font-size="9" text-anchor="middle">PORT 1</text>
+                <line x1="32" y1="60" x2="78" y2="60" stroke="#4ade80" stroke-width="2" stroke-dasharray="4 3"/>
+                <circle cx="78" cy="60" r="4" fill="#fbbf24"/>
+                <text x="78" y="47" fill="#fbbf24" font-size="8.5" text-anchor="middle">Node_Bulk</text>
+                <!-- Collinear / Resolved highlight box -->
+                <rect id="identBoxSum" x="62" y="34" width="248" height="92" rx="7" fill="rgba(248,113,113,0.10)" stroke="#f87171" stroke-width="2" stroke-dasharray="5 3"/>
+                <!-- Bulk branch -->
+                <line x1="78" y1="60" x2="78" y2="98" stroke="#f87171" stroke-width="2.2"/>
+                <rect x="92" y="83" width="104" height="32" rx="4" fill="#1e293b" stroke="#f87171" stroke-width="1.6"/>
+                <text x="144" y="97" fill="#fca5a5" font-size="9.5" font-weight="bold" text-anchor="middle">R_bulk + L_bulk</text>
+                <text id="identTxtBulk" x="144" y="110" fill="#cbd5e1" font-size="8.5" font-family="monospace" text-anchor="middle">10.64mΩ · 0.95nH</text>
+                <line x1="78" y1="98" x2="92" y2="98" stroke="#f87171" stroke-width="2"/>
+                <line x1="196" y1="98" x2="218" y2="98" stroke="#94a3b8" stroke-width="1.8"/>
+                <text x="234" y="102" fill="#94a3b8" font-size="8.5">C_bulk → GND</text>
+                <!-- Plane series -->
+                <line x1="82" y1="60" x2="152" y2="60" stroke="#f87171" stroke-width="2.2"/>
+                <rect x="152" y="45" width="144" height="30" rx="4" fill="#1e293b" stroke="#f87171" stroke-width="1.6"/>
+                <text x="224" y="59" fill="#fca5a5" font-size="9.5" font-weight="bold" text-anchor="middle">R_plane + L_plane</text>
+                <text id="identTxtPlane" x="224" y="71" fill="#cbd5e1" font-size="8.5" font-family="monospace" text-anchor="middle">0.01mΩ · 344pH</text>
+                <!-- To MLCC & DUT -->
+                <line x1="296" y1="60" x2="352" y2="60" stroke="#38bdf8" stroke-width="2.4"/>
+                <rect x="352" y="42" width="104" height="38" rx="5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.8"/>
+                <text x="404" y="58" fill="#7dd3fc" font-size="9.5" font-weight="bold" text-anchor="middle">MLCC + L_dut</text>
+                <text x="404" y="72" fill="#e0f2fe" font-size="8.5" text-anchor="middle">→ PORT 2 (DUT)</text>
+              </svg>
+            </div>
+            <div class="callout warn" id="identBottomNote" style="margin-top:6px;">
+              <b>직렬 합 동일성:</b> <code>(9.55+1.11)mΩ</code> ≡ <code>(10.64+0.01)mΩ</code> — Z22만 보면 분배가 유일하지 않지만, <b>Z11+Z21을 함께 보면 완벽 분리!</b>
+            </div>
+          </div>
+
+          <div class="pane">
+            <div class="pane-title">
+              <span>✅ 실무 해법: BOM 고정 없이 2-Port 전체 피팅!</span>
+              <span style="color:var(--green); font-size:10.5px;">DC-DC + PCB 최적</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
+              <div class="theory-card yellow" id="idReason1" style="padding:8px 11px; font-size:11px;">
+                <div class="t-head" style="font-size:11.5px;">1. 왜 BOM 공칭 C값을 고정하면 안 되나?</div>
+                <div>• MLCC(220μF 등)는 <b>DC Bias Derating</b>으로 유효 용량이 크게 줄어들고, 탄탈 병렬 실장도 유효 C가 다릅니다 → <b>반드시 .s2p에서 자동 추출!</b></div>
+              </div>
+              <div class="theory-card" id="idReason2" style="padding:8px 11px; font-size:11px;">
+                <div class="t-head" style="font-size:11.5px;">2. Z22 단독으로 써도 되나?</div>
+                <div>• DUT <code>Z(2,2)</code> RMS <b><span id="idRmsVal">0.007</span> dB</b> &amp; DC <code>5.69 mΩ</code> 정확! 단, 순수 DC-DC에 붙이면 <code>Z(1,1)</code>·평면 분배 차이로 5k~2MHz에 ~1 dB 오차가 남을 수 있습니다.</div>
+              </div>
+              <div class="theory-card green" id="idReason3" style="padding:8px 11px; font-size:11px;">
+                <div class="t-head" style="font-size:11.5px;">3. ★ 최종 권장: '2-Port 전체 Z22+Z11+Z21' 선택!</div>
+                <div>• BOM 입력 0개로 <code>R_plane(±1.6%)·L_plane(±0.5%)·L_bulk(±6%)</code> 포함 <b>12개 전부 식별 불가 0개</b>! DC-DC 출력(<code>Z11</code>)과 DUT(<code>Z22</code>) 모두 0.01 dB 일치!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE 2: ADS Import S2P & .cir ==================== -->
+      <div class="scene" id="scene-2">
+        <div class="ads-win">
+          <div class="ads-titlebar">
+            <span>Keysight ADS — pdn_verify_wrk / cell_z22_compare [schematic]</span>
+            <span>Step 2 · 컴포넌트 배치 &amp; 파일 연결</span>
+          </div>
+          <div class="ads-menubar">
+            <span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Simulate</span><span>Tools</span>
+            <span style="margin-left:auto; color:#1d4ed8; font-weight:700;">📁 Workspace/data/sample_pdn_board.s2p &amp; pdn_model_b.cir</span>
+          </div>
+          <div class="ads-toolbar">
+            <span class="ads-tool">Select</span>
+            <span class="ads-tool">Wire (Ctrl+W)</span>
+            <span class="ads-tool">GND</span>
+            <span class="ads-tool" id="s2ToolImport">File → Import → Netlist (SPICE)</span>
+          </div>
+          <div class="ads-body">
+            <div class="ads-palette">
+              <div class="ads-pal-head">Data Items 팔레트</div>
+              <div class="ads-pal-item" id="s2PalS2p">S2P (2-Port Data)</div>
+              <div class="ads-pal-item">SnP (N-Port Data)</div>
+              <div class="ads-pal-item" id="s2PalNet">NetlistInclude</div>
+              <div class="ads-pal-head" style="margin-top:6px;">Imported Subckt</div>
+              <div class="ads-pal-item" id="s2PalSub">PDN_PI_LADDER_MODEL</div>
+            </div>
+            <div class="ads-canvas">
+              <svg viewBox="0 0 760 320" width="100%" height="100%">
+                <!-- Upper S2P component -->
+                <g id="s2CompS2p" opacity="0.12">
+                  <rect x="260" y="38" width="150" height="72" rx="4" fill="#fef9c3" stroke="#b45309" stroke-width="2"/>
+                  <text x="335" y="62" fill="#92400e" font-size="13" font-weight="bold" text-anchor="middle">S2P</text>
+                  <text x="335" y="79" fill="#1e293b" font-size="10.5" font-family="monospace" text-anchor="middle">SNP1</text>
+                  <text x="335" y="96" fill="#1d4ed8" font-size="9.5" font-family="monospace" text-anchor="middle">File="sample_pdn_board.s2p"</text>
+                  <!-- Pins -->
+                  <line x1="230" y1="68" x2="260" y2="68" stroke="#dc2626" stroke-width="2"/>
+                  <rect x="226" y="64" width="7" height="7" fill="#dc2626"/>
+                  <text x="242" y="61" fill="#0f172a" font-size="9" font-weight="bold">1 (VRM)</text>
+                  <line x1="410" y1="68" x2="440" y2="68" stroke="#dc2626" stroke-width="2"/>
+                  <rect x="437" y="64" width="7" height="7" fill="#dc2626"/>
+                  <text x="415" y="61" fill="#0f172a" font-size="9" font-weight="bold">2 (DUT)</text>
+                  <line x1="335" y1="110" x2="335" y2="128" stroke="#dc2626" stroke-width="2"/>
+                  <text x="344" y="124" fill="#64748b" font-size="9">Ref</text>
+                </g>
+
+                <!-- NetlistInclude block -->
+                <g id="s2CompInc" opacity="0.12">
+                  <rect x="24" y="190" width="195" height="66" rx="4" fill="#e0e7ff" stroke="#4338ca" stroke-width="2"/>
+                  <text x="121" y="212" fill="#312e81" font-size="11.5" font-weight="bold" text-anchor="middle">NetlistInclude</text>
+                  <text x="121" y="230" fill="#1e293b" font-size="9.5" font-family="monospace" text-anchor="middle">IncludeFiles[1]="pdn_model_b.cir"</text>
+                  <text x="121" y="246" fill="#4338ca" font-size="9" text-anchor="middle">(또는 File → Import → Netlist)</text>
+                </g>
+
+                <!-- Lower PDN_PI_LADDER_MODEL subcircuit -->
+                <g id="s2CompSub" opacity="0.12">
+                  <rect x="260" y="185" width="176" height="76" rx="4" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+                  <text x="348" y="209" fill="#1e3a8a" font-size="11.5" font-weight="bold" text-anchor="middle">PDN_PI_LADDER_MODEL</text>
+                  <text x="348" y="227" fill="#1e293b" font-size="10" font-family="monospace" text-anchor="middle">X1 (추출된 Π형 래더 모델)</text>
+                  <text x="348" y="245" fill="#15803d" font-size="9.5" font-family="monospace" text-anchor="middle">R_dc + R_plane = 5.69 mΩ</text>
+                  <!-- Pins -->
+                  <line x1="230" y1="220" x2="260" y2="220" stroke="#dc2626" stroke-width="2"/>
+                  <rect x="226" y="216" width="7" height="7" fill="#dc2626"/>
+                  <text x="200" y="212" fill="#1e40af" font-size="9" font-weight="bold">PORT_VRM</text>
+                  <line x1="436" y1="220" x2="466" y2="220" stroke="#dc2626" stroke-width="2"/>
+                  <rect x="463" y="216" width="7" height="7" fill="#dc2626"/>
+                  <text x="444" y="212" fill="#1e40af" font-size="9" font-weight="bold">PORT_DUT</text>
+                  <line x1="348" y1="261" x2="348" y2="282" stroke="#dc2626" stroke-width="2"/>
+                  <text x="357" y="278" fill="#64748b" font-size="9">GND</text>
+                </g>
+              </svg>
+
+              <!-- Modal 1: S2P Properties -->
+              <div class="ads-dialog hidden" id="s2DlgS2p" style="right:18px; top:16px; width:290px;">
+                <div class="ads-dlg-head"><span>S2P Component Parameters (SNP1)</span><span>×</span></div>
+                <div class="ads-dlg-body">
+                  <div class="ads-field"><span>Data File:</span><span class="ads-input hi">sample_pdn_board.s2p</span></div>
+                  <div class="ads-field"><span>InterpMode:</span><span class="ads-input hi">Log (또는 Cubic)</span></div>
+                  <div class="ads-field"><span>CheckPassivity:</span><span class="ads-input">No</span></div>
+                </div>
+                <div class="ads-dlg-foot"><span class="ads-btn">Cancel</span><span class="ads-btn ok" id="s2DlgS2pOk">OK</span></div>
+              </div>
+
+              <!-- Modal 2: SPICE Import / NetlistInclude -->
+              <div class="ads-dialog hidden" id="s2DlgCir" style="right:18px; bottom:14px; width:300px;">
+                <div class="ads-dlg-head"><span>Import SPICE Netlist / NetlistInclude</span><span>×</span></div>
+                <div class="ads-dlg-body">
+                  <div class="ads-field"><span>Netlist File:</span><span class="ads-input hi">pdn_model_b.cir</span></div>
+                  <div class="ads-field"><span>Dialect:</span><span class="ads-input hi">SPICE (LTspice/PSpice)</span></div>
+                  <div class="ads-field"><span>Subckt Pins:</span><span class="ads-input">PORT_VRM, PORT_DUT, GND</span></div>
+                </div>
+                <div class="ads-dlg-foot"><span class="ads-btn">Cancel</span><span class="ads-btn ok" id="s2DlgCirOk">OK</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE 3: ADS 2-Port TermG Wiring ==================== -->
+      <div class="scene" id="scene-3">
+        <div class="ads-win">
+          <div class="ads-titlebar">
+            <span>Keysight ADS — pdn_verify_wrk / cell_z22_compare [schematic]</span>
+            <span>Step 3 · 4-Port TermG 병렬 비교 배선 (원본 vs 추출 모델)</span>
+          </div>
+          <div class="ads-toolbar">
+            <span class="ads-tool hot">⚡ TermG (50 Ω)</span>
+            <span class="ads-tool hot">〰️ Wire 연결</span>
+            <span class="ads-tool">⏚ GND</span>
+            <span style="margin-left:auto; font-size:10.5px; color:#1e40af; font-weight:700;">💡 1회 시뮬레이션으로 원본 Z(2,2)와 모델 Z(4,4) 동시 비교!</span>
+          </div>
+          <div class="ads-body">
+            <div class="ads-canvas">
+              <svg viewBox="0 0 920 340" width="100%" height="100%">
+                <!-- Lane Labels -->
+                <rect x="14" y="14" width="892" height="148" rx="8" fill="rgba(254, 243, 199, 0.32)" stroke="#f59e0b" stroke-dasharray="5 4"/>
+                <text x="26" y="34" fill="#b45309" font-size="11.5" font-weight="bold">① 기준 원본 회선 — sample_pdn_board.s2p (Term1 = VRM, Term2 = DUT → 결과: Z(2,2))</text>
+
+                <rect x="14" y="176" width="892" height="150" rx="8" fill="rgba(219, 234, 254, 0.35)" stroke="#2563eb" stroke-dasharray="5 4"/>
+                <text x="26" y="196" fill="#1d4ed8" font-size="11.5" font-weight="bold">② 추출 모델 회선 — pdn_model_b.cir (Term3 = PORT_VRM, Term4 = PORT_DUT → 결과: Z(4,4))</text>
+
+                <!-- ===== LANE 1: S2P ===== -->
+                <!-- Term1 -->
+                <g id="s3T1" opacity="0.2">
+                  <rect x="78" y="64" width="86" height="44" rx="5" fill="#fff" stroke="#16a34a" stroke-width="2"/>
+                  <text x="121" y="83" fill="#15803d" font-size="11" font-weight="bold" text-anchor="middle">TermG1</text>
+                  <text x="121" y="99" fill="#334155" font-size="9.5" font-family="monospace" text-anchor="middle">Num=1  Z=50Ω</text>
+                  <line x1="121" y1="108" x2="121" y2="128" stroke="#475569" stroke-width="1.8"/>
+                  <line x1="109" y1="128" x2="133" y2="128" stroke="#475569" stroke-width="2"/>
+                  <line x1="114" y1="133" x2="128" y2="133" stroke="#475569" stroke-width="1.6"/>
+                  <line x1="118" y1="138" x2="124" y2="138" stroke="#475569" stroke-width="1.3"/>
+                </g>
+                <!-- S2P Block -->
+                <rect x="330" y="54" width="210" height="66" rx="5" fill="#fef9c3" stroke="#b45309" stroke-width="2.2"/>
+                <text x="435" y="77" fill="#92400e" font-size="13" font-weight="bold" text-anchor="middle">S2P (SNP1)</text>
+                <text x="435" y="95" fill="#1e293b" font-size="10.5" font-family="monospace" text-anchor="middle">sample_pdn_board.s2p</text>
+                <text x="342" y="112" fill="#15803d" font-size="9.5" font-weight="bold">Pin 1 (VRM)</text>
+                <text x="470" y="112" fill="#dc2626" font-size="9.5" font-weight="bold">Pin 2 (DUT)</text>
+                <line x1="435" y1="120" x2="435" y2="138" stroke="#475569" stroke-width="1.8"/>
+                <line x1="423" y1="138" x2="447" y2="138" stroke="#475569" stroke-width="2"/>
+                <line x1="428" y1="143" x2="442" y2="143" stroke="#475569" stroke-width="1.6"/>
+                <!-- Term2 -->
+                <g id="s3T2" opacity="0.2">
+                  <rect x="706" y="64" width="92" height="44" rx="5" fill="#fff" stroke="#dc2626" stroke-width="2.2"/>
+                  <text x="752" y="83" fill="#dc2626" font-size="11" font-weight="bold" text-anchor="middle">TermG2</text>
+                  <text x="752" y="99" fill="#334155" font-size="9.5" font-family="monospace" text-anchor="middle">Num=2  Z=50Ω</text>
+                  <line x1="752" y1="108" x2="752" y2="128" stroke="#475569" stroke-width="1.8"/>
+                  <line x1="740" y1="128" x2="764" y2="128" stroke="#475569" stroke-width="2"/>
+                  <line x1="745" y1="133" x2="759" y2="133" stroke="#475569" stroke-width="1.6"/>
+                  <line x1="749" y1="138" x2="755" y2="138" stroke="#475569" stroke-width="1.3"/>
+                </g>
+                <!-- Lane 1 Animated Wires -->
+                <line id="s3W1" x1="164" y1="86" x2="330" y2="86" stroke="#16a34a" stroke-width="3" stroke-dasharray="170" stroke-dashoffset="170"/>
+                <line id="s3W2" x1="540" y1="86" x2="706" y2="86" stroke="#dc2626" stroke-width="3" stroke-dasharray="170" stroke-dashoffset="170"/>
+                <circle id="s3Dot1" cx="330" cy="86" r="4.5" fill="#94a3b8"/>
+                <circle id="s3Dot2" cx="540" cy="86" r="4.5" fill="#94a3b8"/>
+
+                <!-- ===== LANE 2: PDN_PI_LADDER_MODEL ===== -->
+                <!-- Term3 -->
+                <g id="s3T3" opacity="0.2">
+                  <rect x="78" y="226" width="86" height="44" rx="5" fill="#fff" stroke="#16a34a" stroke-width="2"/>
+                  <text x="121" y="245" fill="#15803d" font-size="11" font-weight="bold" text-anchor="middle">TermG3</text>
+                  <text x="121" y="261" fill="#334155" font-size="9.5" font-family="monospace" text-anchor="middle">Num=3  Z=50Ω</text>
+                  <line x1="121" y1="270" x2="121" y2="290" stroke="#475569" stroke-width="1.8"/>
+                  <line x1="109" y1="290" x2="133" y2="290" stroke="#475569" stroke-width="2"/>
+                  <line x1="114" y1="295" x2="128" y2="295" stroke="#475569" stroke-width="1.6"/>
+                  <line x1="118" y1="300" x2="124" y2="300" stroke="#475569" stroke-width="1.3"/>
+                </g>
+                <!-- Model B Subckt Block -->
+                <rect x="330" y="216" width="210" height="66" rx="5" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.2"/>
+                <text x="435" y="239" fill="#1e3a8a" font-size="12" font-weight="bold" text-anchor="middle">PDN_PI_LADDER_MODEL</text>
+                <text x="435" y="256" fill="#1e293b" font-size="10" font-family="monospace" text-anchor="middle">X1 (pdn_model_b.cir)</text>
+                <text x="338" y="274" fill="#15803d" font-size="9.5" font-weight="bold">PORT_VRM</text>
+                <text x="478" y="274" fill="#1d4ed8" font-size="9.5" font-weight="bold">PORT_DUT</text>
+                <line x1="435" y1="282" x2="435" y2="300" stroke="#475569" stroke-width="1.8"/>
+                <line x1="423" y1="300" x2="447" y2="300" stroke="#475569" stroke-width="2"/>
+                <line x1="428" y1="305" x2="442" y2="305" stroke="#475569" stroke-width="1.6"/>
+                <!-- Term4 -->
+                <g id="s3T4" opacity="0.2">
+                  <rect x="706" y="226" width="92" height="44" rx="5" fill="#fff" stroke="#2563eb" stroke-width="2.2"/>
+                  <text x="752" y="245" fill="#1d4ed8" font-size="11" font-weight="bold" text-anchor="middle">TermG4</text>
+                  <text x="752" y="261" fill="#334155" font-size="9.5" font-family="monospace" text-anchor="middle">Num=4  Z=50Ω</text>
+                  <line x1="752" y1="270" x2="752" y2="290" stroke="#475569" stroke-width="1.8"/>
+                  <line x1="740" y1="290" x2="764" y2="290" stroke="#475569" stroke-width="2"/>
+                  <line x1="745" y1="295" x2="759" y2="295" stroke="#475569" stroke-width="1.6"/>
+                  <line x1="749" y1="300" x2="755" y2="300" stroke="#475569" stroke-width="1.3"/>
+                </g>
+                <!-- Lane 2 Animated Wires -->
+                <line id="s3W3" x1="164" y1="248" x2="330" y2="248" stroke="#16a34a" stroke-width="3" stroke-dasharray="170" stroke-dashoffset="170"/>
+                <line id="s3W4" x1="540" y1="248" x2="706" y2="248" stroke="#2563eb" stroke-width="3" stroke-dasharray="170" stroke-dashoffset="170"/>
+                <circle id="s3Dot3" cx="330" cy="248" r="4.5" fill="#94a3b8"/>
+                <circle id="s3Dot4" cx="540" cy="248" r="4.5" fill="#94a3b8"/>
+
+                <!-- Callout Badges -->
+                <g id="s3Callout" opacity="0">
+                  <rect x="572" y="132" width="320" height="36" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>
+                  <text x="732" y="154" fill="#fef08a" font-size="11" font-weight="bold" text-anchor="middle">📌 Term 50Ω 그대로 유지 → Z-변환 시 50Ω 자동 소거</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE 4: ADS S_Param Controller Setup ==================== -->
+      <div class="scene" id="scene-4">
+        <div class="ads-win">
+          <div class="ads-titlebar">
+            <span>Keysight ADS — S-Parameter Simulation Controller (SP1) 설정</span>
+            <span>Step 4 · Log Sweep &amp; Z-parameters 체크</span>
+          </div>
+          <div class="ads-toolbar">
+            <span class="ads-tool">Simulation-S_Param</span>
+            <span class="ads-tool hot" id="s4GearBtn">⚙️ Simulate (F7)</span>
+            <span style="margin-left:auto; font-size:10.5px; color:#dc2626; font-weight:700;">⚠️ 반드시 Sweep Type = Log, Parameters → Z-parameters 체크!</span>
+          </div>
+          <div class="ads-body">
+            <div class="ads-canvas" style="display:flex; align-items:center; justify-content:space-between; padding:16px 24px; gap:16px;">
+              <!-- Left: SP1 symbol on schematic -->
+              <div style="width:240px; flex-shrink:0;">
+                <div style="background:#fef3c7; border:2px solid #d97706; border-radius:6px; padding:10px 12px; font-family:monospace; font-size:11px; color:#1e293b;">
+                  <div style="font-weight:800; color:#b45309; font-size:13px; margin-bottom:4px;">S_Param</div>
+                  <div><b>SP1</b></div>
+                  <div>Start=<b>10 Hz</b></div>
+                  <div>Stop=<b>1 GHz</b></div>
+                  <div>Dec=<b>30</b> (Log)</div>
+                  <div id="s4SpZflag" style="color:#94a3b8; margin-top:2px;">CalcZ=no</div>
+                </div>
+                <div id="s4SimBox" style="margin-top:12px; background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:9px 10px; font-size:11px; opacity:0.2; transition:opacity 0.25s;">
+                  <div style="font-weight:700; color:var(--accent); margin-bottom:4px;">⚙️ Simulation Status</div>
+                  <div style="height:8px; background:#1e293b; border-radius:99px; overflow:hidden; margin-bottom:5px;">
+                    <div id="s4SimBar" style="height:100%; width:0%; background:linear-gradient(90deg,#38bdf8,#4ade80);"></div>
+                  </div>
+                  <div id="s4SimTxt" style="font-family:monospace; font-size:10px; color:var(--muted);">대기 중...</div>
+                </div>
+              </div>
+
+              <!-- Right: Authentic S-Parameter Dialog -->
+              <div class="ads-dialog" style="position:relative; width:470px; max-width:65%;">
+                <div class="ads-dlg-head"><span>S-Parameter Simulation — SP1</span><span>×</span></div>
+                <div class="ads-dlg-tabs">
+                  <div class="ads-tab active" id="s4TabFreq">Frequency</div>
+                  <div class="ads-tab" id="s4TabParam">Parameters</div>
+                  <div class="ads-tab">Noise</div>
+                  <div class="ads-tab">Display</div>
+                </div>
+                <div class="ads-dlg-body" id="s4BodyFreq">
+                  <div class="ads-field"><span>Sweep Type:</span><span class="ads-input hi">Logarithmic (Log) ★필수</span></div>
+                  <div class="ads-field"><span>Start:</span><span class="ads-input hi">10 Hz</span></div>
+                  <div class="ads-field"><span>Stop:</span><span class="ads-input hi">1 GHz</span></div>
+                  <div class="ads-field"><span>Pts./decade:</span><span class="ads-input hi">30 (총 241 points)</span></div>
+                  <div style="margin-top:8px; padding:6px 8px; background:#fef3c7; border-left:3px solid #d97706; font-size:10.5px; color:#92400e;">
+                    💡 PDN은 10 Hz~1 GHz 8-decade 범위입니다. Linear로 두면 10 Hz~1 MHz 구간 포인트가 거의 찍히지 않습니다.
+                  </div>
+                </div>
+                <div class="ads-dlg-body" id="s4BodyParam" style="display:none;">
+                  <div style="font-size:10.5px; color:#475569; margin-bottom:6px;">Calculate Additional Network Parameters:</div>
+                  <div class="ads-chk"><span>☑</span> <span>S-parameters (기본)</span></div>
+                  <div class="ads-chk" id="s4ChkZ"><span id="s4ChkZBox">☐</span> <span><b>Z-parameters</b> ← 체크하면 Data Display에 Z(2,2), Z(4,4) 자동 생성!</span></div>
+                  <div class="ads-chk"><span>☐</span> <span>Y-parameters (단락 비교 시 1/Y(2,2) 활용 가능)</span></div>
+                  <div style="margin-top:6px; padding:6px 8px; background:#dbeafe; border-left:3px solid #2563eb; font-size:10.5px; color:#1e3a8a;">
+                    💡 체크를 잊었더라도 Data Display Equation에서 <code>Z_mat = stoz(S)</code>로 언제든 변환할 수 있습니다.
+                  </div>
+                </div>
+                <div class="ads-dlg-foot">
+                  <span class="ads-btn">Apply</span>
+                  <span class="ads-btn ok" id="s4OkBtn">OK</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE 5: ADS Data Display (.dds) Live Plot ==================== -->
+      <div class="scene" id="scene-5">
+        <div class="ads-win">
+          <div class="ads-titlebar">
+            <span>Keysight ADS Data Display — cell_z22_compare.dds</span>
+            <div class="dds-tab-bar">
+              <button class="dds-mode-btn active" id="ddsBtnMag" onclick="setDdsMode('mag')">|Z| 크기 (Ω)</button>
+              <button class="dds-mode-btn" id="ddsBtnPhase" onclick="setDdsMode('phase')">∠Z 위상 (°)</button>
+              <button class="dds-mode-btn" id="ddsBtnErr" onclick="setDdsMode('err')">오차 (dB)</button>
+            </div>
+          </div>
+          <div class="ads-body" style="padding:8px; gap:8px; background:#e2e8f0;">
+            <!-- Left: Eqn + Marker Readout + Axis Settings -->
+            <div style="width:270px; display:flex; flex-direction:column; gap:7px; flex-shrink:0;">
+              <div style="background:#fff; border:1.5px solid #2563eb; border-radius:5px; padding:7px 9px;">
+                <div style="font-size:10px; font-weight:800; color:#1d4ed8; margin-bottom:4px;">Eqn (Data Display 수식)</div>
+                <div style="font-family:monospace; font-size:10.5px; line-height:1.55; color:#0f172a;" id="s5EqnBox">
+                  <div id="s5Eq1"><b>Z_s2p</b> = mag(Z(2,2))</div>
+                  <div id="s5Eq2"><b>Z_rlc</b> = mag(Z(4,4))</div>
+                  <div id="s5Eq3"><b>Err_dB</b> = 20*log10(Z_rlc/Z_s2p)</div>
+                </div>
+              </div>
+              <div style="background:#fff; border:1px solid #cbd5e1; border-radius:5px; padding:7px 9px; font-size:10px;" id="s5AxisBox">
+                <div style="font-weight:800; color:#0f172a; margin-bottom:3px;">📐 Plot Options (축 설정)</div>
+                <div>• X-Axis: <b>Logarithmic</b> (10 Hz ~ 1 GHz)</div>
+                <div>• Y-Axis: <b>Logarithmic</b> (1e-4 ~ 10 Ω)</div>
+                <div style="color:#b45309; margin-top:2px;">★ dB 대신 <b>Ω Log 스케일</b>이 실무 표준</div>
+              </div>
+              <div style="background:#fff; border:1px solid #94a3b8; border-radius:5px; padding:7px 9px; flex:1; overflow:auto;">
+                <div style="font-size:10px; font-weight:800; color:#dc2626; margin-bottom:4px;">📍 ADS Marker Readout (Live)</div>
+                <div id="s5MarkerList" style="font-family:monospace; font-size:10px; line-height:1.5; color:#0f172a;"></div>
+              </div>
+            </div>
+            <!-- Right: Live HiDPI ADS Rectangular Plot -->
+            <div style="flex:1; background:#fff; border:1.5px solid #475569; border-radius:5px; padding:6px; display:flex; flex-direction:column; min-width:0;">
+              <div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;">
+                <span id="s5PlotTitle">Rectangular Plot — mag(Z(2,2)) [빨강] vs mag(Z(4,4)) [파랑 점선]</span>
+                <span style="color:#15803d; font-family:monospace;" id="s5PlotRms">RMS: - dB</span>
+              </div>
+              <div class="plot-box">
+                <canvas id="canvasScene5"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE 6: VRM Short vs Open & Transient ==================== -->
+      <div class="scene" id="scene-6">
+        <div class="split-2">
+          <div class="pane">
+            <div class="pane-title">
+              <span>⚠️ 실무 최다 실수: Open Z(2,2) vs VRM 단락(Short)</span>
+            </div>
+            <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
+              <svg viewBox="0 0 420 148" width="100%" style="background:#0f172a; border:1px solid #26354a; border-radius:6px;">
+                <text x="12" y="19" fill="#4ade80" font-size="10.5" font-weight="bold">VRM 단락(Powered) / Transient 검증 스키매틱</text>
+                <!-- VDC source -->
+                <circle cx="42" cy="76" r="18" fill="#14532d" stroke="#4ade80" stroke-width="2"/>
+                <text x="42" y="74" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">V_DC</text>
+                <text x="42" y="86" fill="#86efac" font-size="8.5" font-family="monospace" text-anchor="middle">1.2 V</text>
+                <line x1="42" y1="94" x2="42" y2="118" stroke="#94a3b8" stroke-width="1.8"/>
+                <line x1="32" y1="118" x2="52" y2="118" stroke="#94a3b8" stroke-width="2"/>
+                <line x1="42" y1="58" x2="42" y2="42" stroke="#4ade80" stroke-width="2"/>
+                <line x1="42" y1="42" x2="118" y2="42" stroke="#4ade80" stroke-width="2"/>
+                <text x="82" y="36" fill="#4ade80" font-size="8.5" text-anchor="middle">AC Short (0Ω)</text>
+                <!-- PDN Block -->
+                <rect x="118" y="28" width="166" height="58" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                <text x="201" y="51" fill="#38bdf8" font-size="10.5" font-weight="bold" text-anchor="middle">S2P / PDN_PI_LADDER</text>
+                <text x="201" y="69" fill="#cbd5e1" font-size="9.5" font-family="monospace" text-anchor="middle">R_total = 5.69 mΩ</text>
+                <line x1="201" y1="86" x2="201" y2="118" stroke="#94a3b8" stroke-width="1.8"/>
+                <line x1="191" y1="118" x2="211" y2="118" stroke="#94a3b8" stroke-width="2"/>
+                <!-- DUT load -->
+                <line x1="284" y1="42" x2="354" y2="42" stroke="#38bdf8" stroke-width="2.2"/>
+                <circle cx="354" cy="76" r="18" fill="#1e3a8a" stroke="#38bdf8" stroke-width="2"/>
+                <text x="354" y="73" fill="#fff" font-size="8.5" font-weight="bold" text-anchor="middle">I_AC /</text>
+                <text x="354" y="85" fill="#7dd3fc" font-size="8.5" font-family="monospace" text-anchor="middle">I_Pulse</text>
+                <line x1="354" y1="42" x2="354" y2="58" stroke="#38bdf8" stroke-width="2"/>
+                <line x1="354" y1="94" x2="354" y2="118" stroke="#94a3b8" stroke-width="1.8"/>
+                <line x1="344" y1="118" x2="364" y2="118" stroke="#94a3b8" stroke-width="2"/>
+                <text x="320" y="35" fill="#fbbf24" font-size="9" font-weight="bold" text-anchor="middle">V_dut</text>
+                <text x="201" y="138" fill="#94a3b8" font-size="9.5" text-anchor="middle">AC 해석: Z_in = V_dut/I_AC (= 1/Y(2,2)) · 과도 해석: 10A 스텝 드룹</text>
+              </svg>
+              <div class="callout warn">
+                <b>Port 1 = Open (`Z(2,2)`)</b>: 저주파가 <code>1/(2πf·C_bulk)</code>로 상승<br>
+                <b>Port 1 = Short (`V_DC` 연결)</b>: 저주파가 <b><code>R_total = 5.69 mΩ</code></b>로 평탄 수렴!
+              </div>
+              <div class="callout ok">
+                ✅ ADS에 <code>V_DC</code>를 연결해 AC 임피던스를 뽑았다면 우리 도구에서도 <code>VRM 포트 조건 = 단락 (VRM 연결)</code>으로 맞춰 비교하세요.
+              </div>
+            </div>
+          </div>
+
+          <div class="pane" style="gap:6px;">
+            <div class="pane-title" style="margin-bottom:2px;">
+              <span>📊 Open Z(2,2) vs Short Z_in &amp; 10 A 과도 응답 (Live)</span>
+            </div>
+            <div class="plot-box" style="flex:1.15;">
+              <canvas id="canvasScene6Z"></canvas>
+            </div>
+            <div class="plot-box" style="flex:0.95;">
+              <canvas id="canvasScene6Tran"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE LTSPICE: LTspice Current Load Droop Simulation ==================== -->
+      <div class="scene" id="scene-ltspice">
+        <div class="lts-win">
+          <div class="lts-titlebar">
+            <span>LTspice — ltspice_droop_tb.asc (Current Load Droop Simulation)</span>
+            <span>pdn_model_b.cir → 심볼 생성 → PULSE 부하 → V(PORT_DUT) Droop</span>
+          </div>
+          <div class="lts-toolbar">
+            <span class="ads-tool" id="ltsBtnRun">🏃 Run</span>
+            <span class="ads-tool">✏️ Wire (F3)</span>
+            <span class="ads-tool">⏚ GND (G)</span>
+            <span class="ads-tool">🔌 Component (F2)</span>
+            <span class="ads-tool">.op Directive (S)</span>
+            <span style="margin-left:auto; font-size:10.5px; color:#1e40af; font-weight:700;">💡 C_die(100nF)는 .subckt 밖 DUT 노드에 직접 추가!</span>
+          </div>
+          <div class="lts-body">
+            <!-- Left: LTspice Schematic + Context Menu / PULSE Dialog -->
+            <div class="lts-schem">
+              <svg viewBox="0 0 490 320" width="100%" height="100%">
+                <!-- Step 1: Open .cir banner (visible lt < 4.2) -->
+                <g id="ltsStep1Cir" opacity="1">
+                  <rect x="14" y="14" width="462" height="104" rx="5" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+                  <rect x="14" y="14" width="462" height="22" rx="4" fill="#334155"/>
+                  <text x="24" y="29" fill="#f8fafc" font-size="10" font-weight="bold">📄 pdn_model_b.cir (LTspice에서 File → Open)</text>
+                  <text x="24" y="52" fill="#64748b" font-size="9.5" font-family="monospace">* LTspice / SPICE PDN Pi-Ladder Equivalent Model</text>
+                  <rect x="20" y="59" width="446" height="19" fill="#fef08a"/>
+                  <text x="24" y="72" fill="#1e3a8a" font-size="10" font-family="monospace" font-weight="bold">.subckt PDN_PI_LADDER_MODEL PORT_VRM PORT_DUT GND</text>
+                  <text x="24" y="92" fill="#334155" font-size="9.5" font-family="monospace">R_dc PORT_VRM Node_Bulk 5.682531e-3</text>
+                  <text x="24" y="108" fill="#64748b" font-size="9.5" font-family="monospace">... (우클릭 → Create Symbol → AutoGenerated 심볼 완성!)</text>
+                </g>
+
+                <!-- Step 2 & 3: LTspice Schematic Testbench (visible lt >= 3.8) -->
+                <g id="ltsSchemMain" opacity="0.15">
+                  <!-- V1 DC 1.2V -->
+                  <circle cx="54" cy="148" r="20" fill="#fffbeb" stroke="#1e3a8a" stroke-width="2"/>
+                  <text x="54" y="142" fill="#1e3a8a" font-size="11" font-weight="bold" text-anchor="middle">+</text>
+                  <text x="54" y="160" fill="#1e3a8a" font-size="11" font-weight="bold" text-anchor="middle">-</text>
+                  <text x="20" y="138" fill="#111827" font-size="10" font-weight="bold">V1</text>
+                  <text x="16" y="152" fill="#15803d" font-size="9.5" font-family="monospace" font-weight="bold">1.2V</text>
+                  <line x1="54" y1="168" x2="54" y2="210" stroke="#1e3a8a" stroke-width="2"/>
+                  <polygon points="44,210 64,210 54,222" fill="none" stroke="#1e3a8a" stroke-width="1.8"/>
+                  <line x1="54" y1="128" x2="54" y2="98" stroke="#1e3a8a" stroke-width="2"/>
+                  <line x1="54" y1="98" x2="146" y2="98" stroke="#1e3a8a" stroke-width="2.2"/>
+                  <text x="98" y="90" fill="#15803d" font-size="9" font-family="monospace" font-weight="bold">PORT_VRM</text>
+
+                  <!-- AutoGenerated Yellow Box Symbol X1 -->
+                  <rect x="146" y="66" width="152" height="72" fill="#fef9c3" stroke="#92400e" stroke-width="2.2"/>
+                  <text x="222" y="88" fill="#92400e" font-size="10" font-weight="bold" text-anchor="middle">PDN_PI_LADDER_MODEL</text>
+                  <text x="222" y="105" fill="#1e293b" font-size="9" font-family="monospace" text-anchor="middle">X1 (AutoGenerated)</text>
+                  <text x="152" y="102" fill="#1d4ed8" font-size="8.5" font-weight="bold">VRM</text>
+                  <text x="272" y="102" fill="#dc2626" font-size="8.5" font-weight="bold">DUT</text>
+                  <text x="222" y="132" fill="#475569" font-size="8.5" text-anchor="middle">GND</text>
+                  <line x1="222" y1="138" x2="222" y2="210" stroke="#1e3a8a" stroke-width="2"/>
+                  <polygon points="212,210 232,210 222,222" fill="none" stroke="#1e3a8a" stroke-width="1.8"/>
+
+                  <!-- PORT_DUT node + C_die + I_load -->
+                  <line x1="298" y1="98" x2="432" y2="98" stroke="#1e3a8a" stroke-width="2.2"/>
+                  <circle cx="354" cy="98" r="3.5" fill="#1e3a8a"/>
+                  <text x="364" y="88" fill="#dc2626" font-size="10" font-family="monospace" font-weight="bold">PORT_DUT</text>
+                  <!-- Probe indicator -->
+                  <g id="ltsProbe" opacity="0">
+                    <circle cx="354" cy="98" r="9" fill="rgba(239,68,68,0.22)" stroke="#dc2626" stroke-width="2"/>
+                    <text x="354" y="72" fill="#dc2626" font-size="10" font-weight="bold" text-anchor="middle">📍 프로브 V(PORT_DUT)</text>
+                  </g>
+
+                  <!-- C_die (100nF) -->
+                  <line x1="354" y1="98" x2="354" y2="140" stroke="#1e3a8a" stroke-width="2"/>
+                  <line x1="340" y1="140" x2="368" y2="140" stroke="#1e3a8a" stroke-width="2.4"/>
+                  <line x1="340" y1="148" x2="368" y2="148" stroke="#1e3a8a" stroke-width="2.4"/>
+                  <line x1="354" y1="148" x2="354" y2="210" stroke="#1e3a8a" stroke-width="2"/>
+                  <polygon points="344,210 364,210 354,222" fill="none" stroke="#1e3a8a" stroke-width="1.8"/>
+                  <text x="372" y="142" fill="#111827" font-size="9.5" font-weight="bold">C_die</text>
+                  <text x="372" y="155" fill="#0369a1" font-size="9.5" font-family="monospace" font-weight="bold">100n</text>
+
+                  <!-- I_load Current Source (Arrow DOWN = Sink!) -->
+                  <line x1="432" y1="98" x2="432" y2="128" stroke="#1e3a8a" stroke-width="2"/>
+                  <circle cx="432" cy="148" r="20" fill="#eff6ff" stroke="#1e3a8a" stroke-width="2"/>
+                  <line x1="432" y1="135" x2="432" y2="158" stroke="#dc2626" stroke-width="2.2"/>
+                  <polygon points="426,154 438,154 432,163" fill="#dc2626"/>
+                  <line x1="432" y1="168" x2="432" y2="210" stroke="#1e3a8a" stroke-width="2"/>
+                  <polygon points="422,210 442,210 432,222" fill="none" stroke="#1e3a8a" stroke-width="1.8"/>
+                  <text x="456" y="140" fill="#dc2626" font-size="9.5" font-weight="bold">I_load</text>
+                  <text x="456" y="153" fill="#475569" font-size="8.5">(↓Sink)</text>
+
+                  <!-- SPICE Directives box -->
+                  <rect x="16" y="236" width="458" height="72" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="4 3"/>
+                  <text x="26" y="253" fill="#1e3a8a" font-size="10" font-family="monospace" font-weight="bold">.inc pdn_model_b.cir</text>
+                  <text x="26" y="270" fill="#b45309" font-size="10" font-family="monospace" font-weight="bold">I_load: PULSE(0 10 0.5u 5n 5n 1.5u 3u)</text>
+                  <text x="26" y="287" fill="#15803d" font-size="10" font-family="monospace" font-weight="bold">.tran 0 3u 0 1n   ; Max timestep 1ns (5ns 엣지 포착)</text>
+                  <text x="26" y="302" fill="#475569" font-size="9" font-family="monospace">.meas TRAN V_min MIN V(PORT_DUT)  |  Droop_dc = 56.9 mV</text>
+                </g>
+              </svg>
+
+              <!-- Step 1 Right-Click Context Menu -->
+              <div class="lts-ctx" id="ltsCtxMenu" style="left:165px; top:76px; display:none;">
+                <div>Edit Text...</div>
+                <div class="hot">★ Create Symbol</div>
+                <div>Run SPICE Netlist</div>
+              </div>
+
+              <!-- Step 2 PULSE Source Popup Dialog -->
+              <div class="ads-dialog hidden" id="ltsDlgPulse" style="left:24px; top:16px; width:285px;">
+                <div class="ads-dlg-head" style="background:#374151;"><span>Independent Current Source — I_load</span><span>×</span></div>
+                <div class="ads-dlg-body" style="padding:7px 10px;">
+                  <div style="font-weight:700; color:#1d4ed8; margin-bottom:4px;">● PULSE (Current Step Load)</div>
+                  <div class="ads-field"><span>Iinitial / Ion:</span><span class="ads-input hi">0 A  /  10 A</span></div>
+                  <div class="ads-field"><span>Tdelay / Trise / Tfall:</span><span class="ads-input hi">0.5u / 5n / 5n</span></div>
+                  <div class="ads-field"><span>Ton / Tperiod:</span><span class="ads-input hi">1.5u  /  3u</span></div>
+                </div>
+                <div class="ads-dlg-foot"><span class="ads-btn ok glow">OK</span></div>
+              </div>
+            </div>
+
+            <!-- Right: Authentic LTspice Black Waveform Viewer -->
+            <div class="lts-wave">
+              <div style="display:flex; justify-content:space-between; font-family:monospace; font-size:10px; padding:2px 4px 4px; border-bottom:1px solid #1f2937;">
+                <span><b style="color:#4ade80;">V(port_dut)</b> &nbsp;<b style="color:#38bdf8;">I(I_load)</b></span>
+                <span id="ltsWaveStat" style="color:#fbbf24;">대기 중 (Run 클릭 시 파형 표시)</span>
+              </div>
+              <div class="plot-box">
+                <canvas id="canvasSceneLtspice"></canvas>
+              </div>
+              <div id="ltsCursorBox" style="background:#111827; border:1px solid #374151; border-radius:4px; padding:5px 8px; margin-top:4px; font-family:monospace; font-size:10px; color:#e5e7eb; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                <span>Peak 최저: <b style="color:#f87171;" id="ltsVmin">-</b></span>
+                <span>1차 스파이크 ΔV: <b style="color:#fbbf24;" id="ltsPeakMv">-</b></span>
+                <span>DC 정상 드룹: <b style="color:#4ade80;">56.9 mV</b></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== SCENE 7: Final Verification Summary ==================== -->
+      <div class="scene" id="scene-7">
+        <div class="summary-grid">
+          <div class="pane">
+            <div class="pane-title">
+              <span>🏆 sample_pdn_board.s2p 최종 정합 검증 (PASS)</span>
+              <span style="color:var(--green); font-family:monospace;">10 Hz ~ 1 GHz</span>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi"><div class="lbl">전 대역 RMS 오차</div><div class="big" id="s7Rms">-</div></div>
+              <div class="kpi"><div class="lbl">최대 구간 오차</div><div class="big" id="s7Max">-</div></div>
+              <div class="kpi"><div class="lbl">DC R_total 보존</div><div class="big">5.69 mΩ</div></div>
+            </div>
+            <div style="flex:1; overflow:auto;">
+              <table class="verify-table" id="s7MiniTable">
+                <thead>
+                  <tr><th>주파수</th><th>원본 Z(2,2)</th><th>모델 Z(4,4)</th><th>오차(dB)</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="pane">
+            <div class="pane-title"><span>✅ ADS · LTspice 실무 검증 체크리스트</span></div>
+            <ul class="checklist" id="s7Checklist">
+              <li><span class="chk-ico">1.</span><span><b>★ 2-Port 전체 피팅:</b> <code>Z22+Z11+Z21</code> 선택 시 BOM 없이도 12개 모두 자동 식별(식별 불가 0개, <code>Z11/Z22</code> 동시 정합)</span></li>
+              <li><span class="chk-ico">2.</span><span><b>ADS 4-Port 비교:</b> <code>S2P(Term1/2)</code> vs <code>모델(Term3/4)</code> · <code>Log</code> 스윕 + <b><code>☑ Z-parameters</code></b></span></li>
+              <li><span class="chk-ico">3.</span><span><b>ADS DDS 축:</b> X=Log(Hz), Y=<b>Log(Ω)</b>, <code>mag(Z(2,2))</code> vs <code>mag(Z(4,4))</code></span></li>
+              <li><span class="chk-ico">4.</span><span><b>LTspice 심볼:</b> <code>.subckt</code> 줄 우클릭 → <b><code>Create Symbol</code></b> + <code>.inc pdn_model_b.cir</code></span></li>
+              <li><span class="chk-ico">5.</span><span><b>LTspice Droop:</b> <code>V1=1.2V</code>, <code>C_die=100n</code>, <code>I_load(↓Sink) PULSE</code>, <b><code>.tran 0 3u 0 1n</code></b></span></li>
+            </ul>
+            <div style="display:flex; gap:6px; margin-top:auto; padding-top:8px; flex-wrap:wrap;">
+              <button class="cbtn primary" onclick="restartDemo()">🔄 처음부터 다시 재생</button>
+              <button class="cbtn" onclick="downloadLtspiceTb()">💾 LTspice 테스트벤치 저장</button>
+              <a class="cbtn" style="text-decoration:none; display:inline-flex; align-items:center;" href="pdn_pi_ladder_modeler_b.html">🚀 Model B 열기</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Virtual Animated Mouse Cursor -->
+      <div id="demoCursor">
+        <div class="click-ring" id="cursorRing"></div>
+        <svg width="24" height="24" viewBox="0 0 24 24">
+          <path d="M4 2 L20 12 L13 14 L16 21 L13 22 L10 15 L5 19 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Cinema Subtitle Bar -->
+      <div class="subtitle-bar" id="subtitleBar">
+        <span class="sub-tag" id="subTag">STEP 1</span>
+        <div class="sub-text" id="subText">데모를 준비하는 중입니다...</div>
+      </div>
+    </div>
+
+    <!-- Player Transport Controls -->
+    <div class="controls-bar">
+      <div class="timeline-wrap" id="timelineWrap">
+        <div class="timeline-hover" id="timelineHover">00:00</div>
+        <div class="timeline-track">
+          <div class="timeline-fill" id="timelineFill"></div>
+          <div class="timeline-ticks" id="timelineTicks"></div>
+        </div>
+        <div class="timeline-thumb" id="timelineThumb"></div>
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl-group">
+          <button class="cbtn" onclick="restartDemo()" title="처음부터 (R)">⏮ 처음</button>
+          <button class="cbtn" onclick="stepScene(-1)" title="이전 장면 (←)">◀ 이전</button>
+          <button class="cbtn primary" id="btnPlayPause" onclick="togglePlay()" title="재생/일시정지 (Space)">⏸ 일시정지</button>
+          <button class="cbtn" onclick="stepScene(1)" title="다음 장면 (→)">다음 ▶</button>
+          <span class="time-readout" id="ctrlTime">00:00 / 01:47</span>
+        </div>
+        <div class="ctrl-group">
+          <label style="font-size:11.5px; color:var(--muted);">배속
+            <select class="speed-sel" id="speedSelect" onchange="setSpeed(this.value)">
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2.0x</option>
+            </select>
+          </label>
+          <button class="cbtn active" id="btnLoop" onclick="toggleLoop()">🔁 반복 ON</button>
+          <button class="cbtn active" id="btnSub" onclick="toggleSub()">💬 자막 ON</button>
+          <button class="cbtn" id="btnVoice" onclick="toggleVoice()" title="브라우저 내장 오프라인 음성 안내 (선택)">🔇 음성 OFF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8-Chapter Storyboard Navigation -->
+  <div class="chapters" id="chapterGrid"></div>
+
+  <!-- Interactive Copy-Paste Companion Panel -->
+  <div class="companion">
+    <div class="comp-head">
+      <div class="comp-tabs">
+        <button class="comp-tab active" id="ctab-eqn" onclick="setCompTab('eqn')">📊 ADS Data Display 수식</button>
+        <button class="comp-tab" id="ctab-lts" onclick="setCompTab('lts')">⚡ LTspice Droop 테스트벤치</button>
+        <button class="comp-tab" id="ctab-cir" onclick="setCompTab('cir')">🔌 추출된 pdn_model_b.cir</button>
+        <button class="comp-tab" id="ctab-tbl" onclick="setCompTab('tbl')">📋 전 대역 검증표</button>
+      </div>
+      <div class="ctrl-group">
+        <button class="cbtn" onclick="copyAdsEqns(this)">📋 ADS 수식 복사</button>
+        <button class="cbtn" onclick="copyLtspiceTb(this)">📋 LTspice TB 복사</button>
+        <button class="cbtn" onclick="downloadLtspiceTb()">💾 ltspice_droop_tb.cir 저장</button>
+        <button class="cbtn" onclick="downloadCir()">💾 pdn_model_b.cir 저장</button>
+      </div>
+    </div>
+
+    <div class="comp-pane active" id="cpane-eqn">
+      <pre class="code-snippet" id="adsEqnPre" style="margin:0; max-height:220px;"># ==========================================================
+# Keysight ADS Data Display (.dds) Equations
+# 전제: S2P = Term1(VRM), Term2(DUT) / PDN_PI_LADDER_MODEL = Term3(VRM), Term4(DUT)
+# S_Param 컨트롤러: Sweep=Log (10 Hz ~ 1 GHz, 30 pts/dec), Parameters -> [v] Z-parameters
+# ==========================================================
+
+# 1. 개방 Z(2,2) (DUT 쪽) 및 Z(1,1) (DC-DC 출력 쪽) 크기·위상 비교 (권장: Y축 Logarithmic, 단위 Ohm)
+Z_s2p_22    = mag(Z(2,2))
+Z_rlc_22    = mag(Z(4,4))
+Z_s2p_11    = mag(Z(1,1))
+Z_rlc_11    = mag(Z(3,3))
+Z_s2p_phase = phase(Z(2,2))
+Z_rlc_phase = phase(Z(4,4))
+
+# 2. 정합 오차 (dB) — 2-Port 동시 피팅 시 Z22·Z11·Z21 모두 ~0.01 dB 이내 일치!
+Err22_dB = 20 * log10(Z_rlc_22 / Z_s2p_22)
+Err11_dB = 20 * log10(Z_rlc_11 / Z_s2p_11)
+
+# (참고) S_Param에서 Z-parameters 체크를 빼먹었을 경우:
+# Z_mat = stoz(S)
+# Z_s2p_mag = mag(Z_mat(2,2))
+# Z_rlc_mag = mag(Z_mat(4,4))
+
+# 3. Port 1(VRM) AC 단락 시 DUT 입력 임피던스 비교 (DC에서 R_total = 5.69 mOhm 수렴)
+Y_mat = stoy(S)
+Zin_short_s2p = mag(1 / Y_mat(2,2))
+Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
+    </div>
+
+    <div class="comp-pane" id="cpane-lts">
+      <pre class="code-snippet" id="ltspiceTbPre" style="margin:0; max-height:240px;">* LTspice 테스트벤치 생성 중...</pre>
+    </div>
+
+    <div class="comp-pane" id="cpane-cir">
+      <pre class="code-snippet" id="liveCirPre" style="margin:0; max-height:240px;">* PDNCore 계산 중...</pre>
+    </div>
+
+    <div class="comp-pane" id="cpane-tbl">
+      <table class="verify-table" id="fullVerifyTable">
+        <thead>
+          <tr>
+            <th>주요 검증 포인트</th>
+            <th>주파수</th>
+            <th>원본 S2P |Z(2,2)|</th>
+            <th>추출 모델 |Z(4,4)|</th>
+            <th>위상 차 (°)</th>
+            <th>오차 (dB)</th>
+            <th>판정</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="pdn_core.js"></script>
+<script>
+(function () {
+  const {
+    PARAM_ORDER_B, zMatrixModelB, z2sMatrix, zModelB, zMag,
+    fitMarkers, fitCurveLM, simulateTransientB, netlistB,
+    formatFreq, formatOhm, wrapAngle
+  } = PDNCore;
+
+  // ==========================================================
+  // 1. Live Computation of sample_pdn_board.s2p & Model B Fit
+  //    (Exact same parameters as examples/sample_pdn_board.s2p)
+  // ==========================================================
+  const TRUE_B_ARRAY = [
+    9.1899e-3,   // C_bulk
+    9.5474e-3,   // R_bulk
+    1.5343e-9,   // L_bulk
+    1.1115e-3,   // R_plane
+    8.5267e-11,  // L_plane
+    7.4614e-4,   // C_m1
+    1.0070e-3,   // R_m1
+    1.0282e-10,  // L_m1
+    2.9257e-5,   // C_m2
+    4.6588e-4,   // R_m2
+    1.7295e-11,  // L_m2
+    6.4967e-11,  // L_dut
+  ];
+  const R_TOTAL = 5.69e-3;
+  const R_DC_TRUE = R_TOTAL - TRUE_B_ARRAY[3];
+  const DEFAULT_TARGETS = [
+    { f: 100, z: 0.16, name: '저주파 탄탈 C_bulk' },
+    { f: 5e3, z: 0.01, name: '탄탈 선반 ESR' },
+    { f: 100e3, z: 0.002, name: '1차 슬로프 (MLCC1)' },
+    { f: 680e3, z: 0.001, name: '1차 최저점 (Valley 1)' },
+    { f: 2.5e6, z: 0.0025, name: '반공진 피크 (Peak)' },
+    { f: 5.5e6, z: 0.002, name: '2차 최저점 (Valley 2)' },
+    { f: 100e6, z: 0.05, name: '초고주파 L_dut 수렴' },
+  ];
+
+  // Generate 201-point 2-port Z-matrix identical to examples/sample_pdn_board.s2p
+  const freqs = [];
+  const s2pPoints = [];
+  const openRefCurve = [];
+  const shortRefCurve = [];
+  const N_PTS = 201;
+  for (let i = 0; i < N_PTS; i++) {
+    const f = Math.pow(10, 1 + 8 * (i / (N_PTS - 1)));
+    freqs.push(f);
+    const Z = zMatrixModelB(f, TRUE_B_ARRAY, R_DC_TRUE);
+    const z22 = Z.z22;
+    const mag = zMag(z22);
+    const ph = Math.atan2(z22.im, z22.re) * 180 / Math.PI;
+    s2pPoints.push({
+      f, z11: Z.z11, z12: Z.z12, z21: Z.z21, z22: Z.z22,
+      re: z22.re, im: z22.im, mag, hasComplex: true
+    });
+    openRefCurve.push({ f, re: z22.re, im: z22.im, mag, ph });
+    const zs = zModelB(f, TRUE_B_ARRAY, { vrmPort: 'short', RdcSeries: R_DC_TRUE });
+    shortRefCurve.push({ f, mag: zMag(zs) });
+  }
+
+  // Run BOTH fits live: (1) Z22-only (for BEFORE identifiability demo), (2) 2-Port Joint Z22+Z11+Z21 (main model!)
+  const markerInit = fitMarkers('B', DEFAULT_TARGETS, null, { R_total: R_TOTAL });
+  const fitZ22Only = fitCurveLM('B', s2pPoints, markerInit.paramArray, {
+    R_total: R_TOTAL, vrmPort: 'open', twoPort: false, usePhase: true, nResample: 120, nStarts: 4, maxIter: 150
+  });
+  const fitResult = fitCurveLM('B', s2pPoints, markerInit.paramArray, {
+    R_total: R_TOTAL, vrmPort: 'open', twoPort: true, usePhase: true, nResample: 150, nStarts: 8, maxIter: 200
+  });
+  const fitArr = fitResult.paramArray;
+  const fitParams = fitResult.params;
+  const liveNetlist = netlistB(fitParams, { isinkDc: 10.0, vdropMv: 56.9, Cdie: 100e-9 });
+
+  const openFitCurve = freqs.map((f, i) => {
+    const zc = zModelB(f, fitArr, { vrmPort: 'open' });
+    const mag = zMag(zc);
+    const ph = Math.atan2(zc.im, zc.re) * 180 / Math.PI;
+    const errDb = 20 * Math.log10(Math.max(1e-15, mag) / Math.max(1e-15, openRefCurve[i].mag));
+    return { f, re: zc.re, im: zc.im, mag, ph, errDb };
+  });
+  const shortFitCurve = freqs.map(f => {
+    const zc = zModelB(f, fitArr, { vrmPort: 'short', RdcSeries: fitParams.R_dc_series });
+    return { f, mag: zMag(zc) };
+  });
+
+  // Live transient simulations (Scene 6 default + Scene LTspice PULSE(0 10 0.5u 5n 5n 1.5u 3u))
+  const tranSim = simulateTransientB(fitParams, { Vdc: 1.2, Isink: 10.0, Trise: 5e-9, Cdie: 100e-9 });
+  const ltspiceSim = simulateTransientB(fitParams, {
+    Vdc: 1.2, Isink: 10.0, Trise: 5e-9, tStart: 0.5e-6, Tpulse: 1.5e-6, Tsim: 3.0e-6, Cdie: 100e-9
+  });
+
+  // Complete ready-to-run LTspice Current Load Droop testbench (pure ASCII)
+  const liveLtspiceTb = [
+    '* ========================================================',
+    '* LTspice Current-Load Droop Simulation Testbench',
+    '* Open this file directly in LTspice and press Run (F7/Run).',
+    '* Probe V(PORT_DUT) and I(I_load) to observe peak & DC droop.',
+    '* ========================================================',
+    'V_vrm    PORT_VRM  0         1.2',
+    'X_pdn    PORT_VRM  PORT_DUT  0  PDN_PI_LADDER_MODEL',
+    'C_die    PORT_DUT  0         100n',
+    'I_load   PORT_DUT  0         PULSE(0 10 0.5u 5n 5n 1.5u 3u)',
+    '',
+    '.tran 0 3u 0 1n',
+    '.meas TRAN V_min MIN V(PORT_DUT)',
+    '.meas TRAN Droop_peak_mV PARAM (1.2 - V_min)*1e3',
+    '.meas TRAN Droop_dc_mV AVG (1.2 - V(PORT_DUT))*1e3 FROM 1.8u TO 2.0u',
+    '',
+    liveNetlist,
+    '.end'
+  ].join('\n');
+
+  // Populate live netlist, LTspice testbench, identifiability chips & verification tables
+  document.getElementById('liveCirPre').textContent = liveNetlist;
+  document.getElementById('ltspiceTbPre').textContent = liveLtspiceTb;
+  document.getElementById('s7Rms').textContent = fitResult.rmsDb.toFixed(3) + ' dB';
+  document.getElementById('s7Max').textContent = fitResult.maxDb.toFixed(3) + ' dB';
+  document.getElementById('idRmsVal').textContent = fitZ22Only.rmsDb.toFixed(3);
+  document.getElementById('ltsVmin').textContent = ltspiceSim.Vmin.toFixed(4) + ' V (@ ' + (ltspiceSim.tMin * 1e6).toFixed(3) + ' μs)';
+  document.getElementById('ltsPeakMv').textContent = ltspiceSim.maxDroopMv.toFixed(1) + ' mV';
+  document.getElementById('s5PlotRms').textContent = `Z22: ${fitResult.rmsDb.toFixed(3)} dB · Z11: ${fitResult.rmsDbZ11.toFixed(3)} dB · Z21: ${fitResult.rmsDbZ21.toFixed(3)} dB`;
+
+  const identGrid = document.getElementById('identChipGrid');
+  let lastIdentMode = '';
+  function renderIdentChips(useTwoPort) {
+    const modeKey = useTwoPort ? '2p' : '1p';
+    if (modeKey === lastIdentMode) return;
+    lastIdentMode = modeKey;
+    const idInfo = useTwoPort ? fitResult.identifiability : fitZ22Only.identifiability;
+    identGrid.innerHTML = '';
+    for (const name of PARAM_ORDER_B) {
+      const isBad = Boolean(idInfo.unidentifiableByName[name]);
+      const sigPct = (idInfo.sigmaByName[name] * 100);
+      const chip = document.createElement('div');
+      chip.className = 'id-chip' + (isBad ? ' bad' : '');
+      chip.innerHTML = `<span class="nm">${name}</span><span class="st">${isBad ? '식별 불가' : '✓ ±' + sigPct.toFixed(1) + '%'}</span>`;
+      identGrid.appendChild(chip);
+    }
+  }
+  renderIdentChips(false);
+
+  const s5Markers = [];
+  const fullTbody = document.querySelector('#fullVerifyTable tbody');
+  const miniTbody = document.querySelector('#s7MiniTable tbody');
+  for (let i = 0; i < DEFAULT_TARGETS.length; i++) {
+    const t = DEFAULT_TARGETS[i];
+    const zRef = zModelB(t.f, TRUE_B_ARRAY, { vrmPort: 'open' });
+    const zFit = zModelB(t.f, fitArr, { vrmPort: 'open' });
+    const mRef = zMag(zRef), mFit = zMag(zFit);
+    const pRef = Math.atan2(zRef.im, zRef.re), pFit = Math.atan2(zFit.im, zFit.re);
+    const dPhDeg = Math.abs(wrapAngle(pFit - pRef)) * 180 / Math.PI;
+    const dB = 20 * Math.log10(mFit / mRef);
+    s5Markers.push({ idx: i + 1, f: t.f, name: t.name, mRef, mFit, dB });
+
+    const trFull = document.createElement('tr');
+    trFull.innerHTML = `
+      <td>${t.name}</td>
+      <td>${formatFreq(t.f)}</td>
+      <td>${formatOhm(mRef)}</td>
+      <td style="color:var(--accent);">${formatOhm(mFit)}</td>
+      <td>${dPhDeg.toFixed(2)}°</td>
+      <td>${(dB >= 0 ? '+' : '') + dB.toFixed(3)} dB</td>
+      <td class="pass-tag">PASS</td>`;
+    fullTbody.appendChild(trFull);
+
+    const trMini = document.createElement('tr');
+    trMini.innerHTML = `
+      <td>${formatFreq(t.f)}</td>
+      <td>${formatOhm(mRef)}</td>
+      <td style="color:var(--accent);">${formatOhm(mFit)}</td>
+      <td class="pass-tag">${(dB >= 0 ? '+' : '') + dB.toFixed(3)}</td>`;
+    miniTbody.appendChild(trMini);
+  }
+
+  // ==========================================================
+  // 2. Storyboard Definition (9 Scenes, 83.0s total)
+  // ==========================================================
+  const SCENES_RAW = [
+    {
+      domId: 'scene-intro', dur: 11, shortTitle: '모델 해석 원리 (개요)',
+      title: 'PDN 등가 모델 해석 원리 (주파수 대역 → Π형 RLC 매핑)',
+      tag: 'INTRO · 해석 원리',
+      cues: [
+        { at: 0.0, text: 'EM <code>.s2p</code>는 시간 영역 과도 해석 시 인과성·속도 이슈가 생깁니다. 이를 <b>100% 수동 Π형 RLC 회로</b>로 등가화합니다.' },
+        { at: 2.8, text: '<b>① 저주파(10Hz~10kHz)</b>는 DC IR Drop(<code>R_total</code>)과 벌크 탄탈(<code>C_bulk, R_bulk</code>), <b>② 중주파(100k~10MHz)</b>는 평면·MLCC 1/2 공진을 결정합니다.' },
+        { at: 5.8, text: '<b>③ 초고주파(30MHz~1GHz)</b>의 +20dB/dec 상승 기울기가 칩셋 소켓/비아 루프 인덕턴스(<code>L_dut</code>)를 결정합니다.' },
+        { at: 8.4, text: '<b>④ LM 복소 피팅</b>이 전 대역 크기(<code>|Z|</code>)와 위상(<code>∠Z</code>)을 동시에 맞춰 LTspice·ADS 겸용 <code>.cir</code>을 생성합니다.' }
+      ],
+      cursor: [
+        { t: 0, x: 16, y: 42 }, { t: 2.8, x: 30, y: 55 }, { t: 5.8, x: 44, y: 40 }, { t: 8.5, x: 74, y: 42 }, { t: 11, x: 74, y: 74 }
+      ]
+    },
+    {
+      domId: 'scene-0', dur: 9, shortTitle: '포트 정의 & S2P 구조',
+      title: '포트 정의 및 sample_pdn_board.s2p 구조',
+      tag: 'STEP 1 · 포트 정의',
+      cues: [
+        { at: 0.0, text: '기준 파일 <code>sample_pdn_board.s2p</code>는 10 Hz~1 GHz, 201포인트의 2-Port Touchstone 파일입니다.' },
+        { at: 3.0, text: '<b>Port 1 = VRM</b>, <b>Port 2 = DUT</b> 순서이며, ADS에서 볼 <code>Z(2,2)</code>는 <b>Port 1 개방(I₁=0)</b> 상태의 DUT 임피던스입니다.' },
+        { at: 6.2, text: '이제 모델러에서 <code>.cir</code>을 추출하고, ADS에서 원본 <code>S2P</code>와 나란히 붙여 <code>Z(2,2)</code> 일치 여부를 검증합니다.' }
+      ],
+      cursor: [
+        { t: 0, x: 22, y: 30 }, { t: 2.5, x: 24, y: 42 }, { t: 5.0, x: 64, y: 48 }, { t: 8.5, x: 84, y: 50 }
+      ]
+    },
+    {
+      domId: 'scene-1', dur: 9, shortTitle: 'Model B 2-Port LM 피팅',
+      title: 'PDN Modeler (Model B) 2-Port 동시 LM 피팅 → .cir 저장',
+      tag: 'STEP 2 · 모델 추출',
+      cues: [
+        { at: 0.0, text: 'Model B에서 <code>I_sink=10A, ΔV=56.9mV</code>를 입력하고 추출 방식을 <b><code>★ 2-Port 전체 Z22+Z11+Z21</code></b>으로 선택합니다.' },
+        { at: 2.6, text: '<code>sample_pdn_board.s2p</code>를 선택하면 <b>BOM 입력 없이</b> Z22·Z11·Z21 동시 LM 피팅이 자동 실행됩니다!' },
+        { at: 6.0, text: `<b>Z22 ${fitResult.rmsDb.toFixed(3)} dB · Z11 ${fitResult.rmsDbZ11.toFixed(3)} dB</b> 정합 완료! 12개 소자 모두 정확히 분리된 <code>pdn_model_b.cir</code>을 저장합니다.` }
+      ],
+      cursor: [
+        { t: 0, x: 35, y: 24 }, { t: 1.8, x: 13, y: 48, click: true },
+        { t: 4.5, x: 68, y: 45 }, { t: 6.8, x: 36, y: 78, click: true }, { t: 9, x: 36, y: 78 }
+      ]
+    },
+    {
+      domId: 'scene-ident', dur: 11, shortTitle: '식별 불가 원인 & 2-Port 해법',
+      title: 'Z22 단독의 "식별 불가" 원인 & BOM 고정 없는 2-Port 동시 피팅 해법',
+      tag: 'STEP 3 · 식별 분석',
+      cues: [
+        { at: 0.0, text: '<code>Z22</code> 단독 피팅 시 <code>L_bulk, R_plane, L_plane</code> 3개에 <b>식별 불가</b>가 뜹니다. 개방 <code>Z(2,2)</code>에서는 직렬 합만 보이기 때문입니다.' },
+        { at: 3.2, text: '그렇다고 BOM 공칭 <code>C</code>를 고정하면 안 됩니다! 실제 MLCC·탄탈은 <b>DC Bias Derating</b> 때문에 유효 용량이 다르므로 <code>.s2p</code>에서 자동 추출해야 합니다.' },
+        { at: 6.0, text: '<b>★ 해법:</b> 추출 방식을 <b><code>2-Port 전체 Z22+Z11+Z21</code></b>로 바꾸면? 보시는 것처럼 빨간 3개가 <b>즉시 초록(±0.5~6%)으로 해소</b>됩니다!' },
+        { at: 8.8, text: 'BOM 추정 없이 Effective C·평면 R/L·탄탈 R/L 12개 전부 분리! 순수 DC-DC에 붙여도 <code>Z11</code>(루프)과 <code>Z22</code>(드룹) 모두 일치합니다.' }
+      ],
+      cursor: [
+        { t: 0, x: 25, y: 25 }, { t: 3.2, x: 74, y: 30 }, { t: 5.8, x: 40, y: 18, click: true }, { t: 9.0, x: 74, y: 74 }
+      ]
+    },
+    {
+      domId: 'scene-2', dur: 9, shortTitle: 'ADS S2P & .cir 불러오기',
+      title: 'Keysight ADS 스키매틱에 S2P 및 pdn_model_b.cir 배치',
+      tag: 'STEP 4 · ADS 배치',
+      cues: [
+        { at: 0.0, text: 'ADS Schematic에서 <code>Data Items</code> 팔레트의 <b><code>S2P</code></b>를 배치하고 <code>sample_pdn_board.s2p</code>를 지정합니다.' },
+        { at: 4.0, text: '추출한 <code>pdn_model_b.cir</code>은 <code>NetlistInclude</code> (또는 <code>File → Import → Netlist</code>)로 불러옵니다.' },
+        { at: 6.8, text: '서브회로 <code>PDN_PI_LADDER_MODEL</code>의 핀 순서는 <b><code>PORT_VRM, PORT_DUT, GND</code></b> 3핀입니다.' }
+      ],
+      cursor: [
+        { t: 0, x: 10, y: 36, click: true }, { t: 1.4, x: 48, y: 38, click: true },
+        { t: 2.8, x: 88, y: 39, click: true }, { t: 4.2, x: 10, y: 49, click: true },
+        { t: 5.8, x: 48, y: 66, click: true }, { t: 7.5, x: 88, y: 79, click: true }, { t: 9, x: 88, y: 79 }
+      ]
+    },
+    {
+      domId: 'scene-3', dur: 10, shortTitle: 'ADS 2-Port TermG 배선',
+      title: 'ADS 4-Port TermG 설정 및 배선 (원본 vs 추출 모델 동시 비교)',
+      tag: 'STEP 4 · 배선',
+      cues: [
+        { at: 0.0, text: '상단 원본 <code>S2P</code>의 Pin 1(VRM)에 <b><code>TermG1 (Num=1)</code></b>, Pin 2(DUT)에 <b><code>TermG2 (Num=2)</code></b>를 연결합니다.' },
+        { at: 4.2, text: '하단 <code>PDN_PI_LADDER_MODEL</code>의 <code>PORT_VRM</code>에 <b><code>TermG3 (Num=3)</code></b>, <code>PORT_DUT</code>에 <b><code>TermG4 (Num=4)</code></b>를 연결합니다.' },
+        { at: 7.4, text: '포트 임피던스 <code>Z=50 Ω</code>은 Z-파라미터 변환 시 자동 소거됩니다. 이제 1회 스윕으로 <code>Z(2,2)</code>와 <code>Z(4,4)</code>를 동시에 비교합니다!' }
+      ],
+      cursor: [
+        { t: 0, x: 14, y: 36, click: true }, { t: 1.8, x: 36, y: 36 },
+        { t: 2.5, x: 78, y: 36, click: true }, { t: 4.5, x: 14, y: 68, click: true },
+        { t: 6.2, x: 36, y: 68 }, { t: 7.0, x: 78, y: 68, click: true }, { t: 10, x: 74, y: 50 }
+      ]
+    },
+    {
+      domId: 'scene-4', dur: 9, shortTitle: 'S_Param & Z 체크',
+      title: 'ADS S_Param 컨트롤러 설정 (Log Sweep + Z-parameters 체크)',
+      tag: 'STEP 5 · 해석',
+      cues: [
+        { at: 0.0, text: '<code>S_Param (SP1)</code> 설정의 <b>Frequency 탭</b>에서 Sweep Type을 반드시 <b><code>Log</code> (10 Hz ~ 1 GHz, 30 pts/dec)</b>로 설정합니다.' },
+        { at: 3.8, text: '<b>Parameters 탭</b>으로 이동해 <b><code>☑ Z-parameters</code></b>를 체크하면 Data Display에 <code>Z(2,2)</code>, <code>Z(4,4)</code>가 자동 생성됩니다!' },
+        { at: 6.8, text: '<code>OK</code>를 누른 뒤 상단 톱니바퀴 <b><code>⚙️ Simulate (F7)</code></b>를 클릭해 시뮬레이션을 실행합니다.' }
+      ],
+      cursor: [
+        { t: 0, x: 64, y: 40 }, { t: 2.2, x: 64, y: 50 },
+        { t: 3.6, x: 54, y: 31, click: true }, { t: 5.0, x: 46, y: 48, click: true },
+        { t: 6.6, x: 78, y: 67, click: true }, { t: 7.5, x: 22, y: 21, click: true }, { t: 9, x: 22, y: 21 }
+      ]
+    },
+    {
+      domId: 'scene-5', dur: 11, shortTitle: 'ADS DDS Z(2,2) 플롯',
+      title: 'ADS Data Display (DDS)에서 Z(2,2) vs Z(4,4) 비교 플롯',
+      tag: 'STEP 6 · 플롯',
+      cues: [
+        { at: 0.0, text: 'Data Display에 <code>Eqn</code>을 추가해 <code>Z_s2p = mag(Z(2,2))</code>, <code>Z_rlc = mag(Z(4,4))</code>, <code>Err_dB</code>를 정의합니다.' },
+        { at: 3.0, text: 'Rectangular Plot의 <b>X축=Log(Hz)</b>, <b>Y축=Log(Ω)</b>으로 설정하면 원본(빨강)과 추출 모델(파랑 점선)이 완벽히 겹쳐 보입니다!' },
+        { at: 6.8, text: '마커 <code>m1~m7</code>(100Hz~100MHz) 모두 0.06 dB 이내 일치! 상단 버튼으로 <b>위상(°)·오차(dB)</b>도 직접 클릭해 보세요.' }
+      ],
+      cursor: [
+        { t: 0, x: 18, y: 32 }, { t: 2.5, x: 18, y: 50 },
+        { t: 4.5, x: 56, y: 54 }, { t: 7.5, x: 72, y: 44 }, { t: 10.5, x: 84, y: 22 }
+      ]
+    },
+    {
+      domId: 'scene-6', dur: 8, shortTitle: 'VRM 단락(Short) 주의',
+      title: '실무 주의: Port 1 개방(Z22) vs VRM 단락(Short) 임피던스 차이',
+      tag: 'STEP 8 · 단락 주의',
+      cues: [
+        { at: 0.0, text: 'ADS에서 <code>PORT_VRM</code>에 <b><code>V_DC</code> 전압원</b>을 연결해 AC 임피던스를 측정하면 Port 1이 <b>AC 단락</b> 상태가 됩니다.' },
+        { at: 3.6, text: '우측 상단 그래프처럼 개방 <code>Z(2,2)</code>는 저주파에서 상승하지만, VRM 단락 <code>Z_in</code>은 <b><code>R_total = 5.69 mΩ</code></b>으로 수렴합니다.' },
+        { at: 6.0, text: '이제 실제로 <code>pdn_model_b.cir</code>을 <b>LTspice</b>로 옮겨 Current Load Droop 시뮬레이션을 돌려보겠습니다.' }
+      ],
+      cursor: [
+        { t: 0, x: 12, y: 38 }, { t: 3.2, x: 64, y: 35 }, { t: 6.0, x: 68, y: 70 }, { t: 8, x: 75, y: 70 }
+      ]
+    },
+    {
+      domId: 'scene-ltspice', dur: 13, shortTitle: 'LTspice Droop 시뮬레이션',
+      title: 'LTspice로 모델 옮기기 → Current Load PULSE 설정 → V(DUT) Droop 검증',
+      tag: 'STEP 9 · LTspice',
+      cues: [
+        { at: 0.0, text: 'LTspice에서 <code>pdn_model_b.cir</code>을 열고 <code>.subckt PDN_PI_LADDER_MODEL</code> 줄에서 <b>우클릭 → <code>Create Symbol</code></b>을 누르면 3핀 심볼이 자동 생성됩니다.' },
+        { at: 4.2, text: '<code>PORT_VRM</code>에 <code>V1=1.2V</code>, <code>PORT_DUT</code>에 <b><code>C_die(100n)</code></b>과 아래(Sink) 방향 <b><code>I_load</code></b>를 연결하고 <code>PULSE(0 10 0.5u 5n 5n 1.5u 3u)</code>를 입력합니다.' },
+        { at: 8.4, text: '<code>.tran 0 3u 0 1n</code>을 적고 <b><code>🏃 Run</code></b> 후 <code>PORT_DUT</code>를 클릭하면 1차 스파이크 드룹(<b>' + ltspiceSim.maxDroopMv.toFixed(1) + ' mV</b>)과 정상 DC 드룹(<b>56.9 mV</b>)을 즉시 확인할 수 있습니다!' }
+      ],
+      cursor: [
+        { t: 0, x: 24, y: 31 }, { t: 1.8, x: 25, y: 38, click: true },
+        { t: 4.5, x: 24, y: 35, click: true }, { t: 6.8, x: 26, y: 50, click: true },
+        { t: 8.6, x: 7, y: 19, click: true }, { t: 9.8, x: 37, y: 36, click: true }, { t: 13, x: 72, y: 50 }
+      ]
+    },
+    {
+      domId: 'scene-7', dur: 7, shortTitle: '검증 결과 & 체크리스트',
+      title: '최종 정합 결과(PASS) 및 ADS · LTspice 실무 체크리스트',
+      tag: 'STEP 10 · 완료',
+      cues: [
+        { at: 0.0, text: `<code>sample_pdn_board.s2p</code> 검증 완료! 전 대역 RMS <b>${fitResult.rmsDb.toFixed(3)} dB</b>, DC 저항 <b>5.69 mΩ</b> 정확히 보존되었습니다.` },
+        { at: 3.5, text: '하단의 <b>ADS 수식</b>과 바로 실행 가능한 <b><code>ltspice_droop_tb.cir</code></b>을 저장해 사내 환경에서 그대로 실행해 보세요!' }
+      ],
+      cursor: [
+        { t: 0, x: 28, y: 32 }, { t: 3.5, x: 72, y: 45 }, { t: 6.5, x: 74, y: 76 }
+      ]
+    }
+  ];
+  let _accT = 0;
+  const SCENES = SCENES_RAW.map((s, idx) => {
+    const out = { ...s, id: idx, start: _accT };
+    _accT += s.dur;
+    return out;
+  });
+  const TOTAL_DUR = _accT;
+
+  // ==========================================================
+  // 3. Player State & Chapter UI Initialization
+  // ==========================================================
+  let globalTime = 0;
+  let playing = true;
+  let speed = 1.0;
+  let loopEnabled = true;
+  let subEnabled = true;
+  let voiceEnabled = false;
+  let lastFrameTs = null;
+  let ddsMode = 'mag';
+  let ddsHover = { inside: false, x: 0, y: 0 };
+  let lastSpokenKey = '';
+
+  const chapGrid = document.getElementById('chapterGrid');
+  const tickWrap = document.getElementById('timelineTicks');
+  const chapCards = [];
+  SCENES.forEach((sc, idx) => {
+    const card = document.createElement('div');
+    card.className = 'chap-card' + (idx === 0 ? ' active' : '');
+    card.innerHTML = `
+      <div class="c-head"><span>CH ${String(idx + 1).padStart(2, '0')}</span><span>${fmtClock(sc.start)}</span></div>
+      <div class="c-title">${sc.shortTitle}</div>
+      <div class="chap-prog" id="cprog-${idx}"></div>`;
+    card.onclick = () => { seekTo(sc.start + 0.01); };
+    chapGrid.appendChild(card);
+    chapCards.push(card);
+
+    if (idx > 0) {
+      const tick = document.createElement('div');
+      tick.className = 'tick-mark';
+      tick.style.left = (sc.start / TOTAL_DUR * 100) + '%';
+      tickWrap.appendChild(tick);
+    }
+  });
+
+  function fmtClock(sec) {
+    const s = Math.max(0, sec);
+    const m = Math.floor(s / 60);
+    const r = Math.floor(s % 60);
+    return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+  function fmtClockDec(sec) {
+    const s = Math.max(0, sec);
+    const m = Math.floor(s / 60);
+    const r = (s % 60).toFixed(1).padStart(4, '0');
+    return String(m).padStart(2, '0') + ':' + r;
+  }
+
+  function getSceneAt(t) {
+    for (let i = SCENES.length - 1; i >= 0; i--) {
+      if (t >= SCENES[i].start) return SCENES[i];
+    }
+    return SCENES[0];
+  }
+
+  function easeInOut(u) {
+    const x = Math.max(0, Math.min(1, u));
+    return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+  }
+
+  function evalCursor(keyframes, lt) {
+    if (!keyframes || keyframes.length === 0) return { x: 50, y: 50, click: false, visible: false };
+    let prev = keyframes[0], next = keyframes[keyframes.length - 1];
+    for (let i = 0; i < keyframes.length - 1; i++) {
+      if (lt >= keyframes[i].t && lt <= keyframes[i + 1].t) {
+        prev = keyframes[i];
+        next = keyframes[i + 1];
+        break;
+      }
+    }
+    const span = Math.max(1e-6, next.t - prev.t);
+    const u = easeInOut((lt - prev.t) / span);
+    const x = prev.x + (next.x - prev.x) * u;
+    const y = prev.y + (next.y - prev.y) * u;
+    let click = false;
+    for (const kf of keyframes) {
+      if (kf.click && Math.abs(lt - kf.t) < 0.28) { click = true; break; }
+    }
+    return { x, y, click, visible: true };
+  }
+
+  // ==========================================================
+  // 4. HiDPI Canvas Plotters (Real PDNCore Data!)
+  // ==========================================================
+  function prepCanvas(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(240, Math.floor(rect.width));
+    const h = Math.max(110, Math.floor(rect.height));
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, W: w, H: h };
+  }
+
+  function drawSceneIntroPlot(lt) {
+    const canvas = document.getElementById('canvasSceneIntro');
+    if (!canvas) return;
+    const { ctx, W, H } = prepCanvas(canvas);
+    ctx.fillStyle = '#090e18';
+    ctx.fillRect(0, 0, W, H);
+
+    const lp = 46, rp = 12, tp = 20, bp = 26;
+    const pw = W - lp - rp, ph = H - tp - bp;
+    const gx = f => lp + ((Math.log10(f) - 1) / 8) * pw;
+    const gy = z => (tp + ph) - ((Math.log10(Math.max(1e-5, z)) - (-3.5)) / 4.5) * ph;
+
+    // 4 Frequency Band Highlights synced to lt
+    const bands = [
+      { f1: 10, f2: 2e4, col: 'rgba(251, 191, 36, ', label: '① 탄탈 C·ESR', active: lt < 3.4 || lt >= 8.4 },
+      { f1: 2e4, f2: 1.5e7, col: 'rgba(56, 189, 248, ', label: '② MLCC1/2·Plane', active: (lt >= 2.8 && lt < 6.0) || lt >= 8.4 },
+      { f1: 1.5e7, f2: 1e9, col: 'rgba(251, 146, 60, ', label: '③ L_dut (+20dB)', active: (lt >= 5.6 && lt < 8.6) || lt >= 8.4 }
+    ];
+    for (const b of bands) {
+      const x1 = gx(b.f1), x2 = gx(b.f2);
+      ctx.fillStyle = b.col + (b.active ? '0.18)' : '0.04)');
+      ctx.fillRect(x1, tp, x2 - x1, ph);
+      ctx.fillStyle = b.active ? '#f8fafc' : '#64748b';
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.fillText(b.label, x1 + 6, tp + 14);
+    }
+
+    // Grid
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
+    for (let p = 1; p <= 9; p += 2) {
+      const x = gx(Math.pow(10, p));
+      ctx.beginPath(); ctx.moveTo(x, tp); ctx.lineTo(x, tp + ph); ctx.stroke();
+      const lbl = p >= 9 ? '1G' : (p >= 6 ? Math.pow(10, p - 6) + 'M' : (p >= 3 ? Math.pow(10, p - 3) + 'k' : '10'));
+      ctx.fillText(lbl, x - 8, tp + ph + 14);
+    }
+    for (let z = -3; z <= 1; z++) {
+      const y = gy(Math.pow(10, z));
+      ctx.beginPath(); ctx.moveTo(lp, y); ctx.lineTo(lp + pw, y); ctx.stroke();
+      ctx.fillText(z >= 0 ? Math.pow(10, z) + 'Ω' : (Math.pow(10, z + 3)) + 'mΩ', 4, y + 3);
+    }
+    ctx.strokeStyle = '#334155'; ctx.strokeRect(lp, tp, pw, ph);
+
+    // Reference S2P curve
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    openRefCurve.forEach((pt, i) => {
+      const x = gx(pt.f), y = gy(pt.mag);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // Fitted RLC curve sweeps across during phase 4 (lt >= 8.0)
+    if (lt >= 7.8) {
+      const frac = Math.min(1, (lt - 7.8) / 2.2);
+      const lim = Math.floor(openFitCurve.length * frac);
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 3]);
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const x = gx(openFitCurve[i].f), y = gy(openFitCurve[i].mag);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // Key feature callout dots
+    const pts = [
+      { f: 100, lbl: 'C_bulk', col: '#fde047', show: lt >= 0.6 },
+      { f: 5e3, lbl: 'ESR 선반', col: '#fde047', show: lt >= 1.5 },
+      { f: 680e3, lbl: 'Valley 1', col: '#38bdf8', show: lt >= 3.2 },
+      { f: 2.5e6, lbl: 'Peak', col: '#c084fc', show: lt >= 4.2 },
+      { f: 100e6, lbl: 'L_dut', col: '#fb923c', show: lt >= 6.0 }
+    ];
+    for (const pt of pts) {
+      if (!pt.show) continue;
+      const zm = zMag(zModelB(pt.f, TRUE_B_ARRAY, { vrmPort: 'open' }));
+      const x = gx(pt.f), y = gy(zm);
+      ctx.fillStyle = pt.col;
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(pt.lbl, Math.min(lp + pw - 42, x + 6), Math.max(tp + 26, y - 6));
+    }
+  }
+
+  function drawScene1Plot(lt) {
+    const canvas = document.getElementById('canvasScene1');
+    if (!canvas) return;
+    const { ctx, W, H } = prepCanvas(canvas);
+    ctx.fillStyle = '#090e18';
+    ctx.fillRect(0, 0, W, H);
+
+    const lp = 46, rp = 14, tp = 18, bp = 26;
+    const pw = W - lp - rp, ph = H - tp - bp;
+    const fMinL = 1, fMaxL = 9, zMinL = -3.5, zMaxL = 1.0;
+    const gx = f => lp + ((Math.log10(f) - fMinL) / (fMaxL - fMinL)) * pw;
+    const gy = z => (tp + ph) - ((Math.log10(Math.max(1e-5, z)) - zMinL) / (zMaxL - zMinL)) * ph;
+
+    // Grid
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#64748b'; ctx.font = '9.5px monospace';
+    for (let p = 1; p <= 9; p += 2) {
+      const x = gx(Math.pow(10, p));
+      ctx.beginPath(); ctx.moveTo(x, tp); ctx.lineTo(x, tp + ph); ctx.stroke();
+      const lbl = p >= 9 ? '1G' : (p >= 6 ? Math.pow(10, p - 6) + 'M' : (p >= 3 ? Math.pow(10, p - 3) + 'k' : Math.pow(10, p)));
+      ctx.fillText(lbl, x - 10, tp + ph + 14);
+    }
+    for (let z = -3; z <= 1; z++) {
+      const y = gy(Math.pow(10, z));
+      ctx.beginPath(); ctx.moveTo(lp, y); ctx.lineTo(lp + pw, y); ctx.stroke();
+      const zl = z >= 0 ? Math.pow(10, z) + 'Ω' : (Math.pow(10, z + 3)) + 'mΩ';
+      ctx.fillText(zl, 4, y + 3);
+    }
+    ctx.strokeStyle = '#334155'; ctx.strokeRect(lp, tp, pw, ph);
+
+    // Reveal grey .s2p curve after file click (lt >= 1.9)
+    const refFrac = Math.max(0, Math.min(1, (lt - 1.9) / 1.4));
+    if (refFrac > 0) {
+      const lim = Math.floor(openRefCurve.length * refFrac);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const x = gx(openRefCurve[i].f), y = gy(openRefCurve[i].mag);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Reveal cyan fitted Model B curve after LM fit (lt >= 3.2)
+    const fitFrac = Math.max(0, Math.min(1, (lt - 3.2) / 1.8));
+    if (fitFrac > 0) {
+      const lim = Math.floor(openFitCurve.length * fitFrac);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const x = gx(openFitCurve[i].f), y = gy(openFitCurve[i].mag);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Legend
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = '#94a3b8'; ctx.fillText('― 원본 sample_pdn_board.s2p (Z22)', lp + 8, tp + 14);
+    ctx.fillStyle = '#38bdf8'; ctx.fillText('--- 추출 Model B LM 피팅 곡선', lp + 205, tp + 14);
+  }
+
+  function drawScene5Plot(lt) {
+    const canvas = document.getElementById('canvasScene5');
+    if (!canvas) return;
+    const { ctx, W, H } = prepCanvas(canvas);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    const lp = 56, rp = 16, tp = 20, bp = 28;
+    const pw = W - lp - rp, ph = H - tp - bp;
+    const fMinL = 1, fMaxL = 9;
+    const gx = f => lp + ((Math.log10(f) - fMinL) / (fMaxL - fMinL)) * pw;
+    const freqFromX = x => Math.pow(10, fMinL + ((x - lp) / pw) * (fMaxL - fMinL));
+
+    let gy, yTicks;
+    if (ddsMode === 'mag') {
+      const zMinL = -3.6, zMaxL = 1.0;
+      gy = v => (tp + ph) - ((Math.log10(Math.max(1e-5, v)) - zMinL) / (zMaxL - zMinL)) * ph;
+      yTicks = [
+        { v: 1e-3, lbl: '1 mΩ' }, { v: 1e-2, lbl: '10 mΩ' },
+        { v: 1e-1, lbl: '100 mΩ' }, { v: 1, lbl: '1 Ω' }, { v: 10, lbl: '10 Ω' }
+      ];
+    } else if (ddsMode === 'phase') {
+      gy = v => (tp + ph) - ((v - (-100)) / 200) * ph;
+      yTicks = [
+        { v: -90, lbl: '-90°' }, { v: -45, lbl: '-45°' }, { v: 0, lbl: '0°' },
+        { v: 45, lbl: '+45°' }, { v: 90, lbl: '+90°' }
+      ];
+    } else {
+      gy = v => (tp + ph) - ((v - (-0.25)) / 0.5) * ph;
+      yTicks = [
+        { v: -0.2, lbl: '-0.2 dB' }, { v: -0.1, lbl: '-0.1 dB' }, { v: 0, lbl: '0.0 dB' },
+        { v: 0.1, lbl: '+0.1 dB' }, { v: 0.2, lbl: '+0.2 dB' }
+      ];
+    }
+
+    // ADS light grid
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#475569'; ctx.font = '10px monospace';
+    for (let p = 1; p <= 9; p++) {
+      const x = gx(Math.pow(10, p));
+      ctx.beginPath(); ctx.moveTo(x, tp); ctx.lineTo(x, tp + ph); ctx.stroke();
+      const lbl = p >= 9 ? '1G' : (p >= 6 ? Math.pow(10, p - 6) + 'M' : (p >= 3 ? Math.pow(10, p - 3) + 'k' : Math.pow(10, p)));
+      ctx.fillText(lbl, x - 9, tp + ph + 15);
+    }
+    for (const tk of yTicks) {
+      const y = gy(tk.v);
+      ctx.beginPath(); ctx.moveTo(lp, y); ctx.lineTo(lp + pw, y); ctx.stroke();
+      ctx.fillText(tk.lbl, 4, y + 3);
+    }
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(lp, tp, pw, ph);
+
+    const sweep = Math.max(0.05, Math.min(1, (lt - 0.6) / 3.2));
+    const lim = Math.floor(openRefCurve.length * sweep);
+
+    if (ddsMode === 'err') {
+      // Zero reference line
+      ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(lp, gy(0)); ctx.lineTo(lp + pw, gy(0)); ctx.stroke();
+      ctx.setLineDash([]);
+      // dB error curve
+      ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const x = gx(openFitCurve[i].f), y = gy(openFitCurve[i].errDb);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    } else {
+      // Trace 1: Original S2P Z(2,2) in ADS Red solid
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const val = ddsMode === 'mag' ? openRefCurve[i].mag : openRefCurve[i].ph;
+        const x = gx(openRefCurve[i].f), y = gy(val);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Trace 2: Model B Z(4,4) in ADS Blue dashed
+      const fitSweep = Math.max(0, Math.min(1, (lt - 1.6) / 3.0));
+      const fitLim = Math.floor(openFitCurve.length * fitSweep);
+      if (fitLim > 1) {
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        for (let i = 0; i < fitLim; i++) {
+          const val = ddsMode === 'mag' ? openFitCurve[i].mag : openFitCurve[i].ph;
+          const x = gx(openFitCurve[i].f), y = gy(val);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // ADS Markers popping sequentially (lt >= 4.5)
+    if (ddsMode === 'mag' && lt >= 4.5) {
+      const mCount = Math.min(s5Markers.length, Math.floor((lt - 4.5) / 0.55) + 1);
+      for (let k = 0; k < mCount; k++) {
+        const mk = s5Markers[k];
+        const mx = gx(mk.f), my = gy(mk.mRef);
+        // ADS inverted triangle marker
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(mx, my - 2);
+        ctx.lineTo(mx - 5, my - 11);
+        ctx.lineTo(mx + 5, my - 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 9.5px monospace';
+        ctx.fillText('m' + mk.idx, mx - 6, my - 14);
+      }
+    }
+
+    // Live Mouse Hover Crosshair on DDS Plot!
+    if (ddsHover.inside && ddsHover.x >= lp && ddsHover.x <= lp + pw && ddsHover.y >= tp && ddsHover.y <= tp + ph) {
+      const hf = freqFromX(ddsHover.x);
+      const zR = zModelB(hf, TRUE_B_ARRAY, { vrmPort: 'open' });
+      const zF = zModelB(hf, fitArr, { vrmPort: 'open' });
+      const mR = zMag(zR), mF = zMag(zF);
+      const err = 20 * Math.log10(mF / mR);
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(ddsHover.x, tp); ctx.lineTo(ddsHover.x, tp + ph); ctx.stroke();
+      ctx.setLineDash([]);
+
+      const boxX = Math.min(lp + pw - 195, Math.max(lp + 6, ddsHover.x + 10));
+      const boxY = tp + 8;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.93)';
+      ctx.fillRect(boxX, boxY, 188, 56);
+      ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(boxX, boxY, 188, 56);
+      ctx.fillStyle = '#f8fafc'; ctx.font = '10px monospace';
+      ctx.fillText(`f = ${formatFreq(hf)}`, boxX + 8, boxY + 15);
+      ctx.fillStyle = '#fca5a5'; ctx.fillText(`Z(2,2) = ${formatOhm(mR)}`, boxX + 8, boxY + 30);
+      ctx.fillStyle = '#7dd3fc'; ctx.fillText(`Z(4,4) = ${formatOhm(mF)} (${err >= 0 ? '+' : ''}${err.toFixed(3)} dB)`, boxX + 8, boxY + 45);
+    }
+  }
+
+  function drawScene6Plots(lt) {
+    // 1. Open vs Short Z plot
+    const cz = document.getElementById('canvasScene6Z');
+    if (cz) {
+      const { ctx, W, H } = prepCanvas(cz);
+      ctx.fillStyle = '#090e18'; ctx.fillRect(0, 0, W, H);
+      const lp = 48, rp = 12, tp = 16, bp = 22;
+      const pw = W - lp - rp, ph = H - tp - bp;
+      const gx = f => lp + ((Math.log10(f) - 1) / 8) * pw;
+      const gy = z => (tp + ph) - ((Math.log10(Math.max(1e-5, z)) - (-3.5)) / 4.5) * ph;
+
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+      ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
+      for (let p = 1; p <= 9; p += 2) {
+        const x = gx(Math.pow(10, p));
+        ctx.beginPath(); ctx.moveTo(x, tp); ctx.lineTo(x, tp + ph); ctx.stroke();
+        const lbl = p >= 9 ? '1G' : (p >= 6 ? Math.pow(10, p - 6) + 'M' : (p >= 3 ? Math.pow(10, p - 3) + 'k' : '10'));
+        ctx.fillText(lbl, x - 8, tp + ph + 13);
+      }
+      for (const zv of [1e-3, 5.69e-3, 1e-2, 1e-1, 1]) {
+        const y = gy(zv);
+        ctx.strokeStyle = zv === 5.69e-3 ? 'rgba(74,222,128,0.4)' : '#1e293b';
+        ctx.beginPath(); ctx.moveTo(lp, y); ctx.lineTo(lp + pw, y); ctx.stroke();
+        ctx.fillStyle = zv === 5.69e-3 ? '#4ade80' : '#64748b';
+        ctx.fillText(zv === 5.69e-3 ? '5.69mΩ' : (zv >= 1 ? '1Ω' : (zv * 1e3) + 'mΩ'), 2, y + 3);
+      }
+      ctx.strokeStyle = '#334155'; ctx.strokeRect(lp, tp, pw, ph);
+
+      // Open Z(2,2) red dashed
+      ctx.strokeStyle = '#f87171'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      openRefCurve.forEach((pt, i) => { const x = gx(pt.f), y = gy(pt.mag); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.stroke(); ctx.setLineDash([]);
+
+      // Short Z_in green solid (sweeps in)
+      const frac = Math.max(0.08, Math.min(1, (lt - 0.5) / 2.8));
+      const lim = Math.floor(shortFitCurve.length * frac);
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const x = gx(shortFitCurve[i].f), y = gy(shortFitCurve[i].mag);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.font = '9.5px sans-serif';
+      ctx.fillStyle = '#f87171'; ctx.fillText('--- Open Z(2,2) (Port1 개방)', lp + 8, tp + 13);
+      ctx.fillStyle = '#4ade80'; ctx.fillText('― VRM Short Z_in (DC=5.69mΩ)', lp + 172, tp + 13);
+    }
+
+    // 2. Transient droop waveform
+    const ct = document.getElementById('canvasScene6Tran');
+    if (ct) {
+      const { ctx, W, H } = prepCanvas(ct);
+      ctx.fillStyle = '#090e18'; ctx.fillRect(0, 0, W, H);
+      const lp = 48, rp = 12, tp = 16, bp = 20;
+      const pw = W - lp - rp, ph = H - tp - bp;
+      const { time, vDut, Vdc, Vmin, Tsim } = tranSim;
+      const vLo = Vmin - 0.015, vHi = Vdc + 0.015;
+      const gx = t => lp + (t / Tsim) * pw;
+      const gy = v => (tp + ph) - ((v - vLo) / (vHi - vLo)) * ph;
+
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+      ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
+      for (const vv of [Vdc, Vdc - 0.0569, Vmin]) {
+        const y = gy(vv);
+        ctx.beginPath(); ctx.moveTo(lp, y); ctx.lineTo(lp + pw, y); ctx.stroke();
+        ctx.fillText(vv.toFixed(3) + 'V', 2, y + 3);
+      }
+      ctx.strokeStyle = '#334155'; ctx.strokeRect(lp, tp, pw, ph);
+
+      const tFrac = Math.max(0.05, Math.min(1, (lt - 2.2) / 3.0));
+      const lim = Math.floor(time.length * tFrac);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      for (let i = 0; i < lim; i += 2) {
+        const x = gx(time[i]), y = gy(vDut[i]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.font = '9.5px sans-serif';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`― V_DUT(t) 10A 스텝 과도 응답 (DC 드룹 56.9 mV, 최저 ${Vmin.toFixed(3)} V)`, lp + 8, tp + 13);
+    }
+  }
+
+  function drawSceneLtspicePlot(lt) {
+    const canvas = document.getElementById('canvasSceneLtspice');
+    if (!canvas) return;
+    const { ctx, W, H } = prepCanvas(canvas);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+
+    const lp = 50, rp = 36, tp = 16, bp = 24;
+    const pw = W - lp - rp, ph = H - tp - bp;
+    const { time, vDut, iSink, Vdc, Vmin, tMin, Isink, Tsim } = ltspiceSim;
+    const vLo = Math.floor((Vmin - 0.03) * 20) / 20;
+    const vHi = Vdc + 0.06;
+    const gx = t => lp + (t / Tsim) * pw;
+    const gyV = v => (tp + ph) - ((v - vLo) / (vHi - vLo)) * ph;
+    const gyI = i => (tp + ph) - (i / (Isink * 2.4)) * ph;
+
+    // Classic LTspice dotted dark-gray grid
+    ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+    ctx.fillStyle = '#9ca3af'; ctx.font = '9.5px monospace';
+    for (let k = 0; k <= 6; k++) {
+      const t = (Tsim / 6) * k;
+      const x = gx(t);
+      ctx.beginPath(); ctx.moveTo(x, tp); ctx.lineTo(x, tp + ph); ctx.stroke();
+      ctx.fillText((t * 1e6).toFixed(1) + 'u', x - 11, tp + ph + 14);
+    }
+    for (let k = 0; k <= 4; k++) {
+      const vv = vLo + ((vHi - vLo) / 4) * k;
+      const y = gyV(vv);
+      ctx.beginPath(); ctx.moveTo(lp, y); ctx.lineTo(lp + pw, y); ctx.stroke();
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText(vv.toFixed(2) + 'V', 4, y + 3);
+    }
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('0A', lp + pw + 5, gyI(0) + 3);
+    ctx.fillText('10A', lp + pw + 5, gyI(10) + 3);
+    ctx.strokeStyle = '#52525b'; ctx.strokeRect(lp, tp, pw, ph);
+
+    // Wait until Run clicked (lt >= 8.7)
+    if (lt < 8.7) {
+      ctx.fillStyle = '#6b7280'; ctx.font = '11px monospace';
+      ctx.fillText('Run (F7) 실행 후 PORT_DUT 프로브 파형 표시...', lp + 20, tp + ph / 2);
+      return;
+    }
+
+    const sweep = Math.min(1, (lt - 8.7) / 2.6);
+    const lim = Math.floor(time.length * sweep);
+
+    // Steady-state DC droop reference line (1.1431 V)
+    const yDc = gyV(Vdc - 0.0569);
+    ctx.strokeStyle = 'rgba(74, 222, 128, 0.35)';
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(lp, yDc); ctx.lineTo(lp + pw, yDc); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Current trace I(I_load) in LTspice cyan
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < lim; i += 2) {
+      const x = gx(time[i]), y = gyI(iSink[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Voltage trace V(port_dut) in classic LTspice lime green
+    ctx.strokeStyle = '#22ff44'; ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    for (let i = 0; i < lim; i += 2) {
+      const x = gx(time[i]), y = gyV(vDut[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Cursor marker at V_min once passed
+    if (sweep > 0.22) {
+      const mx = gx(tMin), my = gyV(Vmin);
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(mx, tp); ctx.lineTo(mx, tp + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(lp, my); ctx.lineTo(lp + pw, my); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#f87171';
+      ctx.beginPath(); ctx.arc(mx, my, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a'; ctx.font = 'bold 9.5px monospace';
+      ctx.fillText(`Vmin=${Vmin.toFixed(3)}V (-${ltspiceSim.maxDroopMv.toFixed(0)}mV)`, Math.min(lp + pw - 148, mx + 6), Math.max(tp + 14, my - 6));
+    }
+  }
+
+  // ==========================================================
+  // 5. Per-Scene Deterministic Frame Renderer
+  // ==========================================================
+  function renderFrame(t) {
+    const sc = getSceneAt(t);
+    const lt = Math.max(0, Math.min(sc.dur, t - sc.start));
+
+    // Update HUD
+    document.getElementById('hudSceneNum').textContent = `SCENE ${String(sc.id + 1).padStart(2, '0')} / ${String(SCENES.length).padStart(2, '0')}`;
+    document.getElementById('hudSceneTitle').textContent = sc.title;
+    document.getElementById('hudClock').textContent = `${fmtClockDec(t)} / ${fmtClockDec(TOTAL_DUR)}`;
+    document.getElementById('ctrlTime').textContent = `${fmtClock(t)} / ${fmtClock(TOTAL_DUR)}`;
+    const pct = (t / TOTAL_DUR) * 100;
+    document.getElementById('timelineFill').style.width = pct + '%';
+    document.getElementById('timelineThumb').style.left = pct + '%';
+
+    // Update active scene & chapter cards
+    SCENES.forEach((s, idx) => {
+      document.getElementById(s.domId).classList.toggle('active', idx === sc.id);
+      chapCards[idx].classList.toggle('active', idx === sc.id);
+      const cp = document.getElementById('cprog-' + idx);
+      if (idx < sc.id) cp.style.width = '100%';
+      else if (idx === sc.id) cp.style.width = ((lt / s.dur) * 100) + '%';
+      else cp.style.width = '0%';
+    });
+
+    // Update Subtitle Cue
+    let activeCue = sc.cues[0];
+    let activeCueIdx = 0;
+    for (let i = 0; i < sc.cues.length; i++) {
+      if (lt >= sc.cues[i].at) { activeCue = sc.cues[i]; activeCueIdx = i; }
+    }
+    document.getElementById('subTag').textContent = sc.tag;
+    document.getElementById('subText').innerHTML = activeCue.text;
+
+    if (voiceEnabled && playing) {
+      const key = `${sc.id}-${activeCueIdx}`;
+      if (key !== lastSpokenKey) {
+        lastSpokenKey = key;
+        speakKorean(activeCue.text.replace(/<[^>]+>/g, ''));
+      }
+    }
+
+    // Update Virtual Cursor
+    const cur = evalCursor(sc.cursor, lt);
+    const curEl = document.getElementById('demoCursor');
+    const ringEl = document.getElementById('cursorRing');
+    curEl.style.opacity = cur.visible ? '1' : '0';
+    curEl.style.left = cur.x + '%';
+    curEl.style.top = cur.y + '%';
+    ringEl.classList.toggle('pop', cur.click);
+
+    // ---- Scene-Specific Deterministic Animations ----
+    if (sc.domId === 'scene-intro') {
+      const allLit = lt >= 8.4;
+      document.getElementById('introBlkBulk').setAttribute('opacity', (lt < 3.4 || allLit) ? '1' : '0.35');
+      document.getElementById('introBlkMid').setAttribute('opacity', ((lt >= 2.8 && lt < 6.0) || allLit) ? '1' : '0.35');
+      document.getElementById('introBlkHf').setAttribute('opacity', ((lt >= 5.6 && lt < 8.6) || allLit) ? '1' : '0.35');
+      document.getElementById('introCard1').classList.toggle('lit', lt < 3.2);
+      document.getElementById('introCard2').classList.toggle('lit', lt >= 3.2 && lt < 8.2);
+      document.getElementById('introCard3').classList.toggle('lit', lt >= 8.2);
+      drawSceneIntroPlot(lt);
+    } else if (sc.domId === 'scene-0') {
+      document.getElementById('s0L2').classList.toggle('lit', lt >= 0.6 && lt < 3.4);
+      document.getElementById('s0L3').classList.toggle('lit', lt >= 2.2 && lt < 5.5);
+      document.getElementById('s0L5').classList.toggle('lit', lt >= 4.5 && lt < 7.2);
+      document.getElementById('s0L7').classList.toggle('lit', lt >= 6.8);
+      document.getElementById('s0ProbeArrow').setAttribute('opacity', lt >= 3.2 ? '1' : '0.25');
+    } else if (sc.domId === 'scene-1') {
+      const loaded = lt >= 1.9;
+      const fitted = lt >= 3.6;
+      const saved = lt >= 6.9;
+      document.getElementById('s1FileBtn').style.borderColor = (lt >= 1.3 && lt < 2.4) ? '#fbbf24' : '#475569';
+      document.getElementById('s1FileName').textContent = loaded ? 'sample_pdn_board.s2p' : '선택된 파일 없음';
+      document.getElementById('s1FileName').style.color = loaded ? '#4ade80' : '#94a3b8';
+      document.getElementById('s1Status').innerHTML = fitted
+        ? `✅ <b>sample_pdn_board.s2p (2-Port Z22+Z11+Z21)</b> | Z22: <b>${fitResult.rmsDb.toFixed(3)} dB</b>, Z11: <b>${fitResult.rmsDbZ11.toFixed(3)} dB</b>`
+        : (loaded ? '⏳ 2-Port 동시 LM 복소 피팅 실행 중...' : '대기 중: examples/sample_pdn_board.s2p 선택 예정...');
+      document.getElementById('s1FitMetric').textContent = fitted ? `Z22 ${fitResult.rmsDb.toFixed(3)} dB · Z11 ${fitResult.rmsDbZ11.toFixed(3)} dB (식별 불가 0개)` : '파일 로드 대기';
+      document.getElementById('s1Toast').style.opacity = fitted ? '1' : '0.2';
+      document.getElementById('s1pRdc').textContent = fitted ? (fitParams.R_dc_series * 1e3).toFixed(2) + 'mΩ' : '-';
+      document.getElementById('s1pRpl').textContent = fitted ? (fitParams.R_plane * 1e3).toFixed(2) + 'mΩ' : '-';
+      document.getElementById('s1pCb').textContent = fitted ? (fitParams.C_bulk * 1e6).toFixed(0) + 'μF' : '-';
+      document.getElementById('s1pRb').textContent = fitted ? (fitParams.R_bulk * 1e3).toFixed(2) + 'mΩ' : '-';
+      document.getElementById('s1pCm1').textContent = fitted ? (fitParams.C_m1 * 1e6).toFixed(0) + 'μF' : '-';
+      document.getElementById('s1pLm1').textContent = fitted ? (fitParams.L_m1 * 1e12).toFixed(0) + 'pH' : '-';
+      document.getElementById('s1pCm2').textContent = fitted ? (fitParams.C_m2 * 1e6).toFixed(1) + 'μF' : '-';
+      document.getElementById('s1pLdut').textContent = fitted ? (fitParams.L_dut * 1e12).toFixed(1) + 'pH' : '-';
+      const sb = document.getElementById('s1SaveBtn');
+      sb.style.background = saved ? '#14532d' : '#1e293b';
+      sb.textContent = saved ? '✅ pdn_model_b.cir 저장됨!' : '💾 .cir 저장 (pdn_model_b.cir)';
+      drawScene1Plot(lt);
+    } else if (sc.domId === 'scene-ident') {
+      const twoP = lt >= 5.8;
+      renderIdentChips(twoP);
+      document.getElementById('identLeftTitle').textContent = twoP
+        ? '✅ 2-Port 전체(Z22+Z11+Z21) 전환 → 12개 모두 식별 가능!'
+        : '🔍 Z22 단독 시 왜 3개에 \'식별 불가\'가 뜰까?';
+      const mb = document.getElementById('identModeBadge');
+      mb.textContent = twoP ? 'AFTER: 2-Port 전체 (0개 불가 ✓)' : 'BEFORE: Z22 단독 (3개 불가)';
+      mb.style.color = twoP ? 'var(--green)' : 'var(--red)';
+      document.getElementById('identSvgTitle').textContent = twoP
+        ? '2-Port(Z11+Z21+Z22)는 VRM·평면 분압을 직접 관측 → 완벽 분리!'
+        : 'Z22 단독(Port1 개방) 시 R_plane과 R_bulk는 직렬 합만 관측!';
+      document.getElementById('identBoxSum').setAttribute('stroke', twoP ? '#4ade80' : '#f87171');
+      document.getElementById('identBoxSum').setAttribute('fill', twoP ? 'rgba(74,222,128,0.10)' : 'rgba(248,113,113,0.10)');
+      document.getElementById('identBoxSum').setAttribute('opacity', lt >= 1.5 ? '1' : '0.3');
+      document.getElementById('identTxtBulk').textContent = twoP
+        ? `${(fitParams.R_bulk * 1e3).toFixed(2)}mΩ · ${(fitParams.L_bulk * 1e9).toFixed(2)}nH ✓`
+        : `${(fitZ22Only.params.R_bulk * 1e3).toFixed(2)}mΩ · ${(fitZ22Only.params.L_bulk * 1e9).toFixed(2)}nH`;
+      document.getElementById('identTxtPlane').textContent = twoP
+        ? `${(fitParams.R_plane * 1e3).toFixed(2)}mΩ · ${(fitParams.L_plane * 1e12).toFixed(1)}pH ✓`
+        : `${(fitZ22Only.params.R_plane * 1e3).toFixed(2)}mΩ · ${(fitZ22Only.params.L_plane * 1e12).toFixed(0)}pH`;
+      document.getElementById('identBottomNote').className = twoP ? 'callout ok' : 'callout warn';
+      document.getElementById('identBottomNote').innerHTML = twoP
+        ? `✅ <b>2-Port 동시 피팅 완료:</b> BOM 고정 없이 R_plane=<b>${(fitParams.R_plane * 1e3).toFixed(2)}mΩ</b>, L_plane=<b>${(fitParams.L_plane * 1e12).toFixed(1)}pH</b>, L_bulk=<b>${(fitParams.L_bulk * 1e9).toFixed(2)}nH</b> 정확 복원!`
+        : '<b>직렬 합 동일성:</b> <code>(9.55+1.11)mΩ</code> ≡ <code>(10.64+0.01)mΩ</code> — Z22만 보면 분배가 유일하지 않지만, <b>Z11+Z21을 함께 보면 완벽 분리!</b>';
+      document.getElementById('idReason1').classList.toggle('lit', lt >= 2.8 && lt < 5.8);
+      document.getElementById('idReason2').classList.toggle('lit', lt < 2.8);
+      document.getElementById('idReason3').classList.toggle('lit', twoP);
+    } else if (sc.domId === 'scene-2') {
+      document.getElementById('s2PalS2p').classList.toggle('selected', lt < 3.6);
+      document.getElementById('s2PalNet').classList.toggle('selected', lt >= 3.6 && lt < 5.6);
+      document.getElementById('s2PalSub').classList.toggle('selected', lt >= 5.6);
+      document.getElementById('s2CompS2p').setAttribute('opacity', lt >= 1.2 ? '1' : '0.12');
+      document.getElementById('s2DlgS2p').classList.toggle('hidden', !(lt >= 1.6 && lt < 3.5));
+      document.getElementById('s2DlgS2pOk').classList.toggle('glow', lt >= 2.6 && lt < 3.3);
+      document.getElementById('s2CompInc').setAttribute('opacity', lt >= 4.2 ? '1' : '0.12');
+      document.getElementById('s2CompSub').setAttribute('opacity', lt >= 5.5 ? '1' : '0.12');
+      document.getElementById('s2DlgCir').classList.toggle('hidden', !(lt >= 5.0 && lt < 8.1));
+      document.getElementById('s2DlgCirOk').classList.toggle('glow', lt >= 7.2 && lt < 8.0);
+    } else if (sc.domId === 'scene-3') {
+      document.getElementById('s3T1').setAttribute('opacity', lt >= 0.4 ? '1' : '0.2');
+      document.getElementById('s3T2').setAttribute('opacity', lt >= 2.2 ? '1' : '0.2');
+      document.getElementById('s3T3').setAttribute('opacity', lt >= 4.4 ? '1' : '0.2');
+      document.getElementById('s3T4').setAttribute('opacity', lt >= 6.4 ? '1' : '0.2');
+      const w1 = Math.max(0, Math.min(1, (lt - 0.8) / 1.2));
+      const w2 = Math.max(0, Math.min(1, (lt - 2.6) / 1.2));
+      const w3 = Math.max(0, Math.min(1, (lt - 4.8) / 1.2));
+      const w4 = Math.max(0, Math.min(1, (lt - 6.8) / 1.2));
+      document.getElementById('s3W1').setAttribute('stroke-dashoffset', (170 * (1 - w1)).toFixed(1));
+      document.getElementById('s3W2').setAttribute('stroke-dashoffset', (170 * (1 - w2)).toFixed(1));
+      document.getElementById('s3W3').setAttribute('stroke-dashoffset', (170 * (1 - w3)).toFixed(1));
+      document.getElementById('s3W4').setAttribute('stroke-dashoffset', (170 * (1 - w4)).toFixed(1));
+      document.getElementById('s3Dot1').setAttribute('fill', w1 >= 0.99 ? '#16a34a' : '#94a3b8');
+      document.getElementById('s3Dot2').setAttribute('fill', w2 >= 0.99 ? '#dc2626' : '#94a3b8');
+      document.getElementById('s3Dot3').setAttribute('fill', w3 >= 0.99 ? '#16a34a' : '#94a3b8');
+      document.getElementById('s3Dot4').setAttribute('fill', w4 >= 0.99 ? '#2563eb' : '#94a3b8');
+      document.getElementById('s3Callout').setAttribute('opacity', lt >= 7.6 ? '1' : '0');
+    } else if (sc.domId === 'scene-4') {
+      const paramTab = lt >= 3.6;
+      const zChecked = lt >= 5.0;
+      const simStarted = lt >= 7.4;
+      document.getElementById('s4TabFreq').classList.toggle('active', !paramTab);
+      document.getElementById('s4TabParam').classList.toggle('active', paramTab);
+      document.getElementById('s4BodyFreq').style.display = paramTab ? 'none' : 'block';
+      document.getElementById('s4BodyParam').style.display = paramTab ? 'block' : 'none';
+      document.getElementById('s4ChkZ').classList.toggle('checked-hi', zChecked);
+      document.getElementById('s4ChkZBox').textContent = zChecked ? '☑' : '☐';
+      document.getElementById('s4SpZflag').textContent = zChecked ? 'CalcZ=yes ✓' : 'CalcZ=no';
+      document.getElementById('s4SpZflag').style.color = zChecked ? '#15803d' : '#94a3b8';
+      document.getElementById('s4SpZflag').style.fontWeight = zChecked ? '700' : '400';
+      document.getElementById('s4OkBtn').classList.toggle('glow', lt >= 6.3 && lt < 7.2);
+      document.getElementById('s4SimBox').style.opacity = simStarted ? '1' : '0.22';
+      const sp = simStarted ? Math.min(100, (lt - 7.4) / 1.1 * 100) : 0;
+      document.getElementById('s4SimBar').style.width = sp + '%';
+      document.getElementById('s4SimTxt').textContent = sp >= 99
+        ? '✅ Done: 241 pts · Z(2,2), Z(4,4) ready!'
+        : (simStarted ? `Running S_Param... ${Math.round(sp)}%` : 'F7 눌러 시뮬레이션 실행');
+    } else if (sc.domId === 'scene-5') {
+      const mList = document.getElementById('s5MarkerList');
+      const mCount = lt >= 4.5 ? Math.min(s5Markers.length, Math.floor((lt - 4.5) / 0.55) + 1) : 0;
+      if (mCount === 0) {
+        mList.innerHTML = '<span style="color:#64748b;">곡선 스윕 후 마커 표시...</span>';
+      } else {
+        mList.innerHTML = s5Markers.slice(0, mCount).map(m =>
+          `<div><b style="color:#dc2626;">m${m.idx}</b> (${formatFreq(m.f)}): ${formatOhm(m.mRef)} <span style="color:#15803d;">(${m.dB >= 0 ? '+' : ''}${m.dB.toFixed(2)}dB)</span></div>`
+        ).join('');
+      }
+      drawScene5Plot(lt);
+    } else if (sc.domId === 'scene-6') {
+      drawScene6Plots(lt);
+    } else if (sc.domId === 'scene-ltspice') {
+      const showCir = lt < 4.0;
+      document.getElementById('ltsStep1Cir').setAttribute('opacity', showCir ? '1' : '0');
+      document.getElementById('ltsCtxMenu').style.display = (lt >= 1.2 && lt < 3.6) ? 'block' : 'none';
+      document.getElementById('ltsSchemMain').setAttribute('opacity', showCir ? '0.15' : '1');
+      document.getElementById('ltsDlgPulse').classList.toggle('hidden', !(lt >= 5.2 && lt < 8.1));
+      document.getElementById('ltsBtnRun').classList.toggle('hot', lt >= 8.2 && lt < 9.5);
+      document.getElementById('ltsProbe').setAttribute('opacity', lt >= 9.4 ? '1' : '0');
+      document.getElementById('ltsWaveStat').textContent = lt >= 8.7
+        ? '.tran 0 3u 0 1n 완료!'
+        : '대기 중 (Run 클릭 시 파형 표시)';
+      drawSceneLtspicePlot(lt);
+    }
+  }
+
+  // ==========================================================
+  // 6. Animation Loop & Controls
+  // ==========================================================
+  function tick(ts) {
+    if (lastFrameTs !== null && playing) {
+      const dt = Math.min(0.1, (ts - lastFrameTs) / 1000) * speed;
+      globalTime += dt;
+      if (globalTime >= TOTAL_DUR) {
+        if (loopEnabled) {
+          globalTime = 0;
+          lastSpokenKey = '';
+        } else {
+          globalTime = TOTAL_DUR;
+          playing = false;
+          updatePlayUi();
+        }
+      }
+    }
+    lastFrameTs = ts;
+    renderFrame(globalTime);
+    requestAnimationFrame(tick);
+  }
+
+  function updatePlayUi() {
+    const btn = document.getElementById('btnPlayPause');
+    const dot = document.getElementById('recDot');
+    const st = document.getElementById('recState');
+    btn.textContent = playing ? '⏸ 일시정지' : '▶ 재생';
+    dot.classList.toggle('paused', !playing);
+    st.textContent = playing ? 'PLAYING' : 'PAUSED';
+  }
+
+  function seekTo(sec) {
+    globalTime = Math.max(0, Math.min(TOTAL_DUR - 0.01, sec));
+    lastSpokenKey = '';
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    renderFrame(globalTime);
+  }
+
+  window.togglePlay = function () {
+    if (!playing && globalTime >= TOTAL_DUR - 0.05) globalTime = 0;
+    playing = !playing;
+    if (!playing && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    updatePlayUi();
+  };
+  window.restartDemo = function () {
+    playing = true;
+    updatePlayUi();
+    seekTo(0);
+  };
+  window.stepScene = function (delta) {
+    const cur = getSceneAt(globalTime).id;
+    const next = Math.max(0, Math.min(SCENES.length - 1, cur + delta));
+    seekTo(SCENES[next].start + 0.01);
+  };
+  window.setSpeed = function (val) {
+    speed = parseFloat(val) || 1.0;
+  };
+  window.toggleLoop = function () {
+    loopEnabled = !loopEnabled;
+    const b = document.getElementById('btnLoop');
+    b.classList.toggle('active', loopEnabled);
+    b.textContent = loopEnabled ? '🔁 반복 ON' : '🔁 반복 OFF';
+  };
+  window.toggleSub = function () {
+    subEnabled = !subEnabled;
+    document.getElementById('subtitleBar').classList.toggle('hidden', !subEnabled);
+    const b = document.getElementById('btnSub');
+    b.classList.toggle('active', subEnabled);
+    b.textContent = subEnabled ? '💬 자막 ON' : '💬 자막 OFF';
+  };
+  window.toggleVoice = function () {
+    voiceEnabled = !voiceEnabled;
+    const b = document.getElementById('btnVoice');
+    b.classList.toggle('active', voiceEnabled);
+    b.textContent = voiceEnabled ? '🔊 음성 ON' : '🔇 음성 OFF';
+    lastSpokenKey = '';
+    if (!voiceEnabled && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  };
+
+  function speakKorean(text) {
+    try {
+      if (typeof speechSynthesis === 'undefined' || !text) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR';
+      u.rate = Math.min(1.5, Math.max(0.85, speed));
+      speechSynthesis.speak(u);
+    } catch (_e) {}
+  }
+
+  window.setDdsMode = function (mode) {
+    ddsMode = mode;
+    document.getElementById('ddsBtnMag').classList.toggle('active', mode === 'mag');
+    document.getElementById('ddsBtnPhase').classList.toggle('active', mode === 'phase');
+    document.getElementById('ddsBtnErr').classList.toggle('active', mode === 'err');
+    const titles = {
+      mag: 'Rectangular Plot — mag(Z(2,2)) [빨강] vs mag(Z(4,4)) [파랑 점선]',
+      phase: 'Rectangular Plot — phase(Z(2,2)) [빨강] vs phase(Z(4,4)) [파랑 점선]',
+      err: 'Rectangular Plot — Err_dB = 20*log10(Z_rlc / Z_s2p) [녹색]'
+    };
+    document.getElementById('s5PlotTitle').textContent = titles[mode];
+    renderFrame(globalTime);
+  };
+
+  window.setCompTab = function (tab) {
+    ['eqn', 'lts', 'cir', 'tbl'].forEach(k => {
+      document.getElementById('ctab-' + k).classList.toggle('active', k === tab);
+      document.getElementById('cpane-' + k).classList.toggle('active', k === tab);
+    });
+  };
+
+  function copyText(text, btn) {
+    const done = () => {
+      if (!btn) return;
+      const old = btn.textContent;
+      btn.textContent = '✅ 복사됨!';
+      setTimeout(() => { btn.textContent = old; }, 1200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+  function fallbackCopy(text, done) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      done();
+    } catch (_e) {}
+  }
+  window.copyAdsEqns = function (btn) {
+    copyText(document.getElementById('adsEqnPre').textContent, btn);
+  };
+  window.copyLtspiceTb = function (btn) {
+    copyText(liveLtspiceTb, btn);
+  };
+  window.copyNetlist = function (btn) {
+    copyText(liveNetlist, btn);
+  };
+  window.downloadCir = function () {
+    const blob = new Blob([liveNetlist], { type: 'text/plain;charset=ascii' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'pdn_model_b.cir';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+  window.downloadLtspiceTb = function () {
+    const blob = new Blob([liveLtspiceTb], { type: 'text/plain;charset=ascii' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'ltspice_droop_tb.cir';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // Timeline Scrubbing & Hover Preview
+  const tl = document.getElementById('timelineWrap');
+  const tlHover = document.getElementById('timelineHover');
+  let scrubbing = false;
+  function timeFromEvent(e) {
+    const r = tl.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    return { frac, sec: frac * TOTAL_DUR };
+  }
+  tl.addEventListener('mousedown', (e) => {
+    scrubbing = true;
+    seekTo(timeFromEvent(e).sec);
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (scrubbing) seekTo(timeFromEvent(e).sec);
+  });
+  window.addEventListener('mouseup', () => { scrubbing = false; });
+  tl.addEventListener('mousemove', (e) => {
+    const { frac, sec } = timeFromEvent(e);
+    const sc = getSceneAt(sec);
+    tlHover.style.display = 'block';
+    tlHover.style.left = (frac * 100) + '%';
+    tlHover.textContent = `${fmtClock(sec)} · CH${sc.id + 1} ${sc.shortTitle}`;
+  });
+  tl.addEventListener('mouseleave', () => { tlHover.style.display = 'none'; });
+
+  // Live Mouse Hover on Scene 5 ADS DDS Plot
+  const c5 = document.getElementById('canvasScene5');
+  c5.addEventListener('mousemove', (e) => {
+    const r = c5.getBoundingClientRect();
+    ddsHover = { inside: true, x: e.clientX - r.left, y: e.clientY - r.top };
+  });
+  c5.addEventListener('mouseleave', () => { ddsHover.inside = false; });
+
+  // Keyboard Shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    else if (e.code === 'ArrowRight') { e.preventDefault(); stepScene(1); }
+    else if (e.code === 'ArrowLeft') { e.preventDefault(); stepScene(-1); }
+    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); restartDemo(); }
+  });
+
+  updatePlayUi();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

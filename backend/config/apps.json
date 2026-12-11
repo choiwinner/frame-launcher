@@ -4,31 +4,49 @@
             "id": "socket-simulator",
             "title": "소켓 접촉 시뮬레이터",
             "description": "Latch/HeatSink 통합 소켓 접촉 시뮬레이션 도구. 다이얼 값과 오프셋을 조절하여 소켓 접촉 상태를 실시간으로 확인합니다.",
+            "author": "ji0816.choi",
             "icon": "🔧",
             "category": "시뮬레이션",
             "status": "ready",
             "type": "web",
             "path": "/apps/socket-simulator/",
             "open_mode": "iframe",
-            "size": "large",
-            "color_accent": "#1565C0",
+            "size": "medium",
+            "color_accent": "#3b82f6",
             "preview_image": null,
             "order": 1
         },
         {
-            "id": "sample-notes",
-            "title": "메모장",
-            "description": "마크다운 지원 메모 앱. 간단한 메모를 작성하고 로컬 스토리지에 저장합니다.",
-            "icon": "📝",
+            "id": "pdn-pi-ladder-modeler",
+            "title": "PDN RLC 등가 모델러",
+            "description": "S-Parameter & DC IR Drop 기반 PDN RLC 등가 모델링 툴킷. 모델 A(병렬)·모델 B(Π 다단 래더)·ADS Z(2,2) 데모 및 메모장 텍스트 붙여넣기를 지원합니다.",
+            "author": "ji0816.choi",
+            "icon": "⚡",
+            "category": "시뮬레이션",
+            "status": "ready",
+            "type": "web",
+            "path": "/apps/pdn-pi-ladder-modeler/",
+            "open_mode": "iframe",
+            "size": "medium",
+            "color_accent": "#0ea5e9",
+            "preview_image": "/apps/pdn-pi-ladder-modeler/preview.png",
+            "order": 2
+        },
+        {
+            "id": "resource-manager",
+            "title": "자원 관리 현황판",
+            "description": "C56F Lab실(선반·캐비닛) 및 C-Line 2F Shop(T5833 32슬롯) 3D 디지털 트윈 기반 Board·Socket·Debug Tool 수량 및 대여/반출 현황 관리 도구입니다.",
+            "author": "ji0816.choi",
+            "icon": "📦",
             "category": "도구",
             "status": "ready",
             "type": "web",
-            "path": "/apps/sample-notes/",
+            "path": "/apps/resource-manager/",
             "open_mode": "iframe",
             "size": "medium",
-            "color_accent": "#4CAF50",
+            "color_accent": "#10b981",
             "preview_image": null,
-            "order": 2
+            "order": 3
         },
         {
             "id": "sample-dashboard",
@@ -40,10 +58,10 @@
             "type": "web",
             "path": null,
             "open_mode": "iframe",
-            "size": "large",
+            "size": "medium",
             "color_accent": "#8b5cf6",
             "preview_image": null,
-            "order": 3
+            "order": 4
         },
         {
             "id": "sample-editor",
@@ -58,7 +76,7 @@
             "size": "medium",
             "color_accent": "#f59e0b",
             "preview_image": null,
-            "order": 4
+            "order": 5
         },
         {
             "id": "sample-gallery",
@@ -73,7 +91,7 @@
             "size": "medium",
             "color_accent": "#ec4899",
             "preview_image": null,
-            "order": 5
+            "order": 6
         },
         {
             "id": "sample-api-tester",
@@ -88,7 +106,7 @@
             "size": "medium",
             "color_accent": "#14b8a6",
             "preview_image": null,
-            "order": 6
+            "order": 7
         }
     ],
     "pages_config": {

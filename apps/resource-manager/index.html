@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>자원 관리 현황판 · 3D Digital Twin</title>
+    <link rel="stylesheet" href="css/resource.css?v=2">
+    <!-- 로컬 Three.js ES Module Import Map (100% 폐쇄망 오프라인 지원) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "./vendor/three/three.module.js",
+            "three/addons/": "./vendor/three/addons/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div class="app-shell">
+        <!-- 상단 헤더 -->
+        <header class="topbar">
+            <div class="topbar-brand">
+                <div class="brand-icon" aria-hidden="true">📦</div>
+                <div>
+                    <h1 class="brand-title">자원 관리 현황판</h1>
+                    <p class="brand-sub">S.PKG Test기술팀 Lab실 (C56F) · Test기술팀 Shop (C-Line 2F · T5833)</p>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <button type="button" class="btn btn-ghost" id="btn-open-manual" title="관리자 매뉴얼 및 이미지 등록 방법 보기">
+                    📖 매뉴얼
+                </button>
+                <button type="button" class="btn btn-ghost" id="btn-refresh" title="재고 및 이미지 폴더 새로고침">
+                    🔄 새로고침
+                </button>
+
+                <!-- 비인증 상태 -->
+                <button type="button" class="btn btn-primary" id="btn-admin-login">
+                    🔒 관리자 모드
+                </button>
+
+                <!-- 인증 상태 전용 버튼 -->
+                <div class="admin-toolbar" id="admin-toolbar" hidden>
+                    <span class="admin-badge">🔓 관리자</span>
+                    <button type="button" class="btn btn-purple" id="btn-open-shop" title="C-Line 2F T5833 32슬롯 구성 편집 (관리자 전용)">
+                        🏭 T5833 설비 구성
+                    </button>
+                    <button type="button" class="btn btn-success" id="btn-add-item">+ 항목 추가</button>
+                    <button type="button" class="btn btn-ghost" id="btn-change-pw">🔑 비번 변경</button>
+                    <button type="button" class="btn btn-danger-outline" id="btn-admin-logout">🔒 잠금</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 요약 KPI 바 -->
+        <section class="kpi-grid" aria-label="자원 현황 요약">
+            <div class="kpi-card">
+                <span class="kpi-label">전체 보유 수량</span>
+                <strong class="kpi-value" id="kpi-total">0</strong>
+                <span class="kpi-sub" id="kpi-item-count">등록 0종</span>
+            </div>
+            <div class="kpi-card kpi-lab">
+                <span class="kpi-label">Lab실 (C56F) 보관</span>
+                <strong class="kpi-value" id="kpi-lab">0</strong>
+                <span class="kpi-sub">선반 #1~4 · 캐비닛 #1~4</span>
+            </div>
+            <div class="kpi-card kpi-shop">
+                <span class="kpi-label">Shop (C-Line 2F)</span>
+                <strong class="kpi-value" id="kpi-shop">0</strong>
+                <span class="kpi-sub" id="kpi-t5833-slots">T5833 0/32 슬롯</span>
+            </div>
+            <div class="kpi-card kpi-lent">
+                <span class="kpi-label">빌려준 수량 (반출)</span>
+                <strong class="kpi-value" id="kpi-lent">0</strong>
+                <span class="kpi-sub">타팀/외부 반출 중</span>
+            </div>
+            <div class="kpi-card kpi-borrowed">
+                <span class="kpi-label">대여 수량 (차용)</span>
+                <strong class="kpi-value" id="kpi-borrowed">0</strong>
+                <span class="kpi-sub">타팀에서 빌려온 수량</span>
+            </div>
+        </section>
+
+        <!-- 상단: 3D 디지털 트윈 뷰포트 -->
+        <section class="twin-section" id="twin-section" aria-label="3D 디지털 트윈">
+            <div class="twin-viewport" id="twin-container">
+                <!-- 상단 좌측 카메라 컨트롤 -->
+                <div class="twin-toolbar">
+                    <div class="seg-group">
+                        <button type="button" class="seg-btn active" data-twin-view="all">🌐 통합 조감</button>
+                        <button type="button" class="seg-btn" data-twin-view="lab">🏢 Lab실 (C56F)</button>
+                        <button type="button" class="seg-btn" data-twin-view="shop">🏭 Shop (C-Line 2F)</button>
+                        <button type="button" class="seg-btn" data-twin-view="top">🗺️ 상단 평면</button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-hud active-hud" id="btn-toggle-robots" title="Lab 정리 로봇 및 Shop 수리/테스트 로봇 애니메이션 켜기/끄기">
+                        🤖 로봇 ON
+                    </button>
+                    <button type="button" class="btn btn-sm btn-hud" id="btn-toggle-twin-height" title="3D 화면 크기 전환">
+                        ⤢ 크게 보기
+                    </button>
+                </div>
+
+                <!-- 우측 상단 3D 범례 -->
+                <div class="twin-legend">
+                    <div class="twin-legend-title">3D 디지털 트윈 범례</div>
+                    <div class="twin-legend-row"><span class="sw" style="background:#10b981;"></span>Board (32P 빨강 / 128P 노랑)</div>
+                    <div class="twin-legend-row"><span class="sw" style="background:#3b82f6;"></span>MPGA Socket</div>
+                    <div class="twin-legend-row"><span class="sw" style="background:#f59e0b;"></span>Rubber Socket</div>
+                    <div class="twin-legend-row"><span class="sw" style="background:#cbd5e1;"></span>Heat Sink Debug Tool</div>
+                    <div class="twin-legend-row"><span class="sw" style="background:#8b5cf6;"></span>Latch Debug Tool</div>
+                    <div class="twin-legend-row"><span class="sw" style="background:#ec4899;"></span>기타 부품</div>
+                </div>
+
+                <!-- 좌측 하단 선택 구역/섹터 HUD -->
+                <div class="twin-selection-hud" id="twin-selection-hud" hidden>
+                    <div class="sel-hud-header">
+                        <strong id="sel-hud-title">선택 구역</strong>
+                        <button type="button" class="sel-hud-close" id="btn-clear-twin-sel">✕</button>
+                    </div>
+                    <div class="sel-hud-body" id="sel-hud-body"></div>
+                </div>
+
+                <div class="twin-hint">
+                    통합 조감에서 거점 클릭 시 확대 · 선반/캐비닛/SITE 클릭 상세 확인 · 드래그 회전 · 휠 줌
+                </div>
+            </div>
+        </section>
+
+        <!-- 하단: 6개 분류 자원 현황판 -->
+        <section class="inventory-section">
+            <!-- 6개 분류 탭 -->
+            <div class="filter-bar">
+                <nav class="category-tabs" id="category-tabs" role="tablist" aria-label="자원 분류">
+                    <!-- JS 동적 렌더링 -->
+                </nav>
+
+                <div class="filter-controls">
+                    <select id="filter-location" class="select-input" aria-label="보관 장소 필터">
+                        <option value="all">전체 장소</option>
+                        <option value="lab">Lab실 (C56F) 보유</option>
+                        <option value="shop">Shop (C-Line 2F) 보유/장착</option>
+                        <option value="lent">빌려준 수량 있음</option>
+                        <option value="borrowed">대여(차용) 수량 있음</option>
+                    </select>
+                    <select id="filter-lab-zone" class="select-input" aria-label="Lab실 세부 구역 필터">
+                        <option value="all">Lab 전체 구역</option>
+                        <option value="선반 #1">선반 #1</option>
+                        <option value="선반 #2">선반 #2</option>
+                        <option value="선반 #3">선반 #3</option>
+                        <option value="선반 #4">선반 #4</option>
+                        <option value="캐비닛 #1">캐비닛 #1</option>
+                        <option value="캐비닛 #2">캐비닛 #2</option>
+                        <option value="캐비닛 #3">캐비닛 #3</option>
+                        <option value="캐비닛 #4">캐비닛 #4</option>
+                    </select>
+                    <input
+                        type="text"
+                        id="search-input"
+                        class="text-input search-input"
+                        placeholder="품목명, 제조사, 규격, 위치 검색..."
+                        autocomplete="off"
+                    >
+                    <button type="button" class="btn btn-success" id="btn-add-item-inline" title="새 품목 추가 (관리자 전용)" hidden>
+                        ➕ 새 품목 추가
+                    </button>
+                </div>
+            </div>
+
+            <!-- 현황판 테이블 -->
+            <div class="table-wrap">
+                <table class="resource-table">
+                    <thead>
+                        <tr>
+                            <th style="width:62px;">이미지</th>
+                            <th>분류 / 품목명</th>
+                            <th>Lab실 위치 (C56F)</th>
+                            <th class="num">전체 보유</th>
+                            <th class="num">Lab실 (C56F)</th>
+                            <th class="num">Shop (C-Line 2F)</th>
+                            <th class="num">빌려준 (반출)</th>
+                            <th class="num">대여 (차용)</th>
+                            <th class="center">정합성</th>
+                            <th class="center" style="width:120px;">작업</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resource-tbody">
+                        <tr>
+                            <td colspan="10" class="empty-cell">데이터를 불러오는 중...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- ==================== 모달 1: 관리자 로그인 ==================== -->
+    <div class="modal-backdrop" id="auth-modal" hidden>
+        <div class="modal-card modal-sm">
+            <div class="modal-head">
+                <h2>🔒 관리자 모드 인증</h2>
+                <button type="button" class="icon-close" data-close-modal="auth-modal">✕</button>
+            </div>
+            <form id="auth-form" class="modal-body">
+                <p class="form-help">항목 추가, 수량·위치 수정, T5833 설비 구성 변경은 관리자 인증 후 가능합니다.</p>
+                <div class="form-field">
+                    <label for="admin-pw-input">관리자 비밀번호</label>
+                    <input type="password" id="admin-pw-input" class="text-input" placeholder="비밀번호 입력" required autocomplete="current-password">
+                </div>
+                <div class="form-error" id="auth-error" hidden></div>
+                <div class="modal-foot">
+                    <button type="button" class="btn btn-ghost" data-close-modal="auth-modal">취소</button>
+                    <button type="submit" class="btn btn-primary">인증하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 모달 2: 관리자 비밀번호 변경 ==================== -->
+    <div class="modal-backdrop" id="password-modal" hidden>
+        <div class="modal-card modal-sm">
+            <div class="modal-head">
+                <h2>🔑 관리자 비밀번호 변경</h2>
+                <button type="button" class="icon-close" data-close-modal="password-modal">✕</button>
+            </div>
+            <form id="password-form" class="modal-body">
+                <div class="form-field">
+                    <label for="pw-current">현재 비밀번호</label>
+                    <input type="password" id="pw-current" class="text-input" required>
+                </div>
+                <div class="form-field">
+                    <label for="pw-new">새 비밀번호 (4자 이상)</label>
+                    <input type="password" id="pw-new" class="text-input" minlength="4" maxlength="64" required>
+                </div>
+                <div class="form-field">
+                    <label for="pw-confirm">새 비밀번호 확인</label>
+                    <input type="password" id="pw-confirm" class="text-input" minlength="4" maxlength="64" required>
+                </div>
+                <div class="form-error" id="pw-error" hidden></div>
+                <div class="modal-foot">
+                    <button type="button" class="btn btn-ghost" data-close-modal="password-modal">취소</button>
+                    <button type="submit" class="btn btn-primary">비밀번호 변경</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 모달 3: 품목 상세 / 추가 / 수정 ==================== -->
+    <div class="modal-backdrop" id="item-modal" hidden>
+        <div class="modal-card modal-lg">
+            <div class="modal-head">
+                <h2 id="item-modal-title">품목 상세</h2>
+                <button type="button" class="icon-close" data-close-modal="item-modal">✕</button>
+            </div>
+            <form id="item-form" class="modal-body">
+                <input type="hidden" id="item-id">
+
+                <div class="item-top-grid">
+                    <!-- 좌측: 이미지 미리보기 & 폴더 선택 (파일 첨부 미사용) -->
+                    <div class="item-image-panel">
+                        <div class="image-preview-box" id="item-image-preview">
+                            <span class="image-placeholder">이미지 없음</span>
+                        </div>
+                        <div class="form-field">
+                            <label for="item-image-select">로컬 폴더 이미지 (images/)</label>
+                            <div class="inline-row">
+                                <select id="item-image-select" class="select-input" style="flex:1;"></select>
+                                <button type="button" class="btn btn-sm btn-ghost" id="btn-rescan-images" title="images/ 폴더 다시 스캔">🔄</button>
+                            </div>
+                            <span class="field-hint">apps/resource-manager/images/에 이미지를 넣으면 목록에 표시됩니다.</span>
+                        </div>
+                    </div>
+
+                    <!-- 우측: 기본 정보 & 보관 위치 -->
+                    <div class="item-fields-panel">
+                        <div class="form-grid-2">
+                            <div class="form-field">
+                                <label for="item-category">분류 *</label>
+                                <select id="item-category" class="select-input" required>
+                                    <!-- JS 동적 렌더링 (+ 새 분류 직접 입력 지원) -->
+                                </select>
+                                <input
+                                    type="text"
+                                    id="item-category-custom"
+                                    class="text-input"
+                                    placeholder="새 분류명 입력 (예: Tester 지그)"
+                                    maxlength="40"
+                                    hidden
+                                >
+                            </div>
+                            <div class="form-field">
+                                <label for="item-para-type">Board Para 구성 (자유 입력 가능)</label>
+                                <input
+                                    type="text"
+                                    id="item-para-type"
+                                    class="text-input"
+                                    list="para-type-presets"
+                                    placeholder="예: 32Para, 128Para, 256Para"
+                                >
+                                <datalist id="para-type-presets">
+                                    <option value="32Para"></option>
+                                    <option value="128Para"></option>
+                                    <option value="256Para"></option>
+                                    <option value="64Para"></option>
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="item-name">품목명 *</label>
+                            <input type="text" id="item-name" class="text-input" placeholder="예: MAG7H HBM4 256Para, T5833 M6242 HBM4 128Para" required>
+                        </div>
+
+                        <div class="form-grid-2">
+                            <div class="form-field">
+                                <label for="item-manufacturer">제조사</label>
+                                <input type="text" id="item-manufacturer" class="text-input" placeholder="예: Advantest, OKins, TFE">
+                            </div>
+                            <div class="form-field">
+                                <label for="item-spec">규격 / 세대</label>
+                                <input type="text" id="item-spec" class="text-input" placeholder="예: HBM4 / 128Para">
+                            </div>
+                        </div>
+
+                        <div class="form-grid-2">
+                            <div class="form-field">
+                                <label for="item-lab-zone">Lab실 (C56F) 보관 구역</label>
+                                <select id="item-lab-zone" class="select-input">
+                                    <option value="">미지정</option>
+                                    <option value="선반 #1">선반 #1</option>
+                                    <option value="선반 #2">선반 #2</option>
+                                    <option value="선반 #3">선반 #3</option>
+                                    <option value="선반 #4">선반 #4</option>
+                                    <option value="캐비닛 #1">캐비닛 #1</option>
+                                    <option value="캐비닛 #2">캐비닛 #2</option>
+                                    <option value="캐비닛 #3">캐비닛 #3</option>
+                                    <option value="캐비닛 #4">캐비닛 #4</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="item-lab-level">Lab실 단/층</label>
+                                <select id="item-lab-level" class="select-input">
+                                    <option value="">미지정</option>
+                                    <option value="1단">1단 (하단)</option>
+                                    <option value="2단">2단</option>
+                                    <option value="3단">3단</option>
+                                    <option value="4단">4단 (상단)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 수량 입력 섹션 -->
+                <div class="qty-panel">
+                    <div class="qty-panel-head">
+                        <span>수량 현황 (직접 입력)</span>
+                        <span class="qty-balance-badge" id="item-qty-balance">정합성 일치</span>
+                    </div>
+                    <div class="qty-grid-5">
+                        <div class="form-field">
+                            <label for="item-total-qty">전체 보유</label>
+                            <input type="number" id="item-total-qty" class="text-input num-input" min="0" value="0">
+                        </div>
+                        <div class="form-field">
+                            <label for="item-lab-qty">Lab실 (C56F)</label>
+                            <input type="number" id="item-lab-qty" class="text-input num-input" min="0" value="0">
+                        </div>
+                        <div class="form-field">
+                            <label for="item-shop-qty">Shop (C-Line 2F)</label>
+                            <input type="number" id="item-shop-qty" class="text-input num-input" min="0" value="0">
+                        </div>
+                        <div class="form-field">
+                            <label for="item-lent-qty">빌려준 (반출)</label>
+                            <input type="number" id="item-lent-qty" class="text-input num-input" min="0" value="0">
+                        </div>
+                        <div class="form-field">
+                            <label for="item-borrowed-qty">대여 (차용)</label>
+                            <input type="number" id="item-borrowed-qty" class="text-input num-input" min="0" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 비고 -->
+                <div class="form-field">
+                    <label for="item-note">비고 / 특이사항</label>
+                    <input type="text" id="item-note" class="text-input" placeholder="장비 특이사항, 시리얼 번호 등 메모">
+                </div>
+
+                <!-- 대여 / 반출 상세 이력 -->
+                <div class="loans-panel">
+                    <div class="loans-head">
+                        <span>📋 대여(차용) · 빌려준(반출) 이력</span>
+                    </div>
+                    <div id="loans-list" class="loans-list"></div>
+                    <div id="loan-add-row" class="loan-add-grid">
+                        <select id="loan-type" class="select-input">
+                            <option value="lent_out">빌려줌 (반출)</option>
+                            <option value="borrowed_in">빌려옴 (대여)</option>
+                        </select>
+                        <input type="number" id="loan-qty" class="text-input" min="1" value="1" placeholder="수량">
+                        <input type="text" id="loan-person" class="text-input" placeholder="담당자명">
+                        <input type="text" id="loan-dept" class="text-input" placeholder="부서/팀">
+                        <input type="text" id="loan-due" class="text-input" placeholder="반납예정(예: 12/20)">
+                        <button type="button" class="btn btn-sm btn-primary" id="btn-add-loan">+ 기록 추가</button>
+                    </div>
+                </div>
+
+                <div class="form-error" id="item-error" hidden></div>
+
+                <div class="modal-foot modal-foot-between">
+                    <div>
+                        <button type="button" class="btn btn-danger-outline" id="btn-delete-item" hidden>🗑 항목 삭제</button>
+                    </div>
+                    <div class="inline-row">
+                        <button type="button" class="btn btn-ghost" data-close-modal="item-modal">닫기</button>
+                        <button type="submit" class="btn btn-primary" id="btn-save-item">💾 저장하기</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 모달 4: C-Line 2F Shop T5833 32슬롯 설비 구성 ==================== -->
+    <div class="modal-backdrop" id="shop-modal" hidden>
+        <div class="modal-card modal-xl">
+            <div class="modal-head">
+                <div>
+                    <h2>🏭 Test기술팀 Shop (C-Line 2F) — T5833 설비 보드·소켓 장착 구성</h2>
+                    <p class="modal-sub" id="shop-modal-stats">점유 0 / 32 슬롯 · 32Para 0ea (최대 8ea) · 128Para 0ea (최대 32ea)</p>
+                </div>
+                <button type="button" class="icon-close" data-close-modal="shop-modal">✕</button>
+            </div>
+            <div class="modal-body shop-modal-layout">
+                <!-- 좌측: 4행 × 2섹터 (총 8섹터 / 32슬롯) 시각적 매트릭스 -->
+                <div class="shop-matrix-pane">
+                    <div class="shop-matrix-legend">
+                        <span class="chip chip-32">32Para (1 SITE = 4슬롯 · 좌측 1 Pad)</span>
+                        <span class="chip chip-128">128Para (개별 1슬롯 × 4 · 보드당 4 Pad)</span>
+                        <span class="chip chip-empty">빈 슬롯</span>
+                    </div>
+                    <div class="sector-grid" id="shop-sector-grid">
+                        <!-- JS 동적 렌더링 -->
+                    </div>
+                    <div class="shop-sync-bar" id="shop-sync-bar" hidden>
+                        <button type="button" class="btn btn-sm btn-ghost" id="btn-sync-shop-qty">
+                            🔄 T5833 장착 수량을 현황표 Shop 수량에 일괄 동기화
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 우측: 선택한 섹터 상세 및 편집 -->
+                <div class="shop-editor-pane">
+                    <div class="sector-editor-head">
+                        <h3 id="sector-editor-title">SITE를 선택하세요</h3>
+                        <span class="sector-mode-tag" id="sector-editor-badge">-</span>
+                    </div>
+
+                    <div id="sector-editor-content" class="sector-editor-content">
+                        <p class="form-help">좌측 T5833 매트릭스(또는 3D 화면)에서 SITE #1 ~ #8을 선택하면 장착된 Board, Rubber Socket, MPGA Socket, Debug Tool을 확인·수정할 수 있습니다.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 모달 5: 관리자 매뉴얼 ==================== -->
+    <div class="modal-backdrop" id="manual-modal" hidden>
+        <div class="modal-card modal-lg">
+            <div class="modal-head">
+                <h2>📖 자원 관리 현황판 — 관리자 매뉴얼</h2>
+                <button type="button" class="icon-close" data-close-modal="manual-modal">✕</button>
+            </div>
+            <div class="modal-body manual-body">
+                <section class="manual-sec">
+                    <h3>1. 관리자 모드 로그인 및 비밀번호 변경</h3>
+                    <ul>
+                        <li>조회(현황판 · 3D 디지털 트윈 · T5833 보기)는 <strong>누구나 비밀번호 없이</strong> 이용할 수 있습니다.</li>
+                        <li>항목 추가, 수량·위치 변경, T5833 장착 편집은 상단 <strong>🔒 관리자 모드</strong>에서 인증 후 가능합니다.</li>
+                        <li>초기 비밀번호: <code class="manual-code">test1!</code> (로그인 후 상단 <strong>🔑 비번 변경</strong>에서 변경 가능, 비밀번호는 SHA-256 해시로 <code>backend/data/resource_auth.json</code>에 저장됩니다.)</li>
+                        <li><strong>자동 잠금</strong>: 보안을 위해 앱(모달)을 닫거나 새로고침하면 관리자 모드는 자동으로 잠금 해제(종료)됩니다.</li>
+                    </ul>
+                </section>
+
+                <section class="manual-sec">
+                    <h3>2. 부품 이미지 등록 방법 (파일 첨부 차단 사내 환경 대응)</h3>
+                    <p class="form-help">사내 보안 정책으로 브라우저 파일 업로드가 차단되어 있으므로, 서버 PC의 지정된 이미지 폴더에 직접 파일을 복사해 등록합니다.</p>
+                    <div class="manual-path-box">
+                        📁 이미지 저장 폴더: <strong>apps/resource-manager/images/</strong>
+                    </div>
+                    <ul>
+                        <li>지원 형식: <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>, <code>.gif</code></li>
+                        <li><strong>방법 A (자동 매칭)</strong>: 이미지 파일명을 품목명(공백 → 밑줄 <code>_</code>)과 동일하게 저장하면 별도 설정 없이 자동 표시됩니다.<br>예) <code>MAG7H_HBM4_256Para.png</code>, <code>T5833_HBM4_32Para.jpg</code>, <code>OKins_HBM4.png</code></li>
+                        <li><strong>방법 B (관리자 직접 선택)</strong>: 폴더에 이미지를 넣은 뒤 품목 수정 창에서 <strong>🔄(폴더 다시 스캔)</strong>을 누르고 드롭다운에서 파일명을 선택해 저장합니다. (서버 재시작 불필요)</li>
+                    </ul>
+                </section>
+
+                <section class="manual-sec">
+                    <h3>3. 새 품목 추가 및 수정 방법 (예: MAG7H HBM4 256Para)</h3>
+                    <ul>
+                        <li>상단 <strong>+ 항목 추가</strong> 또는 현황판 우측 <strong>➕ 새 품목 추가</strong> 버튼을 클릭합니다.</li>
+                        <li><strong>분류</strong>: 기본 6개 분류(Board, MPGA Socket, Rubber Socket, Heat Sink Debug Tool, Latch Debug Tool, 기타 부품) 중 선택하거나, <strong>+ 새 분류 직접 입력...</strong>으로 신규 분류를 만들 수 있습니다.</li>
+                        <li><strong>Board Para 구성</strong>: <code>32Para</code>, <code>128Para</code>, <code>256Para</code> 등 자유롭게 입력 가능합니다. (비워두어도 품목명에 <code>256Para</code>가 있으면 자동 추출됩니다.)</li>
+                        <li><strong>Lab실 보관 위치</strong>: <code>선반 #1~#4</code> / <code>캐비닛 #1~#4</code>와 <code>1단~4단</code>을 지정하면 3D Lab실(C56F) 해당 선반에 즉시 표시됩니다.</li>
+                    </ul>
+                </section>
+
+                <section class="manual-sec">
+                    <h3>4. 수량 관리 및 대여·반출 이력 기준</h3>
+                    <ul>
+                        <li><strong>전체 보유</strong>: 우리 팀 소유 자산 총수량</li>
+                        <li><strong>Lab실 (C56F) / Shop (C-Line 2F)</strong>: 각 거점에 현재 보관·장착된 실물 수량</li>
+                        <li><strong>빌려준 (반출)</strong>: 우리 보유 자산을 타팀/외부에 빌려준 수량</li>
+                        <li><strong>대여 (차용)</strong>: 타팀/외부에서 빌려와 현재 사용·보관 중인 수량</li>
+                        <li><strong>정합성 공식</strong>: <code>Lab실 + Shop + 빌려준 = 전체 보유 + 대여</code>가 일치하면 <strong>일치(초록)</strong>, 다르면 차이 수치가 자동 표시됩니다.</li>
+                        <li>품목 상세 창 하단에서 담당자·부서·반납예정일 이력을 추가하거나 <strong>반납/삭제</strong> 버튼으로 원클릭 회수할 수 있습니다.</li>
+                    </ul>
+                </section>
+
+                <section class="manual-sec">
+                    <h3>5. C-Line 2F Shop — T5833 설비 구성 (SITE #1 ~ #8 · 관리자 전용)</h3>
+                    <ul>
+                        <li>관리자 모드 로그인 후 상단 <strong>🏭 T5833 설비 구성</strong> 버튼 또는 3D Shop 화면의 <code>SITE #1~#8</code>을 클릭해 편집합니다. (일반 모드에서는 3D SITE 클릭 시 읽기 전용 현황만 표시)</li>
+                        <li>총 8개 SITE(32슬롯)에 <strong>32Para</strong>(1 SITE = 보드 1장 · 맨 왼쪽 1 Pad, 최대 8장)와 <strong>128Para</strong>(1 SITE = 개별 1~4장 · 보드당 4 Pad, 최대 32장)를 자유롭게 혼합 배치할 수 있습니다.</li>
+                        <li>각 보드 위에 <strong>Rubber Socket · MPGA Socket · Debug Tool</strong>을 함께 장착할 수 있으며, 저장 시 체크박스를 켜두면 현황표의 <code>Shop(C-Line 2F)</code> 수량에 자동 반영됩니다.</li>
+                    </ul>
+                </section>
+
+                <section class="manual-sec">
+                    <h3>6. 데이터 저장 및 백업</h3>
+                    <ul>
+                        <li>모든 재고·대여 이력·T5833 구성은 서버 PC의 <code>backend/data/resources.json</code>에 자동 저장됩니다.</li>
+                        <li>정기 백업 시 <code>backend/data/resources.json</code>과 <code>apps/resource-manager/images/</code> 폴더만 복사해 보관하면 됩니다.</li>
+                        <li>자세한 전체 문서는 프로젝트 내 <code>docs/RESOURCE_MANAGER_ADMIN_GUIDE.md</code>를 참고하세요.</li>
+                    </ul>
+                </section>
+            </div>
+            <div class="modal-foot" style="padding: 12px 20px;">
+                <button type="button" class="btn btn-primary" data-close-modal="manual-modal">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="js/resource-app.js?v=9"></script>
+</body>
+</html>

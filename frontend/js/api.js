@@ -10,14 +10,19 @@ const API_BASE = '/api';
  * @param {number} page - 페이지 번호
  * @param {number} perPage - 페이지당 카드 수 (0이면 서버 기본값)
  * @param {string} category - 카테고리 필터 ("all"이면 전체)
+ * @param {string} query - 검색어
  * @returns {Promise<Object>} PageResponse
  */
-export async function fetchApps(page = 1, perPage = 0, category = 'all') {
+export async function fetchApps(page = 1, perPage = 0, category = 'all', query = '') {
     const params = new URLSearchParams({
         page: String(page),
         per_page: String(perPage),
         category
     });
+
+    if (query && query.trim()) {
+        params.set('q', query.trim());
+    }
 
     const response = await fetch(`${API_BASE}/pages/?${params}`);
     if (!response.ok) {

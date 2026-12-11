@@ -40,6 +40,7 @@ apps/
     "id": "my-new-app",
     "title": "내 새 앱",
     "description": "앱 설명을 입력합니다",
+    "author": "ji0816.choi",
     "icon": "🆕",
     "category": "도구",
     "status": "ready",
@@ -60,13 +61,14 @@ apps/
 | `id` | string | 고유 식별자 (폴더명과 동일 권장) |
 | `title` | string | 카드에 표시되는 제목 |
 | `description` | string | 카드에 표시되는 설명 |
+| `author` | string/null | 개발자 아이디 (영문·숫자·`.` 조합, 최대 20자 이내, 카드 우측 상단 표시) |
 | `icon` | string | 이모지 아이콘 |
 | `category` | string | 카테고리 (필터에 사용) |
 | `status` | string | `"ready"` = 사용 가능 / `"placeholder"` = 개발 중 |
 | `type` | string | `"web"` (현재 웹만 지원) |
 | `path` | string | 앱 URL 경로. 정적 앱: `/apps/앱ID/`, 외부 앱: `http://localhost:포트` |
 | `open_mode` | string | `"iframe"` = 런처 내 모달 / `"newtab"` = 새 탭 |
-| `size` | string | `"large"` (2열) / `"medium"` (1열) / `"small"` (1열, 낮은 높이) |
+| `size` | string | 호환용 필드 (현재 모든 카드는 가로 3칸 균일 크기로 표시, 기본값 `"medium"`) |
 | `color_accent` | string | 카드 글로우 색상 (HEX) |
 | `preview_image` | string/null | 카드 미리보기 이미지 경로 |
 | `order` | number | 정렬 순서 (작을수록 먼저) |
@@ -79,11 +81,12 @@ apps/
 
 ### 절차
 
-1. `apps/` 디렉토리에 새 폴더 생성
-2. `index.html`을 메인 진입점으로 배치
-3. CSS, JS, 이미지 등을 하위에 구성
-4. `apps.json`에 등록
-5. FastAPI 서버 재시작 (자동 마운트)
+1. `apps/` 디렉토리에 단일 `.html` 파일 또는 새 폴더(`index.html` 포함) 배치
+2. CSS, JS, 이미지 등은 상대 경로(`./`)로 하위에 구성
+3. `apps.json`에 등록
+4. 브라우저 새로고침 (`apps/` 통합 마운트 및 `apps.json` 핫 리로드로 서버 재시작 불필요)
+
+> HTML 페이지 추가에 대한 상세한 예제와 템플릿은 [HTML 페이지 추가 가이드](HTML_PAGE_GUIDE.md)를 참고하세요.
 
 ### 예시 구조
 
@@ -251,13 +254,15 @@ widget.grid(row=0, column=0, sticky="ew", padx=5)
 
 ```
 apps/socket-simulator/
-├── index.html              ← 레이아웃 (좌측 패널 + 우측 캔버스)
+├── index.html              ← 레이아웃 (좌측 패널 + 우측 2D/3D 뷰포트)
 ├── css/
-│   └── simulator.css       ← 다크 테마 스타일
-└── js/
-    ├── simulator.js         ← 메인 로직 (SocketSimulator 클래스)
-    ├── canvas-renderer.js   ← Canvas 시각화 (CanvasRenderer 클래스)
-    └── recipes.js           ← 레시피 데이터 (상수)
+│   └── simulator.css       ← 다크 글래스모피즘 스타일
+├── js/
+│   ├── simulator.js        ← 메인 로직 (SocketSimulator 클래스)
+│   ├── canvas-renderer.js  ← 2D 단면도 시각화 (기본 뷰)
+│   ├── three-renderer.js   ← Three.js 3D 인터랙티브 시각화
+│   └── recipes.js          ← 레시피 데이터 (상수)
+└── vendor/three/           ← 오프라인 로컬 Three.js (MIT LICENSE 포함)
 ```
 
 변환 핵심:
@@ -333,7 +338,7 @@ streamlit run my_app.py --server.port 8501
     "title": "데이터 분석",
     "path": "http://localhost:8501",
     "open_mode": "iframe",
-    "size": "large"
+    "size": "medium"
 }
 ```
 
@@ -344,6 +349,8 @@ streamlit run my_app.py --server.port 8501
 ## 5. FastAPI 마이크로서비스 추가
 
 별도의 FastAPI 앱을 다른 포트에서 실행하고, 프론트엔드 HTML을 `apps/` 폴더에 배치하는 방식입니다.
+
+> **참고 (내장 API 확장 방식)**: 별도 포트를 띄우지 않고 Frame Launcher 자체 백엔드에 라우터를 직접 추가할 수도 있습니다. 실제 구현 예시는 `backend/routers/resources.py`와 `backend/services/resource_manager.py`(자원 관리 현황판 API)를 참고하세요.
 
 ### 구조
 
@@ -417,7 +424,6 @@ async function fetchData() {
  }
 ```
 
-3. FastAPI 서버 재시작
+3. 브라우저 새로고침으로 즉시 확인
 
-> `apps.json`은 파일 변경 감지(핫 리로드)를 지원하므로, 서버를 재시작하지 않아도 API 응답에 즉시 반영됩니다.  
-> 단, 새 앱 폴더의 정적 파일 마운트는 서버 재시작이 필요합니다.
+> `apps.json`은 파일 변경 감지(핫 리로드)를 지원하며, `apps/` 디렉토리 전체가 `/apps` 경로에 통합 마운트되어 있어 새 HTML 파일이나 앱 폴더 추가 시 서버 재시작 없이 즉시 반영됩니다.

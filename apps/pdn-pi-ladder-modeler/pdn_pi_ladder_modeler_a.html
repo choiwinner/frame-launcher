@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDN 정밀 RLC 모델러 (S-Parameter 마커 & IR Drop 완전 일치형)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card-bg: #151f32;
+      --card-border: #26354a;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --green: #4ade80;
+      --red: #f87171;
+      --yellow: #fbbf24;
+      --purple: #c084fc;
+      --orange: #fb923c;
+      --code-bg: #090e1a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 14px 18px; line-height: 1.4; }
+    .container { max-width: 1540px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    
+    header { border-bottom: 1px solid var(--card-border); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: flex-end; }
+    header h1 { font-size: 19px; color: var(--accent); }
+    header p { color: var(--text-muted); font-size: 12px; }
+
+    .main-grid { display: grid; grid-template-columns: 48% 52%; gap: 12px; align-items: start; }
+    @media (max-width: 1100px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .col { display: flex; flex-direction: column; gap: 12px; }
+    .card { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 12px 14px; }
+    .card h2 { font-size: 14px; margin-bottom: 8px; color: var(--text); border-left: 3.5px solid var(--accent); padding-left: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+    .input-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .input-group { margin-bottom: 7px; }
+    .input-group label { display: block; font-size: 11.5px; font-weight: 600; margin-bottom: 2px; color: var(--text); }
+    .input-desc { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; }
+    
+    .unit-input { position: relative; display: flex; align-items: center; }
+    .unit-input input { width: 100%; background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 5px; color: var(--text); padding: 4px 44px 4px 7px; font-size: 11.5px; font-family: monospace; }
+    .unit-input input:focus { outline: none; border-color: var(--accent); }
+    .unit-input input[aria-invalid="true"] { border-color: var(--red); background: rgba(248, 113, 113, 0.08); }
+    .unit-input .unit-tag { position: absolute; right: 7px; font-size: 10px; color: var(--text-muted); font-family: monospace; pointer-events: none; font-weight: 600; }
+
+    .guide-box { background: rgba(56, 189, 248, 0.04); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 5px; padding: 6px 9px; font-size: 10.5px; color: #cbd5e1; margin-top: 3px; line-height: 1.45; }
+    .guide-box b { color: var(--accent); }
+    .guide-box code { background: rgba(0, 0, 0, 0.4); color: #38bdf8; padding: 1px 4px; border-radius: 3px; font-family: monospace; font-size: 10px; }
+
+    .btn { background-color: var(--accent); color: #000; border: none; border-radius: 5px; padding: 8px 12px; font-size: 12.5px; font-weight: bold; cursor: pointer; width: 100%; transition: all 0.2s; margin-top: 4px; }
+    .btn:hover { background-color: var(--accent-hover); color: #fff; }
+    .btn-sm { background: var(--code-bg); color: var(--text); border: 1px solid var(--card-border); border-radius: 4px; padding: 3px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-row { display: flex; gap: 6px; align-items: center; }
+    .input-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .toast.warn { background: rgba(251, 191, 36, 0.15); border-color: var(--yellow); color: var(--yellow); }
+    .toast.err { background: rgba(248, 113, 113, 0.15); border-color: var(--red); color: var(--red); }
+    .warn-banner { background: rgba(251, 191, 36, 0.10); border: 1px solid var(--yellow); color: #fde68a; border-radius: 5px; padding: 6px 9px; font-size: 10.5px; margin-bottom: 8px; line-height: 1.45; }
+    .warn-banner.ok { background: rgba(74, 222, 128, 0.08); border-color: var(--green); color: #bbf7d0; }
+    .id-badge { margin-top: 2px; min-height: 13px; font-size: 8.5px; }
+    .badge-unid { display: inline-block; background: rgba(248, 113, 113, 0.18); border: 1px solid var(--red); color: #fca5a5; border-radius: 3px; padding: 0 4px; font-weight: 700; }
+    .badge-fixed { display: inline-block; background: rgba(56, 189, 248, 0.18); border: 1px solid var(--accent); color: var(--accent); border-radius: 3px; padding: 0 4px; font-weight: 700; }
+    .curve-box { background: rgba(148, 163, 184, 0.06); border: 1px dashed var(--card-border); border-radius: 6px; padding: 7px 9px; margin-bottom: 8px; font-size: 10.5px; }
+    .curve-box select, .unit-select { background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 5px; color: var(--text); padding: 4px 6px; font-size: 11px; }
+    .curve-mode-tabs { display: flex; gap: 4px; margin: 6px 0; }
+    .curve-mode-btn { flex: 1; background: var(--code-bg); color: var(--text-muted); border: 1px solid var(--card-border); border-radius: 4px; padding: 4px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.18s; }
+    .curve-mode-btn:hover { border-color: var(--accent); color: var(--text); }
+    .curve-mode-btn.active { background: rgba(56, 189, 248, 0.16); color: var(--accent); border-color: var(--accent); }
+    .curve-paste-panel { display: none; margin-top: 4px; }
+    .curve-paste-textarea { width: 100%; min-height: 108px; max-height: 260px; resize: vertical; background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 5px; color: var(--text); padding: 6px 8px; font-family: Consolas, 'Courier New', monospace; font-size: 10.5px; line-height: 1.4; box-sizing: border-box; }
+    .curve-paste-textarea:focus { outline: none; border-color: var(--accent); }
+    .curve-paste-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 5px; }
+    .curve-paste-info { margin-left: auto; font-size: 9.5px; color: var(--text-muted); font-family: monospace; }
+    details.bounds-panel { margin-top: 6px; background: rgba(15, 23, 42, 0.45); border: 1px solid var(--card-border); border-radius: 5px; padding: 5px 8px; }
+    details.bounds-panel summary { cursor: pointer; font-size: 11px; font-weight: 600; color: var(--text-muted); }
+    .bounds-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 10px; }
+    .bounds-table th, .bounds-table td { padding: 3px 4px; border-bottom: 1px solid rgba(38, 53, 74, 0.6); text-align: left; }
+    .bounds-table input[type="text"] { width: 78px; background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 3px; color: var(--text); padding: 2px 4px; font-size: 10px; font-family: monospace; }
+
+    .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin-bottom: 8px; }
+    .result-box { background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 5px; padding: 5px 4px; text-align: center; }
+    .result-box .label { font-size: 9px; color: var(--text-muted); }
+    .result-box .val { font-size: 13px; font-weight: bold; color: var(--green); margin-top: 1px; font-family: monospace; }
+    .result-box .sub { font-size: 8px; color: var(--text-muted); }
+
+    .tab-container { display: flex; gap: 5px; }
+    .tab-btn { background: var(--code-bg); border: 1px solid var(--card-border); color: var(--text-muted); padding: 4px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .tab-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+    .plot-container { position: relative; width: 100%; }
+    canvas { background-color: var(--code-bg); border: 1px solid var(--card-border); border-radius: 6px; width: 100%; height: 320px; display: block; cursor: crosshair; }
+    
+    pre { background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 5px; padding: 8px; font-family: monospace; font-size: 10.5px; color: #a5f3fc; overflow-x: auto; white-space: pre-wrap; word-break: break-all; max-height: 150px; }
+    .svg-container { width: 100%; background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 5px; padding: 5px 0; display: flex; justify-content: center; }
+    
+    .toast { display: none; background: rgba(74, 222, 128, 0.15); border: 1px solid var(--green); color: var(--green); padding: 4px 10px; border-radius: 4px; font-size: 11px; text-align: center; margin-top: 5px; font-weight: bold; }
+    .slider-val { font-family: monospace; font-weight: bold; color: var(--accent); }
+    .marker-table { width: 100%; border-collapse: collapse; font-size: 10.5px; margin-top: 4px; }
+    .marker-table th, .marker-table td { padding: 4px 6px; border: 1px solid var(--card-border); text-align: left; }
+    .marker-table th { background: rgba(255,255,255,0.03); color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div>
+      <h1>⚡ PDN 정밀 RLC 모델러 (모델 A: 단일 버스 3-Branch 병렬 모델)</h1>
+      <p>3단 병렬 디커플링 토폴로지 &amp; 고주파 인덕턴스 수렴 반영 RLC 피팅 엔진</p>
+    </div>
+    <div class="btn-row">
+      <button class="btn-sm" id="btn_reset_defaults" onclick="resetDefaults()">↺ 기본값 복원</button>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- 좌측 컬럼: 계측 입력 패널 -->
+    <div class="col">
+      <div class="card">
+        <h2>1. IR Drop 실측값 (Current Sink 조건 DC 저항 도출)</h2>
+        <div class="input-desc">S-parameter 시뮬레이션 또는 실측에서 인가한 Sink 전류와 전압 강하량으로부터 순수 R<sub>DC</sub>를 직산합니다.</div>
+        <div class="input-grid-2">
+          <div class="input-group">
+            <label style="color:var(--green);">인가 부하 전류 (I<sub>sink</sub>)</label>
+            <div class="unit-input"><input type="text" id="in_isink" value="10.0"><span class="unit-tag">A</span></div>
+          </div>
+          <div class="input-group">
+            <label style="color:var(--green);">전압 강하량 (ΔV<sub>drop</sub>)</label>
+            <div class="unit-input"><input type="text" id="in_vdrop" value="56.9"><span class="unit-tag">mV</span></div>
+          </div>
+        </div>
+        <div class="guide-box" id="rdc_calc_box" style="border-color:rgba(74, 222, 128, 0.35);">계산 대기 중...</div>
+        <div class="input-group" style="margin-top:7px; margin-bottom:0;">
+          <label style="color:var(--accent);">VRM 포트 임피던스 기준 조건 (Z<sub>22</sub> 정의)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select id="vrm_port_cond" class="unit-select" style="flex:1;">
+              <option value="open" selected>개방 (Z22 — ADS stoz(S,50)(2,2) 기본, R_dc 미포함)</option>
+              <option value="short">단락 (VRM 이상 전압원 — R_dc + L_vrm 병렬 포함)</option>
+            </select>
+          </div>
+          <div id="vrm_lvrm_row" style="display:none; margin-top:6px; gap:8px; align-items:center; flex-wrap:wrap;">
+            <div class="unit-input" style="flex:1; min-width:130px;">
+              <span style="font-size:10.5px; margin-right:5px; color:var(--green); white-space:nowrap;">L<sub>vrm</sub>:</span>
+              <input type="text" id="in_lvrm" value="0" placeholder="0 또는 10n"><span class="unit-tag">H</span>
+            </div>
+            <label style="display:flex; align-items:center; gap:4px; margin:0; font-size:10.5px; color:var(--text-muted); font-weight:500;">
+              <input type="checkbox" id="lm_fit_lvrm"> 곡선 피팅 시 L<sub>vrm</sub> 자동 피팅
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. S-parameter 임피던스 입력 (마커 / 곡선 가져오기)</h2>
+        <div class="curve-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:5px;">
+            <b style="color:var(--accent);">📂 Touchstone (.s2p/.s1p) 또는 CSV 전체 곡선 가져오기</b>
+            <div class="btn-row">
+              <select id="curve_port_select" title="2-port Touchstone 추출 방식">
+                <option value="two_port">★ 2-Port 전체 Z22+Z11+Z21 (DC-DC+PCB 권장)</option>
+                <option value="z22" selected>Z22 (ADS/SIwave DUT 포트)</option>
+                <option value="z11">Z11 (VRM 포트)</option>
+                <option value="shunt_s21">Shunt-Thru S21 (VNA 실측)</option>
+                <option value="series_y21">Series-Thru -1/Y21 (직렬/부품)</option>
+              </select>
+              <button class="btn-sm" id="btn_clear_curve" onclick="clearImportedCurve()" style="display:none;">✕ 곡선 해제</button>
+            </div>
+          </div>
+          <div class="curve-mode-tabs" role="tablist" aria-label="곡선 입력 방식">
+            <button type="button" class="curve-mode-btn active" id="btn_mode_file" onclick="setCurveInputMode('file')">📂 파일 첨부</button>
+            <button type="button" class="curve-mode-btn" id="btn_mode_paste" onclick="setCurveInputMode('paste')">📋 메모장 텍스트 붙여넣기</button>
+          </div>
+          <div id="curve_file_panel" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <input type="file" id="curve_file_input" accept=".s2p,.s1p,.csv,.txt" style="font-size:10.5px; color:var(--text-muted); flex:1;">
+          </div>
+          <div id="curve_paste_panel" class="curve-paste-panel">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:5px;">
+              <span style="font-size:10px; color:var(--text-muted);">데이터 형식:</span>
+              <select id="curve_paste_format" title="붙여넣은 텍스트 데이터 형식">
+                <option value="auto" selected>자동 감지 (Touchstone #헤더 / CSV)</option>
+                <option value="s2p">Touchstone 2-Port (.s2p)</option>
+                <option value="s1p">Touchstone 1-Port (.s1p)</option>
+                <option value="csv">CSV 임피던스 (.csv)</option>
+              </select>
+            </div>
+            <textarea id="curve_paste_input" class="curve-paste-textarea" placeholder="메모장에서 Touchstone(.s2p/.s1p) 또는 CSV 전체 내용을 복사(Ctrl+C)하여 여기에 붙여넣기(Ctrl+V) 하세요.&#10;예) # HZ S RI R 50&#10;    10.0  -0.998  0.001  ..."></textarea>
+            <div class="curve-paste-actions">
+              <button type="button" class="btn-sm" onclick="applyPastedCurveText()" style="border-color:var(--accent); color:var(--accent);">📥 붙여넣기 적용</button>
+              <button type="button" class="btn-sm" onclick="clearPasteInput()">✕ 입력 지우기</button>
+              <span id="curve_paste_info" class="curve-paste-info">0줄 · Ctrl+Enter로 바로 적용</span>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:5px;">
+            <button class="btn-sm" id="btn_fit_curve" onclick="runCurveFit(true)" style="display:none; border-color:var(--green); color:var(--green);">📈 LM 복소 피팅 실행</button>
+          </div>
+          <div id="curve_band_row" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:5px; font-size:10px; color:var(--text-muted);">
+            <span>피팅 대역:</span>
+            <input type="text" id="lm_fmin" value="" placeholder="자동 (10Hz)" style="width:82px; background:var(--code-bg); border:1px solid var(--card-border); border-radius:4px; color:var(--text); padding:2px 5px; font-size:10px; font-family:monospace;">
+            <span>~</span>
+            <input type="text" id="lm_fmax" value="" placeholder="자동 (1GHz)" style="width:82px; background:var(--code-bg); border:1px solid var(--card-border); border-radius:4px; color:var(--text); padding:2px 5px; font-size:10px; font-family:monospace;">
+            <label style="display:flex; align-items:center; gap:3px; margin:0 0 0 4px;"><input type="checkbox" id="lm_use_phase" checked> 위상 포함</label>
+          </div>
+          <div id="curve_status" style="margin-top:4px; font-size:10px; color:var(--text-muted);">현재 모드: 마커 7점 피팅 (전체 곡선 파일을 불러오면 Levenberg–Marquardt 복소 피팅을 사용할 수 있습니다.)</div>
+        </div>
+
+        <details class="bounds-panel" id="bounds_panel">
+          <summary>⚙️ LM 곡선 피팅 경계 · 위상 가중치 · 파라미터 고정 설정</summary>
+          <div style="display:flex; gap:10px; align-items:center; margin-top:6px; font-size:10.5px;">
+            <label style="display:flex; align-items:center; gap:4px; margin:0;">위상 가중치: <input type="text" id="lm_wphase" value="0.5" style="width:44px; background:var(--code-bg); border:1px solid var(--card-border); border-radius:3px; color:var(--text); padding:1px 4px; font-family:monospace; font-size:10px;"></label>
+          </div>
+          <table class="bounds-table" id="boundsTable">
+            <thead><tr><th>파라미터</th><th>고정</th><th>하한 (SI)</th><th>상한 (SI)</th></tr></thead>
+            <tbody id="boundsTableBody"></tbody>
+          </table>
+        </details>
+
+        <div class="input-desc" style="margin-top:8px;">ADS 등의 시뮬레이션 커브에서 추출한 각 핵심 거동 지점의 주파수(f)와 임피던스 크기(|Z|)를 입력합니다. (단위 예: <code>5k</code>, <code>2.5MHz</code>, <code>1meg</code>, <code>10mΩ</code>)</div>
+
+        <!-- 마커 1: 저주파 용량성 하강 (탄탈 C_bulk) -->
+        <div class="input-group" style="background:rgba(56, 189, 248, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(56, 189, 248, 0.25);">
+          <label style="color:var(--accent);">① 저주파 용량성 하강 마커 (C<sub>bulk</sub>: 탄탈 뱅크 용량)</label>
+          <div class="input-desc">10Hz~100Hz 구간 마커 (벌크 커패시터 대용량 검증 지점)</div>
+          <div class="input-grid-2">
+            <div>
+              <div class="input-desc">주파수 (f<sub>cap</sub>)</div>
+              <div class="unit-input"><input type="text" id="f_cap" value="100"><span class="unit-tag">Hz</span></div>
+            </div>
+            <div>
+              <div class="input-desc">임피던스 (|Z<sub>cap</sub>|)</div>
+              <div class="unit-input"><input type="text" id="z_cap" value="0.16"><span class="unit-tag">Ω</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 마커 2: 탄탈 선반 ESR -->
+        <div class="input-group" style="background:rgba(251, 191, 36, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(251, 191, 36, 0.25); margin-top:6px;">
+          <label style="color:var(--yellow);">② 탄탈 ESR 선반(Shelf) 마커 (R<sub>bulk</sub>: 저·중주파 플랫 바닥)</label>
+          <div class="input-desc">1k~10kHz 사이 수평으로 평탄해지는 저항성 바닥 지점 마커 (R<sub>bulk</sub> ≈ |Z<sub>sh</sub>|)</div>
+          <div class="input-grid-2">
+            <div>
+              <div class="input-desc">선반 주파수 (f<sub>sh</sub>)</div>
+              <div class="unit-input"><input type="text" id="f_sh" value="5e3"><span class="unit-tag">Hz</span></div>
+            </div>
+            <div>
+              <div class="input-desc">선반 임피던스 (|Z<sub>sh</sub>|)</div>
+              <div class="unit-input"><input type="text" id="z_sh" value="0.01"><span class="unit-tag">Ω</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 마커 3: 1차 주공진 최저 바닥 (Valley 1 - 33uF MLCC군) -->
+        <div class="input-group" style="background:rgba(56, 189, 248, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(56, 189, 248, 0.25); margin-top:6px;">
+          <label style="color:var(--accent);">③ 1차 주공진 최저점 &amp; 하강 슬로프 (Valley 1: 대용량 MLCC 뱅크)</label>
+          <div class="input-desc">선반 끝~바닥 사이 슬로프(f<sub>s1</sub>, |Z<sub>s1</sub>|) 및 1차 주공진 최저 임피던스 바닥(f<sub>v1</sub>, |Z<sub>v1</sub>|)</div>
+          <div class="input-grid-2" style="margin-bottom:4px;">
+            <div>
+              <div class="input-desc">하강 슬로프 (f<sub>s1</sub>)</div>
+              <div class="unit-input"><input type="text" id="f_s1" value="100e3"><span class="unit-tag">Hz</span></div>
+            </div>
+            <div>
+              <div class="input-desc">슬로프 임피던스 (|Z<sub>s1</sub>|)</div>
+              <div class="unit-input"><input type="text" id="z_s1" value="0.002"><span class="unit-tag">Ω</span></div>
+            </div>
+          </div>
+          <div class="input-grid-2">
+            <div>
+              <div class="input-desc">최저점 주파수 (f<sub>v1</sub>)</div>
+              <div class="unit-input"><input type="text" id="f_v1" value="680e3"><span class="unit-tag">Hz</span></div>
+            </div>
+            <div>
+              <div class="input-desc">최저 임피던스 (|Z<sub>v1</sub>|)</div>
+              <div class="unit-input"><input type="text" id="z_v1" value="0.001"><span class="unit-tag">Ω</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 마커 4: 반공진 피크 및 2차 공진 (Peak & Valley 2 - 10uF/1uF MLCC군) -->
+        <div class="input-group" style="background:rgba(192, 132, 252, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(192, 132, 252, 0.25); margin-top:6px;">
+          <label style="color:var(--purple);">④ 반공진 피크 &amp; 2차 공진 바닥 (Peak &amp; Valley 2: 소형 MLCC 군)</label>
+          <div class="input-desc">1차 바닥 후 솟아오른 피크(f<sub>pk</sub>, |Z<sub>pk</sub>|) 및 고주파 측 두 번째 공진 바닥(f<sub>v2</sub>, |Z<sub>v2</sub>|)</div>
+          <div class="input-grid-2" style="margin-bottom:4px;">
+            <div>
+              <div class="input-desc">피크 주파수 (f<sub>pk</sub>)</div>
+              <div class="unit-input"><input type="text" id="f_pk" value="2.5e6"><span class="unit-tag">Hz</span></div>
+            </div>
+            <div>
+              <div class="input-desc">피크 임피던스 (|Z<sub>pk</sub>|)</div>
+              <div class="unit-input"><input type="text" id="z_pk" value="0.0025"><span class="unit-tag">Ω</span></div>
+            </div>
+          </div>
+          <div class="input-grid-2">
+            <div>
+              <div class="input-desc">2차 바닥 주파수 (f<sub>v2</sub>)</div>
+              <div class="unit-input"><input type="text" id="f_v2" value="5.5e6"><span class="unit-tag">Hz</span></div>
+            </div>
+            <div>
+              <div class="input-desc">2차 임피던스 (|Z<sub>v2</sub>|)</div>
+              <div class="unit-input"><input type="text" id="z_v2" value="0.002"><span class="unit-tag">Ω</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 마커 5: 고주파 인덕턴스 수렴 마커 -->
+        <div class="input-group" style="background:rgba(251, 146, 60, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(251, 146, 60, 0.25); margin-top:6px;">
+          <label style="color:var(--orange);">⑤ 초고주파 인덕턴스 수렴 마커 (고주파 +20dB/dec 상승점)</label>
+          <div class="input-desc">고주파에서 우상향(+20dB/dec)으로 상승하는 인덕티브 구간 마커</div>
+          <div class="input-grid-2">
+            <div>
+              <div class="input-desc">고주파수 (f<sub>hf</sub>)</div>
+              <div class="unit-input"><input type="text" id="f_hf" value="100e6"><span class="unit-tag">Hz</span></div>
+            </div>
+            <div>
+              <div class="input-desc">고주파 임피던스 (|Z<sub>hf</sub>|)</div>
+              <div class="unit-input"><input type="text" id="z_hf" value="0.05"><span class="unit-tag">Ω</span></div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn" onclick="calculateAll(true)">🚀 전체 파라미터 정밀 피팅 및 갱신</button>
+        <div class="toast" id="calcToast">피팅 대기 중...</div>
+      </div>
+
+      <!-- Netlist 카드 -->
+      <div class="card">
+        <h2>
+          <span>5. LTspice / SPICE RLC 서브회로 Netlist</span>
+          <div class="btn-row">
+            <button class="btn-sm" id="btn_copy_net" onclick="copyNetlist()">📋 복사</button>
+            <button class="btn-sm" id="btn_save_net" onclick="downloadNetlist()">💾 .cir 저장</button>
+          </div>
+        </h2>
+        <pre id="netlistOutput">* 계산 버튼을 누르면 서브회로 넷리스트가 생성됩니다.</pre>
+      </div>
+    </div>
+
+    <!-- 우측 컬럼: 결과값 + 회로도 + 시뮬레이터 -->
+    <div class="col">
+      <div class="card">
+        <h2>3. 산출된 PDN 등가 RLC 소자 파라미터</h2>
+        <div class="warn-banner" id="identWarningBox" style="display:none;"></div>
+        <div class="result-grid">
+          <div class="result-box" style="border-color:var(--green);"><div class="label">전체 DC 저항</div><div class="val" id="res_Rdc" style="color:var(--green);">-</div><div class="sub">R_dc (mΩ)</div><div class="id-badge"></div></div>
+          <div class="result-box" id="box_Lvrm" style="border-color:var(--green); display:none;"><div class="label">VRM 출력 L</div><div class="val" id="res_Lvrm" style="color:var(--green);">-</div><div class="sub">L_vrm (nH)</div><div class="id-badge"></div></div>
+          <div class="result-box"><div class="label">벌크 탄탈 C</div><div class="val" id="res_Cbulk">-</div><div class="sub">C_bulk (μF)</div><div class="id-badge" id="badge_C_bulk"></div></div>
+          <div class="result-box"><div class="label">탄탈 선반 ESR</div><div class="val" id="res_Rbulk">-</div><div class="sub">R_bulk (mΩ)</div><div class="id-badge" id="badge_R_bulk"></div></div>
+          <div class="result-box"><div class="label">탄탈 기생 ESL</div><div class="val" id="res_Lbulk">-</div><div class="sub">L_bulk (nH)</div><div class="id-badge" id="badge_L_bulk"></div></div>
+          <div class="result-box" style="border-color:var(--accent);"><div class="label">33uF군 MLCC C</div><div class="val" id="res_Cm1" style="color:var(--accent);">-</div><div class="sub">C_m1 (μF)</div><div class="id-badge" id="badge_C_m1"></div></div>
+          <div class="result-box" style="border-color:var(--accent);"><div class="label">33uF군 실장 L</div><div class="val" id="res_Lm1" style="color:var(--accent);">-</div><div class="sub">L_m1 (pH)</div><div class="id-badge" id="badge_L_m1"></div></div>
+          <div class="result-box" style="border-color:var(--accent);"><div class="label">33uF군 최저 R</div><div class="val" id="res_Rm1" style="color:var(--accent);">-</div><div class="sub">R_m1 (mΩ)</div><div class="id-badge" id="badge_R_m1"></div></div>
+          <div class="result-box" style="border-color:var(--purple);"><div class="label">10u/1u MLCC C</div><div class="val" id="res_Cm2" style="color:var(--purple);">-</div><div class="sub">C_m2 (μF)</div><div class="id-badge" id="badge_C_m2"></div></div>
+          <div class="result-box" style="border-color:var(--purple);"><div class="label">10u/1u 실장 L</div><div class="val" id="res_Lm2" style="color:var(--purple);">-</div><div class="sub">L_m2 (pH)</div><div class="id-badge" id="badge_L_m2"></div></div>
+          <div class="result-box" style="border-color:var(--purple);"><div class="label">10u/1u 최저 R</div><div class="val" id="res_Rm2" style="color:var(--purple);">-</div><div class="sub">R_m2 (mΩ)</div><div class="id-badge" id="badge_R_m2"></div></div>
+        </div>
+
+        <h2 style="margin-top:8px;">4. PDN 등가 회로 토폴로지 (물리적 3단 병렬 모델)</h2>
+        <div class="svg-container">
+          <svg width="520" height="155" viewBox="0 0 520 155">
+            <!-- Port 1: VRM / Power Plane -->
+            <text x="12" y="18" fill="#4ade80" font-size="8.5" font-weight="bold">PORT 1 (VRM)</text>
+            <circle cx="20" cy="28" r="3" fill="#4ade80"/>
+            <line x1="20" y1="28" x2="45" y2="28" stroke="#f8fafc" stroke-width="1.8"/>
+
+            <!-- R_DC -->
+            <rect x="45" y="21" width="38" height="14" fill="#151f32" stroke="#4ade80" stroke-width="1.2"/>
+            <text x="64" y="31" fill="#4ade80" font-size="7" text-anchor="middle" id="svg_Rdc">R_dc</text>
+            <line x1="83" y1="28" x2="115" y2="28" stroke="#f8fafc" stroke-width="1.8"/>
+            <circle cx="115" cy="28" r="2.5" fill="#38bdf8"/>
+            <text x="115" y="19" fill="#94a3b8" font-size="7.5" text-anchor="middle">PDN_Bus</text>
+
+            <!-- Branch 1: Bulk Tantalum Bank -->
+            <line x1="115" y1="28" x2="160" y2="28" stroke="#f8fafc" stroke-width="1.8"/>
+            <circle cx="160" cy="28" r="2.5" fill="#fbbf24"/>
+            <line x1="160" y1="28" x2="160" y2="38" stroke="#f8fafc" stroke-width="1.8"/>
+            <rect x="142" y="38" width="36" height="11" fill="#151f32" stroke="#fbbf24" stroke-width="1.2"/>
+            <text x="160" y="46" fill="#fbbf24" font-size="6.5" text-anchor="middle" id="svg_Rbulk">R_bulk</text>
+            <line x1="160" y1="49" x2="160" y2="58" stroke="#f8fafc" stroke-width="1.8"/>
+            <line x1="152" y1="58" x2="168" y2="58" stroke="#f8fafc" stroke-width="1.8"/>
+            <line x1="152" y1="62" x2="168" y2="62" stroke="#f8fafc" stroke-width="1.8"/>
+            <text x="173" y="62" fill="#fbbf24" font-size="6.5" id="svg_Cbulk">C_bulk</text>
+            <line x1="160" y1="62" x2="160" y2="72" stroke="#f8fafc" stroke-width="1.8"/>
+            <rect x="142" y="72" width="36" height="11" fill="#151f32" stroke="#fbbf24" stroke-width="1.2"/>
+            <text x="160" y="80" fill="#fbbf24" font-size="6.5" text-anchor="middle" id="svg_Lbulk">L_bulk</text>
+            <line x1="160" y1="83" x2="160" y2="120" stroke="#f8fafc" stroke-width="1.8"/>
+
+            <!-- Branch 2: MLCC 33uF Bank -->
+            <line x1="160" y1="28" x2="265" y2="28" stroke="#f8fafc" stroke-width="1.8"/>
+            <circle cx="265" cy="28" r="2.5" fill="#38bdf8"/>
+            <line x1="265" y1="28" x2="265" y2="38" stroke="#f8fafc" stroke-width="1.8"/>
+            <rect x="247" y="38" width="36" height="11" fill="#151f32" stroke="#38bdf8" stroke-width="1.2"/>
+            <text x="265" y="46" fill="#38bdf8" font-size="6.5" text-anchor="middle" id="svg_Rm1">R_m1</text>
+            <line x1="265" y1="49" x2="265" y2="58" stroke="#f8fafc" stroke-width="1.8"/>
+            <line x1="257" y1="58" x2="273" y2="58" stroke="#f8fafc" stroke-width="1.8"/>
+            <line x1="257" y1="62" x2="273" y2="62" stroke="#f8fafc" stroke-width="1.8"/>
+            <text x="278" y="62" fill="#38bdf8" font-size="6.5" id="svg_Cm1">C_m1</text>
+            <line x1="265" y1="62" x2="265" y2="72" stroke="#f8fafc" stroke-width="1.8"/>
+            <rect x="247" y="72" width="36" height="11" fill="#151f32" stroke="#38bdf8" stroke-width="1.2"/>
+            <text x="265" y="80" fill="#38bdf8" font-size="6.5" text-anchor="middle" id="svg_Lm1">L_m1</text>
+            <line x1="265" y1="83" x2="265" y2="120" stroke="#f8fafc" stroke-width="1.8"/>
+
+            <!-- Branch 3: MLCC 10u/1u Bank -->
+            <line x1="265" y1="28" x2="380" y2="28" stroke="#f8fafc" stroke-width="1.8"/>
+            <circle cx="380" cy="28" r="2.5" fill="#c084fc"/>
+            <line x1="380" y1="28" x2="380" y2="38" stroke="#f8fafc" stroke-width="1.8"/>
+            <rect x="362" y="38" width="36" height="11" fill="#151f32" stroke="#c084fc" stroke-width="1.2"/>
+            <text x="380" y="46" fill="#c084fc" font-size="6.5" text-anchor="middle" id="svg_Rm2">R_m2</text>
+            <line x1="380" y1="49" x2="380" y2="58" stroke="#f8fafc" stroke-width="1.8"/>
+            <line x1="372" y1="58" x2="388" y2="58" stroke="#f8fafc" stroke-width="1.8"/>
+            <line x1="372" y1="62" x2="388" y2="62" stroke="#f8fafc" stroke-width="1.8"/>
+            <text x="393" y="62" fill="#c084fc" font-size="6.5" id="svg_Cm2">C_m2</text>
+            <line x1="380" y1="62" x2="380" y2="72" stroke="#f8fafc" stroke-width="1.8"/>
+            <rect x="362" y="72" width="36" height="11" fill="#151f32" stroke="#c084fc" stroke-width="1.2"/>
+            <text x="380" y="80" fill="#c084fc" font-size="6.5" text-anchor="middle" id="svg_Lm2">L_m2</text>
+            <line x1="380" y1="83" x2="380" y2="120" stroke="#f8fafc" stroke-width="1.8"/>
+
+            <!-- Line to Port 2 (DUT) -->
+            <line x1="380" y1="28" x2="495" y2="28" stroke="#f8fafc" stroke-width="1.8"/>
+            <circle cx="495" cy="28" r="3" fill="#38bdf8"/>
+            <text x="495" y="18" fill="#38bdf8" font-size="8.5" font-weight="bold" text-anchor="middle">PORT 2 (DUT)</text>
+
+            <!-- GND Line -->
+            <line x1="120" y1="120" x2="420" y2="120" stroke="#94a3b8" stroke-width="1.8"/>
+            <line x1="270" y1="120" x2="270" y2="126" stroke="#94a3b8" stroke-width="1.8"/>
+            <line x1="260" y1="126" x2="280" y2="126" stroke="#94a3b8" stroke-width="1.8"/>
+            <line x1="264" y1="130" x2="276" y2="130" stroke="#94a3b8" stroke-width="1.8"/>
+            <line x1="268" y1="134" x2="272" y2="134" stroke="#94a3b8" stroke-width="1.8"/>
+            <text x="270" y="146" fill="#94a3b8" font-size="8" text-anchor="middle">GND</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 시뮬레이션 카드 -->
+      <div class="card">
+        <h2>
+          <span>시뮬레이션 플롯 및 응답 해석</span>
+          <div class="tab-container">
+            <button class="tab-btn active" id="btn_tab_z22" onclick="setSimTab('z22')">📊 Z(f) 주파수 응답 & 마커 정합</button>
+            <button class="tab-btn" id="btn_tab_tran" onclick="setSimTab('tran')">⚡ 과도 V-Droop 응답 (10A Step)</button>
+          </div>
+        </h2>
+
+        <!-- 과도 해석 컨트롤 패널 -->
+        <div id="tran_controls" style="display:none; background:rgba(56, 189, 248, 0.04); padding:6px 9px; border-radius:5px; border:1px solid var(--card-border); margin-bottom:6px;">
+          <div class="input-grid-3" style="margin-bottom:4px;">
+            <div>
+              <div class="input-desc">전원 전압 (V<sub>dc</sub>)</div>
+              <div class="unit-input"><input type="text" id="sim_vdc" value="1.2"><span class="unit-tag">V</span></div>
+            </div>
+            <div>
+              <div class="input-desc">상승 시간 (T<sub>rise</sub>)</div>
+              <div class="unit-input"><input type="text" id="sim_trise" value="5"><span class="unit-tag">ns</span></div>
+            </div>
+            <div>
+              <div class="input-desc">C<sub>die</sub> (과도 전용, 넷리스트 미포함)</div>
+              <div class="unit-input"><input type="text" id="sim_cdie" value="100n"><span class="unit-tag">F</span></div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:bold; margin-bottom:2px;">
+              <span style="color:var(--green);">Port 2 싱크 부하 전류 (I<sub>sink</sub>)</span>
+              <span class="slider-val" id="isink_disp">10.0 A</span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="range" id="sim_isink_slider" min="0.1" max="25" step="0.1" value="10.0" style="flex:1; cursor:pointer;" oninput="syncIsink('slider')">
+              <input type="text" id="sim_isink_input" value="10.0" style="width:52px; background:var(--code-bg); border:1px solid var(--card-border); border-radius:4px; color:#fff; padding:2px 4px; font-size:11px; font-family:monospace; text-align:center;" oninput="syncIsink('input')">
+            </div>
+          </div>
+        </div>
+
+        <div class="plot-container">
+          <canvas id="mainPlot" width="720" height="320"></canvas>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; font-size:10.5px; margin-top:5px; color:var(--text-muted);">
+          <span id="plotHelpText">💡 입력된 주파수 마커와 RLC 모델 임피던스 곡선의 정합도를 확인합니다.</span>
+          <div style="display:flex; gap:10px;" id="plotLegend">
+            <span style="color:#38bdf8;">― RLC 모델 곡선</span>
+            <span style="color:#f87171;">● S-파라미터 측정 마커</span>
+          </div>
+        </div>
+
+        <!-- 과도 해석 요약 지표 -->
+        <div id="tran_metrics" style="display:none; grid-template-columns: repeat(2, 1fr); gap:6px; margin-top:6px;">
+          <div class="result-box" style="border-color:var(--red);">
+            <div class="label">최대 전압 강하량 (V<sub>max</sub> Droop)</div>
+            <div class="val" id="metric_vmax" style="color:var(--red);">-</div>
+            <div class="sub" id="metric_vmax_sub">DC 목표 -</div>
+          </div>
+          <div class="result-box" style="border-color:var(--green);">
+            <div class="label">순수 DC IR Drop 성분</div>
+            <div class="val" id="metric_irdrop" style="color:var(--green);">-</div>
+            <div class="sub">I<sub>sink</sub> · R<sub>dc</sub></div>
+          </div>
+        </div>
+
+        <!-- 마커 오차율 분석 테이블 -->
+        <div id="marker_table_container" style="margin-top:8px;">
+          <table class="marker-table" id="markerEvalTable">
+            <thead>
+              <tr><th>구분 / 마커 지점</th><th>주파수 (f)</th><th>계측 임피던스</th><th>모델 계산값</th><th>정합 오차율</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="pdn_core.js"></script>
+<script>
+const {
+  PARAM_ORDER_A, parseSmartValue, parseSmartValueDetailed,
+  zModelA, zMag, fitMarkers, fitCurveLM, analyzeIdentifiability,
+  parseTouchstone, parseCsvImpedance, getDefaultBounds,
+  simulateTransientA, netlistA, formatFreq, formatOhm
+} = PDNCore;
+
+function getSafeParsed(id, defaultVal, kind = 'generic', allowZero = false) {
+  const el = document.getElementById(id);
+  if (!el) return defaultVal;
+  const parsed = parseSmartValueDetailed(el.value, defaultVal, kind, allowZero);
+  if (parsed.valid) el.removeAttribute('aria-invalid');
+  else el.setAttribute('aria-invalid', 'true');
+  return parsed.value;
+}
+
+function setSafeText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.innerText = val;
+}
+function setSafeSvg(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+const STORAGE_KEY = 'pdn_modeler_a_v1';
+const PERSIST_IDS = [
+  'in_isink', 'in_vdrop', 'vrm_port_cond', 'in_lvrm',
+  'lm_fmin', 'lm_fmax',
+  'f_cap', 'z_cap', 'f_sh', 'z_sh', 'f_s1', 'z_s1',
+  'f_v1', 'z_v1', 'f_pk', 'z_pk', 'f_v2', 'z_v2', 'f_hf', 'z_hf',
+  'sim_vdc', 'sim_trise', 'sim_cdie', 'sim_isink_slider', 'sim_isink_input'
+];
+const FIT_INPUT_IDS = new Set([
+  'in_isink', 'in_vdrop', 'in_lvrm',
+  'f_cap', 'z_cap', 'f_sh', 'z_sh', 'f_s1', 'z_s1',
+  'f_v1', 'z_v1', 'f_pk', 'z_pk', 'f_v2', 'z_v2', 'f_hf', 'z_hf'
+]);
+const TRAN_INPUT_IDS = new Set(['sim_vdc', 'sim_trise', 'sim_cdie', 'sim_isink_slider', 'sim_isink_input']);
+const DEFAULT_VALUES = {};
+
+let P = { targets: [] };
+let mouseState = { x: -1, y: -1, inside: false };
+let currentTab = 'z22';
+let transientCache = { key: null, sim: null };
+let fitDebounceTimer = null;
+let importedCurve = null; // { filename, rawText, isTouchstone, points, hasComplex }
+
+function saveInputsToStorage() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const data = {};
+    for (const id of PERSIST_IDS) {
+      const el = document.getElementById(id);
+      if (el) data[id] = el.value;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (_e) {}
+}
+
+function loadInputsFromStorage() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return;
+    for (const id of PERSIST_IDS) {
+      const el = document.getElementById(id);
+      if (el && data[id] !== undefined) el.value = data[id];
+    }
+    const slider = document.getElementById('sim_isink_slider');
+    const disp = document.getElementById('isink_disp');
+    if (slider && disp) disp.innerText = (parseFloat(slider.value) || 10.0).toFixed(1) + ' A';
+  } catch (_e) {}
+}
+
+function resetDefaults() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+  } catch (_e) {}
+  for (const id of PERSIST_IDS) {
+    const el = document.getElementById(id);
+    if (el && DEFAULT_VALUES[id] !== undefined) el.value = DEFAULT_VALUES[id];
+  }
+  const slider = document.getElementById('sim_isink_slider');
+  const disp = document.getElementById('isink_disp');
+  if (slider && disp) disp.innerText = (parseFloat(slider.value) || 10.0).toFixed(1) + ' A';
+  transientCache.key = null;
+  calculateAll(false);
+}
+
+function copyNetlist() {
+  const el = document.getElementById('netlistOutput');
+  const btn = document.getElementById('btn_copy_net');
+  if (!el) return;
+  const text = el.innerText;
+  const onDone = () => {
+    if (!btn) return;
+    const prev = btn.innerText;
+    btn.innerText = '✅ 복사됨';
+    setTimeout(() => { btn.innerText = prev; }, 1200);
+  };
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(onDone).catch(() => fallbackCopy(text, onDone));
+  } else {
+    fallbackCopy(text, onDone);
+  }
+}
+
+function fallbackCopy(text, onDone) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    onDone();
+  } catch (_e) {}
+}
+
+function downloadNetlist() {
+  const el = document.getElementById('netlistOutput');
+  if (!el) return;
+  const blob = new Blob([el.innerText], { type: 'text/plain;charset=ascii' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'pdn_model_a.cir';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function syncIsink(source) {
+  const slider = document.getElementById('sim_isink_slider');
+  const input = document.getElementById('sim_isink_input');
+  const disp = document.getElementById('isink_disp');
+  let val = 10.0;
+  if (source === 'slider') {
+    val = parseFloat(slider.value);
+    input.value = val.toFixed(1);
+  } else {
+    val = parseFloat(input.value);
+    if (isNaN(val)) val = 0.1;
+    val = Math.max(0.1, Math.min(25, val));
+    slider.value = val;
+  }
+  disp.innerText = val.toFixed(1) + ' A';
+  transientCache.key = null;
+  saveInputsToStorage();
+  if (currentTab === 'tran') drawPlot();
+}
+
+function setSimTab(tab) {
+  currentTab = tab;
+  document.getElementById('btn_tab_z22').classList.toggle('active', tab === 'z22');
+  document.getElementById('btn_tab_tran').classList.toggle('active', tab === 'tran');
+
+  const tranControls = document.getElementById('tran_controls');
+  const tranMetrics = document.getElementById('tran_metrics');
+  const markerTable = document.getElementById('marker_table_container');
+  const plotHelp = document.getElementById('plotHelpText');
+  const plotLegend = document.getElementById('plotLegend');
+
+  if (tab === 'z22') {
+    tranControls.style.display = 'none';
+    tranMetrics.style.display = 'none';
+    markerTable.style.display = 'block';
+    plotHelp.innerText = importedCurve
+      ? '💡 불러온 측정 곡선(회색)과 RLC 모델 곡선(하늘색)의 전 대역 정합도를 확인합니다.'
+      : '💡 입력 마커 지점(탄탈 선반, 1차 바닥, 반공진 피크, 2차 바닥, 고주파 상승)의 RLC 모델 정합도를 확인합니다.';
+    plotLegend.innerHTML = (importedCurve ? '<span style="color:#94a3b8;">― 측정 곡선 (Touchstone/CSV)</span>' : '') + `
+      <span style="color:#38bdf8;">― RLC 모델 곡선</span>
+      <span style="color:#f87171;">● S-파라미터 측정 마커</span>`;
+  } else {
+    tranControls.style.display = 'block';
+    tranMetrics.style.display = 'grid';
+    markerTable.style.display = 'none';
+    const isink = parseFloat(document.getElementById('sim_isink_slider').value) || 10.0;
+    const targetMv = P.Rdc ? (isink * P.Rdc * 1e3).toFixed(1) : '-';
+    plotHelp.innerText = `💡 부하 스텝(${isink.toFixed(1)} A) 인가 시 DUT 패드 과도 전압 강하 및 DC 목표(${targetMv} mV) 응답을 확인합니다.`;
+    plotLegend.innerHTML = `
+      <span style="color:#38bdf8;">― V_DUT 전압 (V)</span>
+      <span style="color:#4ade80;">― I_sink 부하 전류 (A)</span>`;
+  }
+  drawPlot();
+}
+
+// ----------------------------------------------------
+// 3단 병렬 RLC 복소 임피던스 계산 함수 (위임)
+// ----------------------------------------------------
+function evalComplexZ(f, p) {
+  return zMag(zModelA(f, p));
+}
+
+function initBoundsTable() {
+  const tbody = document.getElementById('boundsTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  const defs = getDefaultBounds('A');
+  for (const b of defs) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><code>${b.name}</code></td>
+      <td><input type="checkbox" id="fix_${b.name}"></td>
+      <td><input type="text" id="lo_${b.name}" value="${b.lo.toExponential(1)}"></td>
+      <td><input type="text" id="hi_${b.name}" value="${b.hi.toExponential(1)}"></td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+function readBoundsAndFixed() {
+  const defs = getDefaultBounds('A');
+  const bounds = {};
+  const fixedMask = {};
+  for (const b of defs) {
+    const loEl = document.getElementById('lo_' + b.name);
+    const hiEl = document.getElementById('hi_' + b.name);
+    const fixEl = document.getElementById('fix_' + b.name);
+    bounds[b.name] = {
+      lo: loEl ? parseSmartValue(loEl.value, b.lo, 'generic', false) : b.lo,
+      hi: hiEl ? parseSmartValue(hiEl.value, b.hi, 'generic', false) : b.hi,
+    };
+    fixedMask[b.name] = Boolean(fixEl && fixEl.checked);
+  }
+  return { bounds, fixedMask };
+}
+
+function renderIdentifiability(idInfo, mode, dataCount, fixedMask) {
+  const box = document.getElementById('identWarningBox');
+  if (box) {
+    box.classList.remove('ok');
+    if (mode === 'marker' && idInfo.freeCount > dataCount) {
+      box.style.display = 'block';
+      box.innerHTML = `⚠️ <b>미지수 ${idInfo.freeCount}개 &gt; 마커 ${dataCount}개</b>: 파라미터 해가 유일하지 않습니다. 곡선 가져오기(Touchstone/CSV) 모드를 권장합니다. (식별 불가: ${idInfo.unidentifiableList.length}개)`;
+    } else if (idInfo.unidentifiableList.length > 0) {
+      box.style.display = 'block';
+      box.innerHTML = `⚠️ 일부 파라미터(${idInfo.unidentifiableList.join(', ')})의 민감도가 낮아 식별이 불안정합니다 (조건수 ≈ ${idInfo.conditionNumber.toExponential(1)}). BOM 기반 고정 체크 또는 경계 조정을 권장합니다.`;
+    } else {
+      box.classList.add('ok');
+      box.style.display = 'block';
+      box.innerHTML = `✅ 자유 파라미터 ${idInfo.freeCount}개 모두 식별 가능 (잔차 ${idInfo.residualCount}개, 조건수 ≈ ${idInfo.conditionNumber.toExponential(1)})`;
+    }
+  }
+  for (const name of PARAM_ORDER_A) {
+    const el = document.getElementById('badge_' + name);
+    if (!el) continue;
+    if (fixedMask && fixedMask[name]) {
+      el.innerHTML = '<span class="badge-fixed">고정</span>';
+    } else if (idInfo.unidentifiableByName[name]) {
+      const sig = idInfo.sigmaByName[name];
+      el.innerHTML = `<span class="badge-unid" title="로그 공간 상대 불확도 σ=${sig.toExponential(2)}">식별 불가</span>`;
+    } else {
+      el.innerHTML = '';
+    }
+  }
+}
+
+function applyFittedResult(params, bestP, targets, isink_dc, vdrop_mv, Rdc, vrmPort, Lvrm, idInfo, fitMeta, fixedMask) {
+  function evaluateZ(f) {
+    return zMag(zModelA(f, bestP, { vrmPort, Rdc, Lvrm }));
+  }
+
+  const { C_bulk, R_bulk, L_bulk, C_m1, R_m1, L_m1, C_m2, R_m2, L_m2 } = params;
+  P = {
+    Rdc, vrmPort, L_vrm: Lvrm,
+    C_bulk, R_bulk, L_bulk,
+    C_m1, R_m1, L_m1,
+    C_m2, R_m2, L_m2,
+    paramArray: bestP,
+    maxErrPct: fitMeta.maxErrPct,
+    rmsDb: fitMeta.rmsDb,
+    maxDb: fitMeta.maxDb,
+    fitBand: fitMeta.fitBand || null,
+    identifiability: idInfo,
+    isinkDc: isink_dc,
+    vdropMv: vdrop_mv,
+    targets,
+    evaluateZ
+  };
+  transientCache.key = null;
+
+  setSafeText('res_Rdc', (Rdc * 1e3).toFixed(2));
+  const boxLvrm = document.getElementById('box_Lvrm');
+  if (boxLvrm) boxLvrm.style.display = (vrmPort === 'short' && Lvrm > 0) ? 'block' : 'none';
+  setSafeText('res_Lvrm', (Lvrm * 1e9).toFixed(2));
+  setSafeText('res_Cbulk', (C_bulk * 1e6).toFixed(0));
+  setSafeText('res_Rbulk', (R_bulk * 1e3).toFixed(2));
+  setSafeText('res_Lbulk', (L_bulk * 1e9).toFixed(1));
+  setSafeText('res_Cm1', (C_m1 * 1e6).toFixed(1));
+  setSafeText('res_Lm1', (L_m1 * 1e12).toFixed(1));
+  setSafeText('res_Rm1', (R_m1 * 1e3).toFixed(2));
+  setSafeText('res_Cm2', (C_m2 * 1e6).toFixed(1));
+  setSafeText('res_Lm2', (L_m2 * 1e12).toFixed(1));
+  setSafeText('res_Rm2', (R_m2 * 1e3).toFixed(2));
+
+  setSafeSvg('svg_Rdc', (Rdc * 1e3).toFixed(2) + 'mΩ');
+  setSafeSvg('svg_Rbulk', (R_bulk * 1e3).toFixed(2) + 'mΩ');
+  setSafeSvg('svg_Cbulk', (C_bulk * 1e6).toFixed(0) + 'μF');
+  setSafeSvg('svg_Lbulk', (L_bulk * 1e9).toFixed(0) + 'nH');
+  setSafeSvg('svg_Rm1', (R_m1 * 1e3).toFixed(2) + 'mΩ');
+  setSafeSvg('svg_Cm1', (C_m1 * 1e6).toFixed(0) + 'μF');
+  setSafeSvg('svg_Lm1', (L_m1 * 1e12).toFixed(0) + 'pH');
+  setSafeSvg('svg_Rm2', (R_m2 * 1e3).toFixed(2) + 'mΩ');
+  setSafeSvg('svg_Cm2', (C_m2 * 1e6).toFixed(1) + 'μF');
+  setSafeSvg('svg_Lm2', (L_m2 * 1e12).toFixed(0) + 'pH');
+
+  renderIdentifiability(idInfo, fitMeta.mode, fitMeta.mode === 'curve' ? fitMeta.nPoints : targets.length, fixedMask);
+
+  const tableBody = document.querySelector('#markerEvalTable tbody');
+  if (tableBody) {
+    tableBody.innerHTML = '';
+    targets.forEach(tgt => {
+      let modelZ = evaluateZ(tgt.f);
+      let errPct = Math.abs((modelZ - tgt.z) / tgt.z) * 100;
+      let tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="font-weight:600; color:#cbd5e1;">${tgt.name}</td>
+        <td><code>${formatFreq(tgt.f)}</code></td>
+        <td style="color:#f87171;">${formatOhm(tgt.z)}</td>
+        <td style="color:#38bdf8;">${formatOhm(modelZ)}</td>
+        <td style="color:${errPct < 1 ? '#4ade80' : (errPct < 5 ? '#fbbf24' : '#f87171')}; font-weight:bold;">${errPct.toFixed(2)}%</td>
+      `;
+      tableBody.appendChild(tr);
+    });
+  }
+
+  refreshNetlistOutput();
+  drawPlot();
+}
+
+function parseLoadedCurveText(filename, text) {
+  const portSel = document.getElementById('curve_port_select');
+  const port = portSel ? portSel.value : 'z22';
+  const lower = (filename || '').toLowerCase();
+  const forceCsv = /\.csv$/i.test(lower);
+  const isTouchstone = !forceCsv && (/\.s[12]p$/i.test(lower) || /^\s*#/m.test(text));
+  if (isTouchstone) {
+    const portsHint = /\.s1p$/i.test(lower) ? 1 : (/\.s2p$/i.test(lower) ? 2 : null);
+    const parsed = parseTouchstone(text, { ports: portsHint, port });
+    const isTwoPortJoint = Boolean(port === 'two_port' && parsed.hasTwoPort);
+    return {
+      filename, rawText: text, isTouchstone: true, portMode: port, twoPort: isTwoPortJoint,
+      points: parsed.points, hasComplex: true,
+      meta: `${parsed.ports}-Port ${parsed.paramType} (${parsed.format}, Z0=${parsed.z0}Ω${isTwoPortJoint ? ', Z22+Z11+Z21' : ''})`
+    };
+  }
+  const parsed = parseCsvImpedance(text);
+  return { filename, rawText: text, isTouchstone: false, portMode: 'csv', twoPort: false, points: parsed.points, hasComplex: parsed.hasComplex, meta: parsed.hasComplex ? 'CSV 복소 임피던스' : 'CSV 크기 |Z|' };
+}
+
+function setCurveInputMode(mode) {
+  const isPaste = mode === 'paste';
+  const filePanel = document.getElementById('curve_file_panel');
+  const pastePanel = document.getElementById('curve_paste_panel');
+  const btnFile = document.getElementById('btn_mode_file');
+  const btnPaste = document.getElementById('btn_mode_paste');
+  if (filePanel) filePanel.style.display = isPaste ? 'none' : 'flex';
+  if (pastePanel) pastePanel.style.display = isPaste ? 'block' : 'none';
+  if (btnFile) btnFile.classList.toggle('active', !isPaste);
+  if (btnPaste) btnPaste.classList.toggle('active', isPaste);
+  if (isPaste) {
+    const ta = document.getElementById('curve_paste_input');
+    if (ta) ta.focus();
+  }
+}
+
+function applyLoadedCurveText(filename, text) {
+  const res = parseLoadedCurveText(filename, String(text || ''));
+  if (!res.points || res.points.length < 3) {
+    setSafeText('curve_status', '❌ 유효한 임피던스 데이터 포인트를 찾을 수 없습니다. (형식 또는 헤더를 확인하세요)');
+    return false;
+  }
+  importedCurve = res;
+  const clearBtn = document.getElementById('btn_clear_curve');
+  const fitBtn = document.getElementById('btn_fit_curve');
+  if (clearBtn) clearBtn.style.display = 'inline-block';
+  if (fitBtn) fitBtn.style.display = 'inline-block';
+  setSimTab(currentTab);
+  runCurveFit(true);
+  return true;
+}
+
+function handleCurveFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    applyLoadedCurveText(file.name, String(reader.result || ''));
+  };
+  reader.readAsText(file);
+}
+
+function applyPastedCurveText() {
+  const ta = document.getElementById('curve_paste_input');
+  const fmtSel = document.getElementById('curve_paste_format');
+  const raw = ta ? ta.value.trim() : '';
+  if (!raw) {
+    setSafeText('curve_status', '❌ 붙여넣은 내용이 없습니다. 메모장에서 Touchstone(.s2p/.s1p) 또는 CSV 데이터를 복사해 붙여넣어 주세요.');
+    return;
+  }
+  const fmt = fmtSel ? fmtSel.value : 'auto';
+  const nameMap = {
+    s2p: '메모장_붙여넣기.s2p',
+    s1p: '메모장_붙여넣기.s1p',
+    csv: '메모장_붙여넣기.csv',
+    auto: '메모장_붙여넣기.txt'
+  };
+  applyLoadedCurveText(nameMap[fmt] || '메모장_붙여넣기.txt', raw);
+}
+
+function clearPasteInput() {
+  const ta = document.getElementById('curve_paste_input');
+  if (ta) ta.value = '';
+  const info = document.getElementById('curve_paste_info');
+  if (info) info.textContent = '0줄 · Ctrl+Enter로 바로 적용';
+}
+
+function clearImportedCurve() {
+  importedCurve = null;
+  const fileEl = document.getElementById('curve_file_input');
+  if (fileEl) fileEl.value = '';
+  const clearBtn = document.getElementById('btn_clear_curve');
+  const fitBtn = document.getElementById('btn_fit_curve');
+  if (clearBtn) clearBtn.style.display = 'none';
+  if (fitBtn) fitBtn.style.display = 'none';
+  setSafeText('curve_status', '현재 모드: 마커 7점 피팅');
+  setSimTab(currentTab);
+  calculateAll(false);
+}
+
+function readCurrentTargetsAndDc() {
+  let isink_dc = getSafeParsed('in_isink', 10.0, 'generic', false);
+  let vdrop_mv = getSafeParsed('in_vdrop', 56.9, 'generic', true);
+  let Rdc = (vdrop_mv * 1e-3) / Math.max(0.001, isink_dc);
+  const vrmEl = document.getElementById('vrm_port_cond');
+  const vrmPort = vrmEl ? vrmEl.value : 'open';
+  const lvrmRow = document.getElementById('vrm_lvrm_row');
+  if (lvrmRow) lvrmRow.style.display = vrmPort === 'short' ? 'flex' : 'none';
+  const Lvrm = vrmPort === 'short' ? getSafeParsed('in_lvrm', 0, 'generic', true) : 0;
+
+  const lvrmTxt = (vrmPort === 'short' && Lvrm > 0) ? `, L<sub>vrm</sub>=${(Lvrm * 1e9).toFixed(2)} nH` : '';
+  document.getElementById('rdc_calc_box').innerHTML =
+    `<b>직산 DC 저항</b>: R<sub>dc</sub> = ΔV<sub>drop</sub> / I<sub>sink</sub> = ${vdrop_mv.toFixed(1)} mV / ${isink_dc.toFixed(1)} A = <b>${(Rdc * 1e3).toFixed(2)} mΩ</b> (VRM 포트: ${vrmPort === 'short' ? '단락' + lvrmTxt : '개방 — Z<sub>22</sub> 기본'})`;
+
+  const targets = [
+    { f: getSafeParsed('f_cap', 100, 'freq'), z: getSafeParsed('z_cap', 0.16, 'ohm'), name: '저주파 하강 마커 (탄탈 C)' },
+    { f: getSafeParsed('f_sh', 5e3, 'freq'), z: getSafeParsed('z_sh', 0.01, 'ohm'), name: '탄탈 선반 ESR (플랫 바닥)' },
+    { f: getSafeParsed('f_s1', 100e3, 'freq'), z: getSafeParsed('z_s1', 0.002, 'ohm'), name: '1차 슬로프 마커 (MLCC1 역산)' },
+    { f: getSafeParsed('f_v1', 680e3, 'freq'), z: getSafeParsed('z_v1', 0.001, 'ohm'), name: '1차 최저 바닥 (Valley 1)' },
+    { f: getSafeParsed('f_pk', 2.5e6, 'freq'), z: getSafeParsed('z_pk', 0.0025, 'ohm'), name: '반공진 피크 (Peak)' },
+    { f: getSafeParsed('f_v2', 5.5e6, 'freq'), z: getSafeParsed('z_v2', 0.002, 'ohm'), name: '2차 최저 바닥 (Valley 2)' },
+    { f: getSafeParsed('f_hf', 100e6, 'freq'), z: getSafeParsed('z_hf', 0.05, 'ohm'), name: '초고주파 인덕턴스 수렴' }
+  ];
+  return { isink_dc, vdrop_mv, Rdc, vrmPort, Lvrm, targets };
+}
+
+function readCurveFitBand() {
+  const minEl = document.getElementById('lm_fmin');
+  const maxEl = document.getElementById('lm_fmax');
+  const rawMin = minEl ? minEl.value.trim() : '';
+  const rawMax = maxEl ? maxEl.value.trim() : '';
+  const fMin = rawMin ? parseSmartValue(rawMin, 10, 'freq', false) : 10;
+  const fMax = rawMax ? parseSmartValue(rawMax, 1e9, 'freq', false) : 1e9;
+  return { fMin: Math.min(fMin, fMax), fMax: Math.max(fMin, fMax), hasCustom: Boolean(rawMin || rawMax) };
+}
+
+function runCurveFit(showToast = false) {
+  if (!importedCurve || !importedCurve.points.length) {
+    calculateAll(showToast);
+    return;
+  }
+  const { isink_dc, vdrop_mv, Rdc, vrmPort, Lvrm, targets } = readCurrentTargetsAndDc();
+  const { bounds, fixedMask } = readBoundsAndFixed();
+  const usePhaseEl = document.getElementById('lm_use_phase');
+  const usePhase = usePhaseEl ? usePhaseEl.checked : true;
+  const wPhase = getSafeParsed('lm_wphase', 0.5, 'generic', true);
+  const fitLvrmEl = document.getElementById('lm_fit_lvrm');
+  const fitLvrm = Boolean(vrmPort === 'short' && fitLvrmEl && fitLvrmEl.checked);
+  const band = readCurveFitBand();
+
+  const twoPort = Boolean(importedCurve.twoPort);
+  const effVrmPort = twoPort ? 'open' : vrmPort;
+  const p0 = (P.paramArray && P.paramArray.length === PARAM_ORDER_A.length) ? P.paramArray.slice() : null;
+  const fit = fitCurveLM('A', importedCurve.points, p0, {
+    Rdc, vrmPort: effVrmPort, Lvrm, fitLvrm: twoPort ? false : fitLvrm, twoPort,
+    bounds, fixedMask, usePhase, wPhase,
+    fMin: band.fMin, fMax: band.fMax, nResample: 150, nStarts: 8, maxIter: 200
+  });
+
+  const usedLvrm = fit.Lvrm || 0;
+  if (!twoPort && fitLvrm && usedLvrm > 0) {
+    const lvEl = document.getElementById('in_lvrm');
+    if (lvEl) lvEl.value = (usedLvrm * 1e9).toFixed(2) + 'n';
+  }
+  const bandTxt = band.hasCustom ? ` [${formatFreq(band.fMin)}~${formatFreq(band.fMax)}]` : '';
+  const lvTxt = (!twoPort && vrmPort === 'short' && usedLvrm > 0) ? `, L_vrm=${(usedLvrm * 1e9).toFixed(2)} nH` : '';
+  const rmsSummary = fit.twoPort
+    ? `2-Port LM RMS — Z22: ${fit.rmsDb.toFixed(3)} dB, Z11: ${fit.rmsDbZ11.toFixed(3)} dB, Z21: ${(fit.rmsDbZ21 || 0).toFixed(3)} dB`
+    : `LM 피팅 RMS: ${fit.rmsDb.toFixed(3)} dB, 최대: ${fit.maxDb.toFixed(3)} dB`;
+  setSafeText(
+    'curve_status',
+    `✅ ${importedCurve.filename} (${importedCurve.meta}, ${importedCurve.points.length}pts)${bandTxt} | ${rmsSummary}${lvTxt} (${fit.elapsedMs} ms)`
+  );
+
+  applyFittedResult(fit.params, fit.paramArray, targets, isink_dc, vdrop_mv, Rdc, effVrmPort, usedLvrm, fit.identifiability, {
+    mode: 'curve', twoPort: fit.twoPort, nPoints: fit.resampledCurve.length, rmsDb: fit.rmsDb, maxDb: fit.maxDb, maxErrPct: 0,
+    fitBand: band.hasCustom ? band : null
+  }, fixedMask);
+
+  if (showToast) {
+    const toast = document.getElementById('calcToast');
+    if (toast) {
+      toast.classList.remove('warn', 'err');
+      if (fit.rmsDb >= 2.0) toast.classList.add('err');
+      else if (fit.rmsDb >= 0.5) toast.classList.add('warn');
+      toast.innerText = fit.twoPort
+        ? `✅ 2-Port 동시 피팅 완료! Z22 ${fit.rmsDb.toFixed(3)} dB / Z11 ${fit.rmsDbZ11.toFixed(3)} dB / Z21 ${(fit.rmsDbZ21 || 0).toFixed(3)} dB`
+        : `✅ LM 곡선 피팅 완료! RMS ${fit.rmsDb.toFixed(3)} dB / 최대 ${fit.maxDb.toFixed(3)} dB`;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 2400);
+    }
+  }
+}
+
+// ----------------------------------------------------
+// 마커 기반 최적화 계산기 (PDNCore 위임)
+// ----------------------------------------------------
+function calculateAll(showToast = false) {
+  const { isink_dc, vdrop_mv, Rdc, vrmPort, Lvrm, targets } = readCurrentTargetsAndDc();
+
+  const fit = fitMarkers('A', targets, null, { vrmPort, Rdc, Lvrm });
+  const idInfo = analyzeIdentifiability('A', fit.paramArray, targets, { vrmPort, Rdc, Lvrm });
+
+  applyFittedResult(fit.params, fit.paramArray, targets, isink_dc, vdrop_mv, Rdc, vrmPort, Lvrm, idInfo, {
+    mode: 'marker', maxErrPct: fit.maxErrPct
+  }, null);
+
+  if (showToast) {
+    const toast = document.getElementById('calcToast');
+    if (toast) {
+      toast.classList.remove('warn', 'err');
+      if (fit.maxErrPct >= 5) {
+        toast.classList.add('err');
+        toast.innerText = `⚠️ 피팅 경고: 최대 마커 오차 ${fit.maxErrPct.toFixed(2)}%`;
+      } else if (fit.maxErrPct >= 1) {
+        toast.classList.add('warn');
+        toast.innerText = `⚠️ 피팅 완료 (주의): 최대 마커 오차 ${fit.maxErrPct.toFixed(2)}%`;
+      } else {
+        toast.innerText = `✅ 피팅 완료! 최대 마커 오차 ${fit.maxErrPct.toFixed(2)}%`;
+      }
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 2000);
+    }
+  }
+}
+
+function refreshNetlistOutput() {
+  if (!P.Rdc) return;
+  const Cdie = getSafeParsed('sim_cdie', 100e-9, 'generic', false);
+  const netlist = netlistA(P, { isinkDc: P.isinkDc, vdropMv: P.vdropMv, Cdie });
+  setSafeText('netlistOutput', netlist);
+}
+
+// ----------------------------------------------------
+// 과도 시뮬레이션 엔진 (PDNCore 위임 + 입력 해시 캐싱)
+// ----------------------------------------------------
+function runTransientSimulation() {
+  if (!P.Rdc) return null;
+
+  let Vdc = getSafeParsed('sim_vdc', 1.2, 'generic', false);
+  let Isink = parseFloat(document.getElementById('sim_isink_slider').value) || 10.0;
+  let Trise = getSafeParsed('sim_trise', 5, 'generic', false) * 1e-9;
+  let Cdie = getSafeParsed('sim_cdie', 100e-9, 'generic', false);
+
+  const modelSig = P.paramArray ? P.paramArray.map(v => v.toPrecision(6)).join(',') : '';
+  const cacheKey = `${P.Rdc}|${P.L_vrm || 0}|${modelSig}|${Vdc}|${Isink}|${Trise}|${Cdie}`;
+
+  let sim;
+  if (transientCache.key === cacheKey && transientCache.sim) {
+    sim = transientCache.sim;
+  } else {
+    sim = simulateTransientA(P, { Vdc, Isink, Trise, Cdie });
+    transientCache = { key: cacheKey, sim };
+  }
+
+  setSafeText('metric_vmax', sim.maxDroopMv.toFixed(1) + ' mV');
+  setSafeText('metric_vmax_sub', `DC 목표 ${sim.dcDroopMv.toFixed(1)} mV`);
+  setSafeText('metric_irdrop', sim.dcDroopMv.toFixed(1) + ' mV');
+
+  return sim;
+}
+
+function prepareCanvas(canvas) {
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+  const rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { width: 720, height: 320 };
+  const cssW = Math.max(100, Math.round(rect.width || 720));
+  const cssH = Math.max(100, Math.round(rect.height || 320));
+  const targetW = Math.round(cssW * dpr);
+  const targetH = Math.round(cssH * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  const ctx = canvas.getContext('2d');
+  if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, W: cssW, H: cssH };
+}
+
+function drawPlot() {
+  const canvas = document.getElementById('mainPlot');
+  if (!canvas) return;
+  const { ctx, W, H } = prepareCanvas(canvas);
+
+  ctx.clearRect(0, 0, W, H);
+
+  if (currentTab === 'z22') {
+    drawZPlot(ctx, W, H);
+  } else {
+    drawTransientPlot(ctx, W, H);
+  }
+}
+
+function drawZPlot(ctx, W, H) {
+  const logF_min = 1.0, logF_max = 9.0;
+  let logZ_min = -3.5, logZ_max = 0.5;
+  if (importedCurve && importedCurve.points && importedCurve.points.length > 0) {
+    let minZ = Infinity, maxZ = 0;
+    for (const pt of importedCurve.points) {
+      if (pt.f >= 10 && pt.f <= 1e9 && pt.mag > 0) {
+        if (pt.mag < minZ) minZ = pt.mag;
+        if (pt.mag > maxZ) maxZ = pt.mag;
+      }
+    }
+    if (isFinite(minZ) && maxZ > 0) {
+      logZ_min = Math.min(logZ_min, Math.floor(Math.log10(minZ) - 0.25));
+      logZ_max = Math.max(logZ_max, Math.ceil(Math.log10(maxZ) + 0.25));
+    }
+  }
+
+  const leftPad = 48, rightPad = 20, topPad = 22, bottomPad = 28;
+  const plotW = W - leftPad - rightPad;
+  const plotH = H - topPad - bottomPad;
+
+  function getX(f) {
+    let logF = Math.log10(Math.max(10, f));
+    return leftPad + (logF - logF_min) / (logF_max - logF_min) * plotW;
+  }
+  function getY(z) {
+    let logZ = Math.log10(Math.max(Math.pow(10, logZ_min - 0.5), z));
+    const clamped = Math.max(logZ_min, Math.min(logZ_max, logZ));
+    return (topPad + plotH) - (clamped - logZ_min) / (logZ_max - logZ_min) * plotH;
+  }
+  function getFreqFromX(x) {
+    let ratio = (x - leftPad) / plotW;
+    let logF = logF_min + ratio * (logF_max - logF_min);
+    return Math.pow(10, logF);
+  }
+
+  // 핵심 영역 하이라이트 (현재 마커 주파수 기준 ±0.5 decade 동적 계산)
+  const halfDec = Math.SQRT10;
+  const t = P.targets || [];
+  const fCap = t[0] ? t[0].f : 100;
+  const fSh = t[1] ? t[1].f : 5e3;
+  const fV1 = t[3] ? t[3].f : 680e3;
+  const fPk = t[4] ? t[4].f : 2.5e6;
+  const fV2 = t[5] ? t[5].f : 5.5e6;
+  const fHf = t[6] ? t[6].f : 100e6;
+  const regions = [
+    { start: Math.max(10, fCap / halfDec), end: fCap * halfDec, label: '탄탈 C_bulk', col: 'rgba(56, 189, 248, 0.05)' },
+    { start: fSh / halfDec, end: fSh * halfDec, label: '탄탈 ESR 선반', col: 'rgba(251, 191, 36, 0.07)' },
+    { start: fV1 / halfDec, end: fV1 * halfDec, label: 'MLCC1 최저점', col: 'rgba(56, 189, 248, 0.07)' },
+    { start: Math.min(fPk, fV2) / halfDec, end: Math.max(fPk, fV2) * halfDec, label: '반공진 & 2차 바닥', col: 'rgba(192, 132, 252, 0.07)' },
+    { start: fHf / halfDec, end: Math.min(1e9, fHf * halfDec), label: '고주파 인덕티브 상승', col: 'rgba(251, 146, 60, 0.06)' }
+  ];
+
+  for (let reg of regions) {
+    let x1 = Math.max(leftPad, getX(reg.start));
+    let x2 = Math.min(leftPad + plotW, getX(reg.end));
+    ctx.fillStyle = reg.col;
+    ctx.fillRect(x1, topPad, x2 - x1, plotH);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '8.5px sans-serif';
+    ctx.fillText(reg.label, x1 + 2, topPad + 10);
+  }
+
+  // 주파수 축 눈금
+  ctx.strokeStyle = '#26354a';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#64748b';
+  ctx.font = '9px monospace';
+
+  for (let exp = 1; exp <= 9; exp++) {
+    let x = getX(Math.pow(10, exp));
+    ctx.beginPath();
+    ctx.moveTo(x, topPad);
+    ctx.lineTo(x, topPad + plotH);
+    ctx.stroke();
+    let label = '1E' + exp;
+    ctx.fillText(label, x - 8, topPad + plotH + 14);
+  }
+
+  const z_ticks = [];
+  for (let exp = Math.floor(logZ_min); exp <= Math.ceil(logZ_max); exp++) {
+    for (const m of [1, 2, 5]) {
+      const zt = m * Math.pow(10, exp);
+      const lzt = Math.log10(zt);
+      if (lzt >= logZ_min - 1e-6 && lzt <= logZ_max + 1e-6) z_ticks.push(zt);
+    }
+  }
+  for (let zt of z_ticks) {
+    let y = getY(zt);
+    ctx.beginPath();
+    ctx.moveTo(leftPad, y);
+    ctx.lineTo(leftPad + plotW, y);
+    ctx.stroke();
+    let text = zt < 0.1 ? (zt * 1000).toFixed(zt < 0.001 ? 2 : 1) + 'm' : (zt >= 10 ? zt.toFixed(0) : zt.toPrecision(1));
+    ctx.fillText(text, 6, y + 3);
+  }
+
+  ctx.strokeStyle = '#475569';
+  ctx.strokeRect(leftPad, topPad, plotW, plotH);
+
+  if (!P.evaluateZ) return;
+
+  // 불러온 측정 곡선 (회색 선) 및 피팅 대역 표시
+  if (importedCurve && importedCurve.points && importedCurve.points.length > 1) {
+    if (P.fitBand) {
+      const bx1 = Math.max(leftPad, getX(P.fitBand.fMin));
+      const bx2 = Math.min(leftPad + plotW, getX(P.fitBand.fMax));
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(bx1, topPad); ctx.lineTo(bx1, topPad + plotH);
+      ctx.moveTo(bx2, topPad); ctx.lineTo(bx2, topPad + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    let started = false;
+    for (const pt of importedCurve.points) {
+      if (pt.f < 10 || pt.f > 1e9) continue;
+      const px = getX(pt.f);
+      const py = getY(pt.mag);
+      if (!started) { ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // RLC 모델 곡선
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  let first = true;
+  for (let px = leftPad; px <= leftPad + plotW; px += 2) {
+    let f = getFreqFromX(px);
+    let zm = P.evaluateZ(f);
+    let py = getY(zm);
+    if (first) { ctx.moveTo(px, py); first = false; }
+    else { ctx.lineTo(px, py); }
+  }
+  ctx.stroke();
+
+  // 입력된 S-파라미터 마커 포인트들
+  let hoveredTarget = null;
+  let minDistance = 14;
+
+  if (P.targets) {
+    for (let pt of P.targets) {
+      let px = getX(pt.f);
+      let py = getY(pt.z);
+      if (mouseState.inside && Math.hypot(mouseState.x - px, mouseState.y - py) < minDistance) {
+        hoveredTarget = pt;
+      }
+      ctx.fillStyle = '#f87171';
+      ctx.beginPath();
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
+  }
+
+  // 마우스 인터랙션 툴팁
+  if (mouseState.inside && mouseState.x >= leftPad && mouseState.x <= leftPad + plotW && mouseState.y >= topPad && mouseState.y <= topPad + plotH) {
+    let curF = getFreqFromX(mouseState.x);
+    let curModelZ = P.evaluateZ(curF);
+    let curModelY = getY(curModelZ);
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(mouseState.x, topPad);
+    ctx.lineTo(mouseState.x, topPad + plotH);
+    ctx.moveTo(leftPad, curModelY);
+    ctx.lineTo(leftPad + plotW, curModelY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(mouseState.x, curModelY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    let lines = hoveredTarget ? [
+      `📌 ${hoveredTarget.name}`,
+      `주파수: ${formatFreq(hoveredTarget.f)}`,
+      `계측 임피던스: ${formatOhm(hoveredTarget.z)}`,
+      `모델 계산값: ${formatOhm(P.evaluateZ(hoveredTarget.f))}`,
+      `정합 오차율: ${(Math.abs(P.evaluateZ(hoveredTarget.f) - hoveredTarget.z) / hoveredTarget.z * 100).toFixed(2)}%`
+    ] : [
+      `주파수 (f): ${formatFreq(curF)}`,
+      `RLC 모델 |Z|: ${formatOhm(curModelZ)}`
+    ];
+    let borderCol = hoveredTarget ? '#f87171' : '#38bdf8';
+    renderTooltip(ctx, lines, borderCol, leftPad, plotW, topPad);
+  }
+}
+
+function drawTransientPlot(ctx, W, H) {
+  let sim = runTransientSimulation();
+  if (!sim) return;
+
+  const leftPad = 50, rightPad = 48, topPad = 22, bottomPad = 28;
+  const plotW = W - leftPad - rightPad;
+  const plotH = H - topPad - bottomPad;
+
+  let { time, vDut, iSink, Vdc, Vmin, Isink, Tsim } = sim;
+
+  let v_margin = Math.max(0.02, (Vdc - Vmin) * 0.4);
+  let v_axis_min = Vmin - v_margin;
+  let v_axis_max = Vdc + v_margin * 0.4;
+  let i_axis_max = Math.max(1.0, Isink * 1.3);
+
+  function getX(t) { return leftPad + (t / Tsim) * plotW; }
+  function getY_V(v) { return (topPad + plotH) - ((v - v_axis_min) / (v_axis_max - v_axis_min)) * plotH; }
+  function getY_I(i) { return (topPad + plotH) - (i / i_axis_max) * (plotH * 0.45); }
+
+  ctx.strokeStyle = '#26354a';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#64748b';
+  ctx.font = '9px monospace';
+
+  for (let i = 0; i <= 6; i++) {
+    let t = (Tsim / 6) * i;
+    let x = getX(t);
+    ctx.beginPath();
+    ctx.moveTo(x, topPad);
+    ctx.lineTo(x, topPad + plotH);
+    ctx.stroke();
+    ctx.fillText((t * 1e6).toFixed(1) + ' μs', x - 12, topPad + plotH + 14);
+  }
+
+  let v_step = (v_axis_max - v_axis_min) / 4;
+  for (let j = 0; j <= 4; j++) {
+    let v_val = v_axis_min + v_step * j;
+    let y = getY_V(v_val);
+    ctx.beginPath();
+    ctx.moveTo(leftPad, y);
+    ctx.lineTo(leftPad + plotW, y);
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(v_val.toFixed(3) + ' V', 8, y + 3);
+  }
+
+  ctx.fillStyle = '#4ade80';
+  ctx.fillText('0 A', leftPad + plotW + 6, topPad + plotH);
+  ctx.fillText(Isink.toFixed(1) + ' A', leftPad + plotW + 6, getY_I(Isink) + 3);
+
+  ctx.strokeStyle = '#475569';
+  ctx.strokeRect(leftPad, topPad, plotW, plotH);
+
+  // 1. 하단 부하 전류 (녹색)
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  for (let idx = 0; idx < time.length; idx += 2) {
+    let x = getX(time[idx]);
+    let y = getY_I(iSink[idx]);
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // 2. DUT 칩셋 전압 (하늘색 실선)
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  for (let idx = 0; idx < time.length; idx += 2) {
+    let x = getX(time[idx]);
+    let y = getY_V(vDut[idx]);
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  if (mouseState.inside && mouseState.x >= leftPad && mouseState.x <= leftPad + plotW && mouseState.y >= topPad && mouseState.y <= topPad + plotH) {
+    let ratio = (mouseState.x - leftPad) / plotW;
+    let t_cursor = ratio * Tsim;
+    let index = Math.min(time.length - 1, Math.max(0, Math.floor((t_cursor / Tsim) * time.length)));
+
+    let curV = vDut[index];
+    let curI = iSink[index];
+    let curY_V = getY_V(curV);
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(mouseState.x, topPad);
+    ctx.lineTo(mouseState.x, topPad + plotH);
+    ctx.moveTo(leftPad, curY_V);
+    ctx.lineTo(leftPad + plotW, curY_V);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(mouseState.x, curY_V, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    let droop_mv = (Vdc - curV) * 1e3;
+    let lines = [
+      `⏱️ 시간 (t): ${(t_cursor * 1e6).toFixed(2)} μs`,
+      `📉 V_DUT 전압: ${curV.toFixed(4)} V (드룹: ${droop_mv.toFixed(1)} mV)`,
+      `🔌 부하 싱크 전류: ${curI.toFixed(2)} A`
+    ];
+    renderTooltip(ctx, lines, '#38bdf8', leftPad, plotW, topPad);
+  }
+}
+
+function renderTooltip(ctx, lines, borderCol, leftPad, plotW, topPad) {
+  ctx.font = '10px sans-serif';
+  let maxW = 0;
+  for (let l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);
+  let tipW = maxW + 16, tipH = lines.length * 15 + 8;
+  let tipX = mouseState.x + 12, tipY = mouseState.y - tipH - 8;
+  if (tipX + tipW > leftPad + plotW) tipX = mouseState.x - tipW - 12;
+  if (tipY < topPad) tipY = mouseState.y + 12;
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(tipX, tipY, tipW, tipH, 5);
+  else ctx.rect(tipX, tipY, tipW, tipH);
+  ctx.fill();
+  ctx.stroke();
+
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillStyle = (i === 0) ? borderCol : '#f8fafc';
+    ctx.fillText(lines[i], tipX + 8, tipY + 13 + i * 15);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initBoundsTable();
+  for (const id of PERSIST_IDS) {
+    const el = document.getElementById(id);
+    if (el) DEFAULT_VALUES[id] = el.value;
+  }
+  loadInputsFromStorage();
+
+  const fileInput = document.getElementById('curve_file_input');
+  if (fileInput) {
+    fileInput.addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) handleCurveFile(f);
+    });
+  }
+  const pasteInput = document.getElementById('curve_paste_input');
+  if (pasteInput) {
+    pasteInput.addEventListener('input', () => {
+      const info = document.getElementById('curve_paste_info');
+      if (info) {
+        const lines = pasteInput.value.trim() ? pasteInput.value.trim().split(/\r?\n/).length : 0;
+        info.textContent = `${lines}줄 · Ctrl+Enter로 바로 적용`;
+      }
+    });
+    pasteInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        applyPastedCurveText();
+      }
+    });
+  }
+  const portSelect = document.getElementById('curve_port_select');
+  if (portSelect) {
+    portSelect.addEventListener('change', () => {
+      if (importedCurve && importedCurve.isTouchstone) {
+        importedCurve = parseLoadedCurveText(importedCurve.filename, importedCurve.rawText);
+        runCurveFit(false);
+      }
+    });
+  }
+  const vrmSelect = document.getElementById('vrm_port_cond');
+  if (vrmSelect) {
+    vrmSelect.addEventListener('change', () => {
+      saveInputsToStorage();
+      if (importedCurve) runCurveFit(false);
+      else calculateAll(false);
+    });
+  }
+  for (const cbId of ['lm_use_phase', 'lm_fit_lvrm']) {
+    const cb = document.getElementById(cbId);
+    if (cb) {
+      cb.addEventListener('change', () => {
+        if (importedCurve) runCurveFit(false);
+      });
+    }
+  }
+  for (const bandId of ['lm_fmin', 'lm_fmax']) {
+    const el = document.getElementById(bandId);
+    if (el) {
+      el.addEventListener('input', () => {
+        saveInputsToStorage();
+        if (importedCurve) {
+          clearTimeout(fitDebounceTimer);
+          fitDebounceTimer = setTimeout(() => { runCurveFit(false); }, 200);
+        }
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && importedCurve) {
+          clearTimeout(fitDebounceTimer);
+          runCurveFit(true);
+        }
+      });
+    }
+  }
+
+  const canvas = document.getElementById('mainPlot');
+  if (canvas) {
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseState.x = e.clientX - rect.left;
+      mouseState.y = e.clientY - rect.top;
+      mouseState.inside = true;
+      drawPlot();
+    });
+    canvas.addEventListener('mouseleave', () => {
+      mouseState.inside = false;
+      drawPlot();
+    });
+  }
+
+  window.addEventListener('resize', () => { drawPlot(); });
+
+  const inputs = document.querySelectorAll('input, select');
+  inputs.forEach(input => {
+    const id = input.id;
+    if (FIT_INPUT_IDS.has(id)) {
+      const isDcOrVrm = (id === 'in_isink' || id === 'in_vdrop' || id === 'in_lvrm');
+      input.addEventListener('input', () => {
+        saveInputsToStorage();
+        clearTimeout(fitDebounceTimer);
+        fitDebounceTimer = setTimeout(() => {
+          if (isDcOrVrm && importedCurve) runCurveFit(false);
+          else calculateAll(false);
+        }, 150);
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          clearTimeout(fitDebounceTimer);
+          saveInputsToStorage();
+          if (isDcOrVrm && importedCurve) runCurveFit(true);
+          else calculateAll(true);
+        }
+      });
+    } else if (TRAN_INPUT_IDS.has(id) && id !== 'sim_isink_slider' && id !== 'sim_isink_input') {
+      input.addEventListener('input', () => {
+        transientCache.key = null;
+        saveInputsToStorage();
+        if (id === 'sim_cdie') refreshNetlistOutput();
+        if (currentTab === 'tran') drawPlot();
+      });
+    }
+  });
+
+  calculateAll(false);
+});
+</script>
+</body>
+</html>

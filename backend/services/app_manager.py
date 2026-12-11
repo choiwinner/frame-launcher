@@ -72,9 +72,10 @@ def get_pages_config() -> PagesConfig:
 def get_apps_page(
     page: int = 1,
     per_page: int = 9,
-    category: str = "all"
+    category: str = "all",
+    query: str = ""
 ) -> PageResponse:
-    """페이지네이션 처리된 앱 목록 반환"""
+    """페이지네이션 처리된 앱 목록 반환 (카테고리 및 검색어 필터링 지원)"""
     all_apps = get_all_apps()
 
     # 카테고리 필터링
@@ -82,6 +83,18 @@ def get_apps_page(
         filtered = [a for a in all_apps if a.category == category]
     else:
         filtered = all_apps
+
+    # 검색어 필터링 (제목, 설명, 카테고리, ID, 개발자 아이디 대상)
+    keyword = query.strip().lower()
+    if keyword:
+        filtered = [
+            a for a in filtered
+            if keyword in a.title.lower()
+            or keyword in a.description.lower()
+            or keyword in a.category.lower()
+            or keyword in a.id.lower()
+            or (a.author and keyword in a.author.lower())
+        ]
 
     total = len(filtered)
     total_pages = max(1, math.ceil(total / per_page))

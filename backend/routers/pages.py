@@ -14,7 +14,8 @@ router = APIRouter(prefix="/api/pages", tags=["pages"])
 async def get_page(
     page: int = Query(1, ge=1, description="페이지 번호"),
     per_page: int = Query(0, ge=0, description="페이지당 카드 수 (0이면 설정값 사용)"),
-    category: str = Query("all", description="카테고리 필터 ('all'이면 전체)")
+    category: str = Query("all", description="카테고리 필터 ('all'이면 전체)"),
+    q: str = Query("", description="검색어 (제목, 설명, 카테고리, ID)")
 ):
     """페이지네이션 처리된 앱 목록 조회"""
     # per_page가 0이면 설정 파일의 기본값 사용
@@ -22,4 +23,4 @@ async def get_page(
         config = get_pages_config()
         per_page = config.cards_per_page
 
-    return get_apps_page(page=page, per_page=per_page, category=category)
+    return get_apps_page(page=page, per_page=per_page, category=category, query=q)

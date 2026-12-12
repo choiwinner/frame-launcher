@@ -4603,6 +4603,9 @@
   const hyp = Math.hypot;
   const median = (a) => { const s = Array.from(a).sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length & 1 ? s[m] : (s[m - 1] + s[m]) / 2) : NaN; };
   const pctl = (a, p) => { const s = Array.from(a).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN; };
+  /* 오래 걸리는 계산은 생성기(function*)로 써서 중간중간 yield 한다 — 화면 쪽에서는 그 틈에 그리기와 입력을 처리한다.
+   * 틈이 필요 없는 곳(Node 시험, 짧은 계산)에서는 drain 으로 끝까지 한 번에 돌린다. */
+  const drain = (g) => { let r = g.next(); while (!r.done) r = g.next(); return r.value; };
 
   /* =====================================================================
    * 1. 작은 선형대수 (행렬은 열 우선: (i, j) → A[j*m + i])
@@ -4707,18 +4710,60 @@
     const x = rsolve(A, m, n, rhs); for (let j = 0; j < n; j++) x[j] /= cn[j];
     return { x, feasible };
   }
-  // 대칭 양의 정부호 계 풀기 (행 우선 n×n, 덮어씀). 실패하면 null.
-  function cholSolve(A, n, b) {
-    for (let j = 0; j < n; j++) {
-      let d = A[j * n + j]; for (let k = 0; k < j; k++) d -= A[j * n + k] * A[j * n + k];
-      if (!(d > 0)) return null;
-      d = Math.sqrt(d); A[j * n + j] = d;
-      for (let i = j + 1; i < n; i++) { let s = A[i * n + j]; for (let k = 0; k < j; k++) s -= A[i * n + k] * A[j * n + k]; A[i * n + j] = s / d; }
+  /* lsi 와 같은 문제를 풀되, A 가 블록으로 갈라져 있을 때(열 묶음끼리 식을 나눠 갖지 않을 때) 블록마다 따로 QR 한다.
+   * 통째로 QR 하는 것과 답이 같고(R 이 블록 대각이 된다), 드는 계산은 블록 수만큼 줄어든다.
+   * blocks: [{ cols: [전체에서의 열 번호…](오름차순), m: 식의 수, A: m×(열 수) 열 우선(덮어씀), b: 길이 m (덮어씀) }]  n: 전체 열 수 */
+  function lsiB(blocks, n, C, d) {
+    const cn = new Float64Array(n).fill(1), bt = new Float64Array(n), mc = C.length;
+    for (const B of blocks) {
+      const m = B.m, nk = B.cols.length, A = B.A;
+      for (let t = 0; t < nk; t++) { let q = 0; const c = t * m; for (let i = 0; i < m; i++) q += A[c + i] * A[c + i]; q = Math.sqrt(q) || 1; cn[B.cols[t]] = q; for (let i = 0; i < m; i++) A[c + i] /= q; }
+      qr(A, m, nk, B.b);
+      for (let t = 0; t < nk; t++) bt[B.cols[t]] = B.b[t];
     }
+    const z = new Float64Array(n); let feasible = true;
+    if (mc) {
+      const re = n + 1, E = new Float64Array(re * mc), f = new Float64Array(re); f[n] = 1;
+      for (let q = 0; q < mc; q++) {
+        const col = q * re; let h = d[q];
+        for (const B of blocks) {
+          const m = B.m, A = B.A, cols = B.cols, nk = cols.length;
+          for (let t = 0; t < nk; t++) { const j = cols[t]; let v = C[q][j] / cn[j]; for (let s = 0; s < t; s++) v -= E[col + cols[s]] * A[t * m + s]; v /= A[t * m + t]; E[col + j] = v; h -= v * bt[j]; }
+        }
+        E[col + n] = h;
+      }
+      const u = nnls(E, re, mc, f), r = new Float64Array(re);
+      for (let i = 0; i < re; i++) { let v = -f[i]; for (let q = 0; q < mc; q++) v += E[q * re + i] * u[q]; r[i] = v; }
+      if (!(Math.abs(r[n]) > 1e-13)) feasible = false; else for (let j = 0; j < n; j++) z[j] = -r[j] / r[n];
+    }
+    let dmax = 0; for (const B of blocks) for (let t = 0; t < B.cols.length; t++) dmax = Math.max(dmax, Math.abs(B.A[t * B.m + t]));
+    const x = new Float64Array(n);
+    for (const B of blocks) {
+      const m = B.m, A = B.A, cols = B.cols, nk = cols.length;
+      for (let t = nk - 1; t >= 0; t--) { let s = z[cols[t]] + bt[cols[t]]; for (let v = t + 1; v < nk; v++) s -= A[v * m + t] * x[cols[v]]; const dd = A[t * m + t]; x[cols[t]] = Math.abs(dd) > 1e-12 * dmax ? s / dd : 0; }
+    }
+    for (let j = 0; j < n; j++) x[j] /= cn[j];
+    return { x, feasible };
+  }
+  // 대칭 양의 정부호 행렬(행 우선 n×n, 덮어씀)의 촐레스키 분해를 열 하나만큼 진행한다. 양의 정부호가 아니면 false.
+  function cholCol(A, n, j) {
+    let d = A[j * n + j]; for (let k = 0; k < j; k++) d -= A[j * n + k] * A[j * n + k];
+    if (!(d > 0)) return false;
+    d = Math.sqrt(d); A[j * n + j] = d;
+    for (let i = j + 1; i < n; i++) { let s = A[i * n + j]; for (let k = 0; k < j; k++) s -= A[i * n + k] * A[j * n + k]; A[i * n + j] = s / d; }
+    return true;
+  }
+  // 분해가 끝난 행렬로 Ax = b 를 푼다
+  function cholBack(A, n, b) {
     const x = Float64Array.from(b);
     for (let i = 0; i < n; i++) { let s = x[i]; for (let k = 0; k < i; k++) s -= A[i * n + k] * x[k]; x[i] = s / A[i * n + i]; }
     for (let i = n - 1; i >= 0; i--) { let s = x[i]; for (let k = i + 1; k < n; k++) s -= A[k * n + i] * x[k]; x[i] = s / A[i * n + i]; }
     return x;
+  }
+  // 대칭 양의 정부호 계 풀기 (행 우선 n×n, 덮어씀). 실패하면 null.
+  function cholSolve(A, n, b) {
+    for (let j = 0; j < n; j++) if (!cholCol(A, n, j)) return null;
+    return cholBack(A, n, b);
   }
   // 실수 일반 행렬의 고유값 (균형 → Hessenberg → 이중 이동 QR). Ain: 행 배열의 배열.
   function eigReal(Ain, n) {
@@ -5213,8 +5258,9 @@
       }
     }
   }
-  function vf(wn, Fr, Fi, Wt, N, iters) {
-    const M = wn.length, K = Fr.length;
+  // ctl 을 주면 가지 하나를 볼 때마다 틈을 내주고(yield), ctl.over() 이면 그때까지 구한 극점에서 끝낸다.
+  function* vfG(wn, Fr, Fi, Wt, N, iters, ctl) {
+    const M = wn.length, K = Fr.length; let cut = false;
     let wlo = Infinity, whi = 0; for (let i = 0; i < M; i++) if (wn[i] > 0) { if (wn[i] < wlo) wlo = wn[i]; if (wn[i] > whi) whi = wn[i]; }
     let pr = new Float64Array(N), pi = new Float64Array(N);
     { const np = N >> 1; for (let k = 0; k < np; k++) { const b = np === 1 ? Math.sqrt(wlo * whi) : wlo * Math.pow(whi / wlo, k / (np - 1)); pr[2 * k] = pr[2 * k + 1] = -b / 100; pi[2 * k] = b; pi[2 * k + 1] = -b; } if (N & 1) pr[N - 1] = -Math.sqrt(wlo * whi); }
@@ -5222,10 +5268,11 @@
     const PhR = new Float64Array(M * N), PhI = new Float64Array(M * N), A = new Float64Array(rows * nc), S = new Float64Array(sr * n1), rhs = new Float64Array(sr);
     let scale = 0; for (let k = 0; k < K; k++) for (let i = 0; i < M; i++) { const m = Wt[k][i] * hyp(Fr[k][i], Fi[k][i]); scale += m * m; }
     scale = Math.sqrt(scale) / M || 1;
-    for (let it = 0; it < iters; it++) {
+    for (let it = 0; it < iters && !cut; it++) {
       for (let i = 0; i < M; i++) basisRow(wn[i], pr, pi, N, PhR, PhI, i * N);
       S.fill(0); rhs.fill(0);
       for (let k = 0; k < K; k++) {
+        if (ctl && ctl.due()) { yield ctl.tick; ctl.mark(); if (ctl.over()) { cut = true; break; } }
         A.fill(0);
         for (let i = 0; i < M; i++) {
           const w = Wt[k][i]; if (w === 0) continue;
@@ -5241,6 +5288,7 @@
         qr(A, rows, nc, null);
         for (let r = 0; r < n1; r++) for (let c = r; c < n1; c++) S[c * sr + k * n1 + r] = A[(nf + c) * rows + nf + r];
       }
+      if (cut) break;
       for (let q = 0; q < N; q++) { let s = 0; for (let i = 0; i < M; i++) s += PhR[i * N + q]; S[q * sr + sr - 1] = s * scale; }
       S[N * sr + sr - 1] = M * scale; rhs[sr - 1] = M * scale;
       let x = lstsq(S, sr, n1, rhs), d = x[N];
@@ -5275,6 +5323,7 @@
     for (let q = 0; q < N; q++) { if (pi[q] === 0) out.reals.push(-pr[q]); else { out.pairs.push([-pr[q], pi[q]]); q++; } }
     return out;
   }
+  function vf(wn, Fr, Fi, Wt, N, iters) { return drain(vfG(wn, Fr, Fi, Wt, N, iters, null)); }
 
   /* =====================================================================
    * 6. 맞춤: 데이터 → 모델
@@ -5333,11 +5382,12 @@
 
   /* 모델과 데이터의 차이. 데이터의 자릿수 한계(반올림 오차)보다 작은 차이는 0 으로 치고, 그것을 넘는 만큼만 데이터 크기에 대한 비율로 센다.
    * 포트 어드미턴스 Y(직렬 경로에 민감)와 임피던스 Z(접지 쪽 가지에 민감)를 함께 본다. T 는 mkTargets 가 만든 표. */
-  function compare(model, T) {
+  function* compareG(model, T, ctl) {
     const n = T.n, nn = n * n, m = T.w.length, yr = new Float64Array(nn), yi = new Float64Array(nn), zr = new Float64Array(nn), zi = new Float64Array(nn);
     const ef = new Float64Array(m), o = { rms: 0, max: 0, fMax: 0, what: '', rmsZ: 0, maxZ: 0, rmsY: 0, maxY: 0, ef };
     let sy = 0, cy = 0, sz = 0, cz = 0;
     for (let i = 0; i < m; i++) {
+      if (ctl && (i & 15) === 15 && ctl.due()) { yield ctl.tick; ctl.mark(); }   // 점이 수만 개인 파일에서도 화면이 멈추지 않게
       modelY(model, T.w[i], yr, yi);
       const zok = n > 1 && T.zok[i] && cinv(n, yr, yi, zr, zi) > 1e-14;
       for (let a = 0; a < n; a++) for (let b = a; b < n; b++) {
@@ -5350,6 +5400,7 @@
     o.rmsY = Math.sqrt(sy / (cy || 1)); o.rmsZ = Math.sqrt(sz / (cz || 1)); o.rms = Math.sqrt((sy + sz) / ((cy + cz) || 1));
     return o;
   }
+  function compare(model, T) { return drain(compareG(model, T, null)); }
   const KY = 2, KZ = 1.5;   // 잡음 어림에 곱하는 여유(시험에서 실제 반올림 오차는 어림의 2배 · 1.25배를 넘지 않았다)
   function mkTargets(net, Z, ix, dcT) {
     const n = net.n, nn = n * n, m = ix.length;
@@ -5372,16 +5423,29 @@
   /* 소자값 다듬기: 묶음의 틀(종류 · 부호)은 그대로 두고 값의 크기만 움직여, 포트에서 본 Y 와 Z 가 데이터와 겹치게 한다(Levenberg–Marquardt).
    * pen = { w: [각주파수…], mu } 를 주면 그 주파수들에서 Re Y 의 가장 작은 고유값이 음수가 되는 만큼을 벌점으로 더한다(수동성 쪽으로 민다).
    * qlim(ω0) 를 주면 공진 묶음의 감쇠 α 가 그 값보다 작아지는 만큼을 벌점으로 더한다(점 사이에 숨는 뾰족한 공진을 막는다).
-   * 한 번 도는 데 드는 계산량(값의 수² × 식의 수)이 크면 도는 횟수를 줄인다: 값이 230개쯤까지는 그대로(30번), 500개면 6번. */
-  function polish(model, T, maxIt, pen, qlim) {
-    const n = T.n, nn = n * n, Mp = T.w.length, secs = model.sections, ns = secs.length, par = [];
-    secs.forEach((s, si) => { if (!s.comp) for (const key of KEYS[s.type]) par.push({ s: si, key }); });
+   *
+   * 계산 방법. 묶음 하나의 어드미턴스가 Δy 만큼 바뀌면 포트 Y 는 그 가지가 잇는 포트 자리에서만 Δy 만큼, 포트 Z 는 −Δy·(Z·u)(uᵀ·Z) 만큼 바뀐다
+   * (u: 가지가 잇는 포트를 가리키는 벡터). 그래서 "식의 수 × 값의 수" 크기의 야코비안을 통째로 만들지 않고, 주파수마다 "가지 × 가지" 행렬 H 와
+   * 가지별 벡터 v 만 만들어 JᵀJ 와 Jᵀr 을 조립한다. 값의 수 P, 다듬기 점 수 M 일 때 조립에 P²·M 쯤이 들고 포트 수에는 거의 매이지 않는다.
+   * 직류 저항 · 수동성 벌점 · 감쇠 벌점처럼 몇 줄 안 되는 식은 줄마다 따로 더한다.
+   *
+   * 도는 횟수는 예전 계산량(값의 수² × 식의 수)을 기준으로 줄인다: 값이 230개쯤까지는 30번, 500개면 6번, 그보다 크면 4번.
+   * ctl = { due(), mark(), over(), tick } 을 주면 오래 걸릴 때 중간중간 yield 하고(화면이 멈추지 않게), over() 이면 그때까지 받아들인 값에서 끝낸다. */
+  function* polishG(model, T, maxIt, pen, qlim, ctl) {
+    const n = T.n, nn = n * n, Mp = T.w.length, secs = model.sections, ns = secs.length, par = [], pfirst = new Int32Array(ns).fill(-1);
+    secs.forEach((s, si) => { if (!s.comp) { pfirst[si] = par.length; for (const key of KEYS[s.type]) par.push({ s: si, key }); } });
     const P = par.length; if (!P || !Mp) return { it: 0 };
+    if (ctl && ctl.over()) return { it: 0, cut: true };
     const qs = []; if (qlim) secs.forEach((s, si) => { if (!s.comp && (s.type === 'RLC' || s.type === 'LCR' || s.type === 'CRL')) qs.push(si); });
-    const qrow = new Int32Array(ns).fill(-1); qs.forEach((si, q) => { qrow[si] = q; });
-    const np = n * (n + 1) / 2, useZ = n > 1, perF = 2 * np * (useZ ? 2 : 1), R0 = Mp * perF + T.dc.length, Gp = pen ? pen.w.length : 0, R1 = R0 + Gp, R = R1 + qs.length;
-    const qAt = (q, out) => { const c = canon(secs[qs[q]]), a = c.w2 > 0 ? qlim(Math.sqrt(c.w2)) : 0, v = Math.abs(c.al); out[R1 + q] = v < a ? Math.log(a / v) : 0; };
-    const sy = new Float64Array(ns * Mp * 2), YbR = new Float64Array(Mp * nn), YbI = new Float64Array(Mp * nn), res = new Float64Array(R), res2 = new Float64Array(R), J = new Float64Array(R * P);
+    const np = n * (n + 1) / 2, useZ = n > 1, perF = 2 * np * (useZ ? 2 : 1), R0 = Mp * perF + T.dc.length, Gp = pen ? pen.w.length : 0, R1 = R0 + Gp, R = R1 + qs.length, M2 = 2 * Mp;
+    // 가지 번호(모델에 실제로 있는 가지만)와 포트 쌍 → 위삼각 번호
+    const bmap = new Map(), ba = [], bb = [], sb = new Int32Array(ns);
+    secs.forEach((s, si) => { const key = s.a + ':' + s.b; let k = bmap.get(key); if (k === undefined) { k = ba.length; bmap.set(key, k); ba.push(s.a); bb.push(s.b); } sb[si] = k; });
+    const nb = ba.length, eu = new Int32Array(nn); { let u = 0; for (let a = 0; a < n; a++) for (let b = a; b < n; b++) { eu[a * n + b] = eu[b * n + a] = u++; } }
+    const pb = new Int32Array(P); for (let p = 0; p < P; p++) pb[p] = sb[par[p].s];
+    const qVal = (q) => { const c = canon(secs[qs[q]]), a = c.w2 > 0 ? qlim(Math.sqrt(c.w2)) : 0, v = Math.abs(c.al); return v < a ? Math.log(a / v) : 0; };
+    const sy = new Float64Array(ns * Mp * 2), YbR = new Float64Array(Mp * nn), YbI = new Float64Array(Mp * nn), res = new Float64Array(R);
+    const ZaR = new Float64Array(Mp * nn), ZaI = new Float64Array(Mp * nn), zokA = new Uint8Array(Mp);
     const yr = new Float64Array(nn), yi = new Float64Array(nn), zr = new Float64Array(nn), zi = new Float64Array(nn), t = new Float64Array(2);
     const pg = Gp ? new Float64Array(ns * Gp) : null, PbR = Gp ? new Float64Array(Gp * nn) : null, psc = Gp ? new Float64Array(Gp) : null, gr = new Float64Array(nn);
     const fill = (i, out) => {
@@ -5389,6 +5453,7 @@
       for (let a = 0; a < n; a++) for (let b = a; b < n; b++) { const e = a * n + b, k = i * nn + e, w = T.wy[k]; out[o++] = w * (yr[e] - T.Yr[k]); out[o++] = w * (yi[e] - T.Yi[k]); }
       if (useZ) {
         const ok = T.zok[i] && cinv(n, yr, yi, zr, zi) > 1e-14;
+        zokA[i] = ok ? 1 : 0; if (ok) { ZaR.set(zr, i * nn); ZaI.set(zi, i * nn); }
         for (let a = 0; a < n; a++) for (let b = a; b < n; b++) { const e = a * n + b, k = i * nn + e, w = ok ? T.wz[k] : 0; out[o++] = w * (zr[e] - T.Zr[k]); out[o++] = w * (zi[e] - T.Zi[k]); }
       }
     };
@@ -5405,54 +5470,124 @@
         for (let si = 0; si < ns; si++) { const s = secs[si]; for (let g = 0; g < Gp; g++) { secY(s, pen.w[g], t); pg[si * Gp + g] = t[0]; addG(PbR, g * nn, s.a, s.b, t[0]); } }
         for (let g = 0; g < Gp; g++) { for (let e = 0; e < nn; e++) gr[e] = PbR[g * nn + e]; penAt(g, res); }
       }
-      for (let q = 0; q < qs.length; q++) qAt(q, res);
+      for (let q = 0; q < qs.length; q++) res[R1 + q] = qVal(q);
       let c = 0; for (let r = 0; r < R; r++) c += res[r] * res[r];
       return isFinite(c) ? c : Infinity;
     };
     if (Gp) for (let g = 0; g < Gp; g++) { modelY(model, pen.w[g], yr, yi); let sc = 0; for (let e = 0; e < nn; e++) sc = Math.max(sc, hyp(yr[e], yi[e])); psc[g] = sc || 1; }
-    let cost = evalAll(), lam = 1e-3, it = 0, small = 0; const cost0 = cost, h = 1e-6, itMax = Math.max(4, Math.min(maxIt || 30, Math.floor(3e9 / (0.5 * P * P * R + 8 * P * R))));
-    const JTJ = new Float64Array(P * P), g = new Float64Array(P), Aw = new Float64Array(P * P), old = new Float64Array(P);
-    for (; it < itMax; it++) {
-      for (let p = 0; p < P; p++) {
-        const s = secs[par[p].s], key = par[p].key, v0 = s[key], si = par[p].s, col = p * R;
-        s[key] = v0 * (1 + h);
-        for (let i = 0; i < Mp; i++) {
-          secY(s, T.w[i], t);
-          for (let e = 0; e < nn; e++) { yr[e] = YbR[i * nn + e]; yi[e] = YbI[i * nn + e]; }
-          addY(yr, yi, 0, n, s.a, s.b, t[0] - sy[(si * Mp + i) * 2], t[1] - sy[(si * Mp + i) * 2 + 1]);
-          fill(i, res2);
+    let cost = evalAll(), lam = 1e-3, it = 0, small = 0, cut = false; const cost0 = cost, h = 1e-6, itMax = Math.max(4, Math.min(maxIt || 30, Math.floor(3e9 / (0.5 * P * P * R + 8 * P * R))));
+    const JTJ = new Float64Array(P * P), g = new Float64Array(P), Aw = new Float64Array(P * P), old = new Float64Array(P), nbv = new Float64Array(P), jrow = new Float64Array(P);
+    const D = new Float64Array(P * M2), V = new Float64Array(nb * M2), Hr = new Float64Array(nb * nb * Mp), Hi = new Float64Array(nb * nb * Mp), XY = new Float64Array(nb * M2);
+    const CY = new Float64Array(nb * np), AZr = new Float64Array(nb * np), AZi = new Float64Array(nb * np), Lr = new Float64Array(n), Li = new Float64Array(n), Rr = new Float64Array(n), Ri = new Float64Array(n), quadB = new Float64Array(nb), jq = new Float64Array(3);
+    // 값 p 를 조금(1+h 배) 키웠을 때 그 묶음의 어드미턴스가 바뀌는 비율 dy/d(ln p): 다듬기 점마다 (실수, 허수)
+    const fdRow = (p) => {
+      const si = par[p].s, s = secs[si], key = par[p].key, v0 = s[key], o = p * M2;
+      s[key] = v0 * (1 + h);
+      for (let i = 0; i < Mp; i++) { secY(s, T.w[i], t); D[o + 2 * i] = (t[0] - sy[(si * Mp + i) * 2]) / h; D[o + 2 * i + 1] = (t[1] - sy[(si * Mp + i) * 2 + 1]) / h; }
+      s[key] = v0;
+    };
+    // 다듬기 점 i 에서: 가지 k 의 어드미턴스가 1 만큼 바뀔 때 잔차가 바뀌는 양 A_k(성분마다) → H_kl = Σ conj(A_k)·A_l,  v_k = Σ conj(A_k)·r
+    const buildH = (i) => {
+      const o = i * perF, zok = useZ && zokA[i] === 1;
+      CY.fill(0);
+      for (let k = 0; k < nb; k++) {
+        const a = ba[k], b = bb[k], kk = k * np;
+        CY[kk + eu[a * n + a]] = T.wy[i * nn + a * n + a];
+        if (b >= 0) { const lo = Math.min(a, b), hi = Math.max(a, b); CY[kk + eu[b * n + b]] = T.wy[i * nn + b * n + b]; CY[kk + eu[lo * n + hi]] = -T.wy[i * nn + lo * n + hi]; }
+        if (zok) {
+          for (let r = 0; r < n; r++) {
+            Lr[r] = ZaR[i * nn + r * n + a]; Li[r] = ZaI[i * nn + r * n + a]; Rr[r] = ZaR[i * nn + a * n + r]; Ri[r] = ZaI[i * nn + a * n + r];
+            if (b >= 0) { Lr[r] -= ZaR[i * nn + r * n + b]; Li[r] -= ZaI[i * nn + r * n + b]; Rr[r] -= ZaR[i * nn + b * n + r]; Ri[r] -= ZaI[i * nn + b * n + r]; }
+          }
+          for (let p = 0; p < n; p++) for (let q = p; q < n; q++) { const w = T.wz[i * nn + p * n + q], u = kk + eu[p * n + q]; AZr[u] = -w * (Lr[p] * Rr[q] - Li[p] * Ri[q]); AZi[u] = -w * (Lr[p] * Ri[q] + Li[p] * Rr[q]); }
         }
-        dcRes(res2);
-        for (let q = 0; q < Gp; q++) {
-          secY(s, pen.w[q], t);
-          for (let e = 0; e < nn; e++) gr[e] = PbR[q * nn + e];
-          addG(gr, 0, s.a, s.b, t[0] - pg[si * Gp + q]); penAt(q, res2);
+      }
+      for (let k = 0; k < nb; k++) {
+        const kk = k * np; let vr = 0, vi = 0;
+        for (let u = 0; u < np; u++) {
+          const c = CY[kk + u]; if (c !== 0) { vr += c * res[o + 2 * u]; vi += c * res[o + 2 * u + 1]; }
+          if (zok) { const ar = AZr[kk + u], ai = AZi[kk + u], rr = res[o + 2 * np + 2 * u], ri = res[o + 2 * np + 2 * u + 1]; vr += ar * rr + ai * ri; vi += ar * ri - ai * rr; }
         }
-        for (let q = 0; q < qs.length; q++) res2[R1 + q] = res[R1 + q];
-        if (qrow[si] >= 0) qAt(qrow[si], res2);
-        for (let r = 0; r < R; r++) J[col + r] = (res2[r] - res[r]) / h;
-        s[key] = v0;
+        V[k * M2 + 2 * i] = vr; V[k * M2 + 2 * i + 1] = vi;
+        for (let l = k; l < nb; l++) {
+          const ll = l * np; let hr = 0, hi = 0;
+          for (let u = 0; u < np; u++) { hr += CY[kk + u] * CY[ll + u]; if (zok) { const ar = AZr[kk + u], ai = AZi[kk + u], br = AZr[ll + u], bi = AZi[ll + u]; hr += ar * br + ai * bi; hi += ar * bi - ai * br; } }
+          Hr[(k * nb + l) * Mp + i] = hr; Hi[(k * nb + l) * Mp + i] = hi;
+          if (l !== k) { Hr[(l * nb + k) * Mp + i] = hr; Hi[(l * nb + k) * Mp + i] = -hi; }
+        }
       }
-      for (let a = 0; a < P; a++) {
-        let s = 0; for (let r = 0; r < R; r++) s += J[a * R + r] * res[r]; g[a] = s;
-        for (let b = a; b < P; b++) { let d = 0; const ca = a * R, cb = b * R; for (let r = 0; r < R; r++) d += J[ca + r] * J[cb + r]; JTJ[a * P + b] = JTJ[b * P + a] = d; }
+    };
+    // JᵀJ 의 p 행(위삼각)과 Jᵀr 의 p 번째: (JᵀJ)pq = Σ_i Re[conj(dy_p)·dy_q·H(가지 p, 가지 q)],  (Jᵀr)p = Σ_i Re[conj(dy_p)·v(가지 p)]
+    const asmRow = (p) => {
+      const kp = pb[p], op = p * M2;
+      for (let l = 0; l < nb; l++) {
+        const hb = (kp * nb + l) * Mp, xo = l * M2;
+        for (let i = 0; i < Mp; i++) { const dr = D[op + 2 * i], di = D[op + 2 * i + 1], hr = Hr[hb + i], hi = Hi[hb + i]; XY[xo + 2 * i] = dr * hr + di * hi; XY[xo + 2 * i + 1] = di * hr - dr * hi; }
       }
+      let s = 0; const vo = kp * M2; for (let i = 0; i < M2; i++) s += D[op + i] * V[vo + i]; g[p] = s;
+      for (let q = p; q < P; q++) { const oq = q * M2, xo = pb[q] * M2; let d = 0; for (let i = 0; i < M2; i++) d += D[oq + i] * XY[xo + i]; JTJ[p * P + q] = d; }
+    };
+    // 직류 저항 식: 그 가지의 묶음 가운데 직류로 이어지는 것만 관여한다
+    const dcRows = () => {
+      for (let q = 0; q < T.dc.length; q++) {
+        const d = T.dc[q], k = bmap.get(d.a + ':' + d.b); if (k === undefined) continue;
+        const idx = [], val = [], rq = res[Mp * perF + q];
+        for (let p = 0; p < P; p++) if (pb[p] === k) { const s = secs[par[p].s], key = par[p].key, v0 = s[key], g0 = secG0(s); s[key] = v0 * (1 + h); const j = d.wt * (secG0(s) - g0) / d.g0 / h; s[key] = v0; if (j !== 0) { idx.push(p); val.push(j); } }
+        for (let x = 0; x < idx.length; x++) { g[idx[x]] += val[x] * rq; for (let y = x; y < idx.length; y++) JTJ[idx[x] * P + idx[y]] += val[x] * val[y]; }
+      }
+    };
+    // 수동성 벌점 식(지금 음수인 주파수만): 가장 작은 고유값의 변화 = 고유벡터 v 로 본 가지의 몫 (v_a − v_b)² × Re(dy)
+    const penRow = (gI) => {
+      const rg = res[R0 + gI]; if (rg === 0) return;
+      for (let e = 0; e < nn; e++) gr[e] = PbR[gI * nn + e];
+      const vv = symMinVec(gr, n).v, f = pen.mu / psc[gI];
+      for (let k = 0; k < nb; k++) { const dq = bb[k] < 0 ? vv[ba[k]] : vv[ba[k]] - vv[bb[k]]; quadB[k] = dq * dq; }
+      for (let p = 0; p < P; p++) { const si = par[p].s, s = secs[si], key = par[p].key, v0 = s[key]; s[key] = v0 * (1 + h); secY(s, pen.w[gI], t); s[key] = v0; jrow[p] = f * ((t[0] - pg[si * Gp + gI]) / h) * quadB[pb[p]]; }
+      for (let p = 0; p < P; p++) { const a = jrow[p]; if (a === 0) continue; g[p] += a * rg; const o = p * P; for (let q = p; q < P; q++) JTJ[o + q] += a * jrow[q]; }
+    };
+    // 감쇠 벌점 식: 자기 묶음의 값에만 매인다
+    const qRows = () => {
+      for (let q = 0; q < qs.length; q++) {
+        const si = qs[q], s = secs[si], p0 = pfirst[si], cnt = KEYS[s.type].length, base = res[R1 + q]; let any = false;
+        for (let c = 0; c < cnt; c++) { const key = par[p0 + c].key, v0 = s[key]; s[key] = v0 * (1 + h); jq[c] = (qVal(q) - base) / h; s[key] = v0; if (jq[c] !== 0) any = true; }
+        if (!any) continue;
+        for (let c = 0; c < cnt; c++) { if (jq[c] === 0) continue; g[p0 + c] += jq[c] * base; for (let e = c; e < cnt; e++) JTJ[(p0 + c) * P + p0 + e] += jq[c] * jq[e]; }
+      }
+    };
+    for (; it < itMax && !cut; it++) {
+      for (let p = 0; p < P; p++) fdRow(p);
+      for (let i = 0; i < Mp; i++) buildH(i);
+      for (let p = 0; p < P && !cut; p++) { asmRow(p); if (ctl && (p & 7) === 7 && ctl.due()) { yield ctl.tick; ctl.mark(); if (ctl.over()) cut = true; } }
+      if (cut) break;
+      dcRows();
+      for (let gI = 0; gI < Gp && !cut; gI++) { penRow(gI); if (ctl && ctl.due()) { yield ctl.tick; ctl.mark(); if (ctl.over()) cut = true; } }
+      if (cut) break;
+      qRows();
+      for (let a = 0; a < P; a++) for (let b = a + 1; b < P; b++) JTJ[b * P + a] = JTJ[a * P + b];
       let done = false, dmax = 0; for (let a = 0; a < P; a++) dmax = Math.max(dmax, JTJ[a * P + a]);
-      for (let tr = 0; tr < 12 && !done; tr++) {
+      for (let tr = 0; tr < 12 && !done && !cut; tr++) {
         Aw.set(JTJ); for (let a = 0; a < P; a++) Aw[a * P + a] += lam * (JTJ[a * P + a] + 1e-9 * dmax);   // 민감도가 0 에 가까운 값이 있어도 풀리게 가장 큰 대각 성분에 견준 바닥을 둔다
-        const nb = new Float64Array(P); for (let a = 0; a < P; a++) nb[a] = -g[a];
-        const d = cholSolve(Aw, P, nb);
-        if (!d) { lam *= 10; continue; }
+        let pd = true;
+        for (let j = 0; j < P; j++) {
+          if (!cholCol(Aw, P, j)) { pd = false; break; }
+          if (ctl && (j & 15) === 15 && ctl.due()) { yield ctl.tick; ctl.mark(); if (ctl.over()) { cut = true; break; } }
+        }
+        if (cut) break;
+        if (!pd) { lam *= 10; continue; }
+        for (let a = 0; a < P; a++) nbv[a] = -g[a];
+        const d = cholBack(Aw, P, nbv);
         for (let p = 0; p < P; p++) { const s = secs[par[p].s]; old[p] = s[par[p].key]; s[par[p].key] = old[p] * Math.exp(Math.max(-1.5, Math.min(1.5, d[p]))); }
         const c2 = evalAll();
         if (c2 < cost) { small = (cost - c2) < 1e-5 * cost ? small + 1 : 0; cost = c2; lam = Math.max(lam / 4, 1e-10); done = true; }
         else { for (let p = 0; p < P; p++) secs[par[p].s][par[p].key] = old[p]; lam *= 5; }
       }
+      if (cut) break;
       if (!done) { evalAll(); break; }
       if (small >= 2 || cost < 1e-22) break;
     }
-    return { it, cost0, cost };
+    return { it, cost0, cost, cut };
   }
+  function polish(model, T, maxIt, pen, qlim) { return drain(polishG(model, T, maxIt, pen, qlim, null)); }
   /* 묶음마다 "자기 가지 전체 어드미턴스에서 차지하는 몫"의 최댓값(맞춤 점 전체와 직류에서). */
   function secShare(model, ws) {
     const secs = model.sections, t = new Float64Array(2), M = ws.length, key = (s) => s.a + ':' + s.b, tot = new Map(), g0 = new Map();
@@ -5493,7 +5628,7 @@
     return changed;
   }
   /* 수동성: Re Y(jw) 의 가장 작은 고유값이 음수가 되는 곳이 있는지 촘촘히 본다. */
-  function passivity(model, wlo, whi) {
+  function* passivityG(model, wlo, whi, ctl) {
     const n = model.n, nn = n * n, yr = new Float64Array(nn), yi = new Float64Array(nn), grid = [];
     const a = Math.log(wlo / 1e3), b = Math.log(whi * 1e3), steps = Math.ceil((b - a) / Math.LN10 * 60);
     for (let i = 0; i <= steps; i++) grid.push(Math.exp(a + (b - a) * i / steps));
@@ -5502,6 +5637,7 @@
     const G = grid.length, lam = new Float64Array(G), bad = new Uint8Array(G), bands = [];
     let minRel = 0, wMin = 0, minLam = 0;
     for (let i = 0; i < G; i++) {
+      if (ctl && (i & 31) === 31 && ctl.due()) { yield ctl.tick; ctl.mark(); }
       modelY(model, grid[i], yr, yi);
       let sc = 0; for (let e = 0; e < nn; e++) sc = Math.max(sc, Math.abs(yr[e]), Math.abs(yi[e]));
       const l = symMinEig(yr, n); lam[i] = l;
@@ -5512,11 +5648,12 @@
     const dcBad = dcLam < -1e-9 * dsc;
     return { ok: !bands.length && !dcBad, bands, dcBad, dcLam, minRel, minLam, fMin: wMin / TWO_PI, points: G };
   }
+  function passivity(model, wlo, whi) { return drain(passivityG(model, wlo, whi, null)); }
   // 수동성이 깨진 대역마다 포트에 작은 양(+)의 가지를 더해 메운다. 더한 가지 수를 돌려준다.
-  function compensate(model, wlo, whi) {
+  function* compensateG(model, wlo, whi, ctl) {
     let added = 0;
     for (let round = 0; round < 12; round++) {
-      const p = passivity(model, wlo, whi); if (p.ok) break;
+      const p = yield* passivityG(model, wlo, whi, ctl); if (p.ok) break;
       const boost = 1.5 * Math.pow(1.6, round), add = [];
       if (p.dcBad) add.push({ type: 'R', R: 1 / (1.05 * -p.dcLam * boost) });
       for (const bd of p.bands) {
@@ -5528,6 +5665,7 @@
     }
     return added;
   }
+  function compensate(model, wlo, whi) { return drain(compensateG(model, wlo, whi, null)); }
   function modelStats(model) {
     const o = { sections: 0, R: 0, L: 0, C: 0, neg: 0, comp: 0 };
     for (const s of model.sections) { o.sections++; if (secNeg(s)) o.neg++; if (s.comp) o.comp++; for (const k of KEYS[s.type]) o[k]++; }
@@ -5537,14 +5675,16 @@
   /* 수동성 맞추기(선형). 묶음마다 어드미턴스 배율 c 를 미지수로 두고(c = 1 이 지금 값), 맞춤 점에서의 응답 변화를 가장 작게 하면서
    * 위반 주파수에서 vᵀ·Re Y·v ≥ (작은 양수) 가 되도록 다시 푼다(v: 그 주파수에서 가장 작은 고유값의 고유벡터). 부등식 조건이라
    * 이미 넉넉한 곳을 일부러 끌어내리지 않는다. 위반이 없어질 때까지 조건을 늘려 가며 되풀이한다.
-   * E = { ws, brs, wt, dcRow }. 반환 { rounds, ok } */
-  function enforce(model, E, wlo, whi, maxRounds) {
+   * 묶음 하나는 자기 가지의 식에만 나오므로 식을 가지별 블록으로 나눠 푼다(lsiB) — 포트가 많아도 가지 하나 크기의 계산만 든다.
+   * E = { ws, brs, wt, dcRow }. 반환 { rounds, ok }.  ctl 을 주면 바퀴 사이에 yield 하고, over() 이면 그만둔다. */
+  function* enforceG(model, E, wlo, whi, maxRounds, ctl) {
     const n = model.n, nn = n * n, M = E.ws.length, K = E.brs.length, t = new Float64Array(2), yr = new Float64Array(nn), yi = new Float64Array(nn);
     const RHO = 1e-2, MARG = 5e-5, cons = [];
     const quad = (s, v) => { const d = s.b < 0 ? v[s.a] : v[s.a] - v[s.b]; return d * d; };
     const reAt = (s, w) => { if (w === 0) return secG0(s); secY(s, w, t); return t[0]; };
-    let rounds = 0, p = passivity(model, wlo, whi);
+    let rounds = 0, p = yield* passivityG(model, wlo, whi, ctl);
     while (!p.ok && rounds < (maxRounds || 30)) {
+      if (ctl) { if (ctl.over()) break; if (ctl.due()) { yield ctl.tick; ctl.mark(); if (ctl.over()) break; } }
       rounds++;
       const addCon = (w) => { if (!cons.some((c) => Math.abs(c.w - w) <= 1e-9 * w)) cons.push({ w, v: null, sc: 1 }); };
       if (p.dcBad) addCon(0);
@@ -5553,16 +5693,26 @@
       for (const c of cons) { modelY(model, c.w, yr, yi); let sc = 0; for (let e = 0; e < nn; e++) sc = Math.max(sc, Math.abs(yr[e]), Math.abs(yi[e])); c.sc = sc || 1; c.v = symMinVec(yr, n).v; }
       const secs = model.sections.filter((s) => !s.comp), fixed = model.sections.filter((s) => s.comp), P = secs.length; if (!P) break;
       const kb = secs.map((s) => E.brs.findIndex((b) => b[0] === s.a && b[1] === s.b));
-      const dcN = E.dcRow.filter(Boolean).length, rows = K * 2 * M + dcN + P, A = new Float64Array(rows * P), rhs = new Float64Array(rows);
-      let r0 = 0;
-      for (let k = 0; k < K; k++) {
-        for (let j = 0; j < P; j++) if (kb[j] === k) { const col = j * rows + r0; for (let i = 0; i < M; i++) { secY(secs[j], E.ws[i], t); A[col + 2 * i] = E.wt[k][i] * t[0]; A[col + 2 * i + 1] = E.wt[k][i] * t[1]; } }
-        r0 += 2 * M;
+      /* 가지 k 의 블록: [맞춤 점 식 2M 줄] + [직류 식 1줄] + [묶음마다 "지금 값 그대로" 쪽으로 당기는 식 1줄].
+       * 목표는 "지금 모델 그대로"(c = 1): 조건을 채우는 데 필요한 만큼만 대역 안 응답을 바꾼다.
+       * (첫 블록이 아니면 맨 위에 빈 줄을 묶음 수만큼 둔다: 통째로 QR 하던 때와 같은 순서로 계산해 같은 숫자가 나오게 하려는 것.) */
+      const blocks = [];
+      for (let k = -1; k < K; k++) {
+        const cols = []; for (let j = 0; j < P; j++) if (kb[j] === k) cols.push(j);
+        if (!cols.length) continue;
+        const nk = cols.length, data = k >= 0 ? 2 * M : 0, dcr = k >= 0 && E.dcRow[k] ? 1 : 0, z0 = k === 0 && cols[0] === 0 ? 0 : nk, m = z0 + data + dcr + nk;
+        const A = new Float64Array(m * nk), rhs = new Float64Array(m);
+        for (let c = 0; c < nk; c++) {
+          const s = secs[cols[c]], col = c * m + z0;
+          if (data) for (let i = 0; i < M; i++) { secY(s, E.ws[i], t); A[col + 2 * i] = E.wt[k][i] * t[0]; A[col + 2 * i + 1] = E.wt[k][i] * t[1]; }
+          if (dcr) A[col + data] = E.dcRow[k].wt * secG0(s);
+          A[col + data + dcr + c] = RHO;
+        }
+        for (let c = 0; c < nk; c++) { const col = c * m; for (let i = 0; i < m; i++) rhs[i] += A[col + i]; }
+        blocks.push({ cols, m, A, b: rhs });
+        if (ctl && ctl.due()) { yield ctl.tick; ctl.mark(); }
       }
-      for (let k = 0; k < K; k++) if (E.dcRow[k]) { for (let j = 0; j < P; j++) if (kb[j] === k) A[j * rows + r0] = E.dcRow[k].wt * secG0(secs[j]); r0++; }
-      for (let j = 0; j < P; j++) { A[j * rows + r0] = RHO; r0++; }
-      // 목표는 "지금 모델 그대로"(c = 1): 조건을 채우는 데 필요한 만큼만 대역 안 응답을 바꾼다
-      for (let j = 0; j < P; j++) { const col = j * rows; for (let i = 0; i < rows; i++) rhs[i] += A[col + i]; }
+      blocks.sort((x, y) => x.cols[0] - y.cols[0]);
       const C = [], d = [];
       for (const c of cons) {
         const row = new Float64Array(P); for (let j = 0; j < P; j++) row[j] = reAt(secs[j], c.w) * quad(secs[j], c.v) / c.sc;
@@ -5571,7 +5721,7 @@
       }
       // 순수 캐패시터 묶음은 부호를 바꾸지 않는다(음의 캐패시터는 만들지 않는다)
       secs.forEach((q, j) => { if (q.type === 'C') { const row = new Float64Array(P); row[j] = 1; C.push(row); d.push(0.05); } });
-      const sol = lsi(A, rows, P, rhs, C, d), x = sol.x;
+      const sol = lsiB(blocks, P, C, d), x = sol.x;
       if (!sol.feasible || x.some((v) => !isFinite(v))) break;
       // 한 번에 너무 멀리 가지 않는다(고유벡터를 고정해 둔 1차 근사이므로): 가장 큰 변화가 2 를 넘으면 줄여서 간다
       let mx = 0; for (let j = 0; j < P; j++) mx = Math.max(mx, Math.abs(x[j] - 1));
@@ -5579,18 +5729,31 @@
       const drop = new Set();
       secs.forEach((s, j) => { const c = x[j]; if (Math.abs(c) < 1e-7) { drop.add(s); return; } for (const key of KEYS[s.type]) s[key] = key === 'C' ? s[key] * c : s[key] / c; });
       if (drop.size) model.sections = model.sections.filter((s) => !drop.has(s));
-      p = passivity(model, wlo, whi);
+      p = yield* passivityG(model, wlo, whi, ctl);
     }
     return { rounds, ok: p.ok };
   }
+  function enforce(model, E, wlo, whi, maxRounds) { return drain(enforceG(model, E, wlo, whi, maxRounds, null)); }
 
-  /* fitGen(net, opt) — 단계마다 { stage, msg } 를 내놓는 생성기(화면이 멈추지 않게 조금씩 돌릴 수 있다). 끝나면 결과를 돌려준다.
-   * opt: { mode: 'auto' | 'pos' | 'signed', order: 0(자동) | 극점 수, tol: 목표 오차(0.01 = 1 %), fmin, fmax, rdc: 직류 저항[Ω] (1 · 2포트), maxPts, log(msg), noComp }
+  /* fitGen(net, opt) — 조금씩 돌릴 수 있는 생성기. 끝나면 결과를 돌려준다. 내놓는 값은 두 가지:
+   *   { stage: 'poles' | 'model' | 'note', msg }       한 단계가 끝났다(극점 한 벌 · 모델 하나 · 알림)
+   *   { stage: 'work', phase, what, step }              계산 도중이다(opt.slice ms 마다 한 번). 화면이 멈추지 않게 차례를 넘기는 것.
+   * opt: { mode: 'auto' | 'pos' | 'signed', order: 0(자동) | 극점 수, tol: 목표 오차(0.01 = 1 %), fmin, fmax, rdc: 직류 저항[Ω] (1 · 2포트), maxPts, log(msg), noComp,
+   *        stop(): 참을 돌려주면 그만둔다, maxMs: 이 시간을 넘기면 그만둔다(0 = 제한 없음), slice: 계산 도중에 차례를 넘기는 간격[ms] }
+   *   그만둘 때: 만들던 모델을 그 자리에서 마무리하고, 그때까지의 후보 가운데 가장 좋은 것을 돌려준다(결과의 stopped = true).
    * 결과: { model, err, errRaw, alt, order, band, dc[], used('pos'|'signed'), passive, comp, enforced, nfit, npts, tries[], stat, met } */
   function* fitGen(net, opt) {
-    const o = Object.assign({ mode: 'auto', order: 0, tol: 0.01, fmin: 0, fmax: Infinity, rdc: 0, maxPts: 200, log: null, noComp: false, stop: null, maxMs: 0 }, opt || {});
+    const o = Object.assign({ mode: 'auto', order: 0, tol: 0.01, fmin: 0, fmax: Infinity, rdc: 0, maxPts: 200, log: null, noComp: false, stop: null, maxMs: 0, slice: 40 }, opt || {});
     const tStart = Date.now();
     const say = (m) => { if (o.log) o.log(m); return { msg: m }; };
+    /* 오래 걸리는 계산을 잘게 나눠 돌리기 위한 것.
+     *   over(): 그만하라는 신호(o.stop() 이 참이거나 o.maxMs 를 넘김). 참이 되면 다듬기 · 보정을 건너뛰고 지금 만들던 모델을 바로 마무리한다.
+     *   ctl.due(): 마지막으로 차례를 넘긴 뒤 o.slice(ms) 가 지났는가. 지났으면 { stage: 'work', what } 을 yield 해 화면이 그려지고 입력을 받을 틈을 준다. */
+    const over = () => !!((o.stop && o.stop()) || (o.maxMs > 0 && Date.now() - tStart > o.maxMs));
+    const tick = { stage: 'work', phase: 'poles', what: '', step: '' };   // phase: 'poles' | 'model' | 'slim',  what: 지금 만드는 것,  step: 그 안의 단계
+    const ctl = { tick, last: Date.now(), due() { return Date.now() - this.last >= o.slice; }, mark() { this.last = Date.now(); }, over };
+    const pause = function* () { if (ctl.due()) { yield tick; ctl.mark(); } };
+    const emit = function* (v) { yield v; ctl.mark(); };
     const n = net.n, nn = n * n, brs = branchList(n), K = brs.length, F = net.f, band = [];
     let dcI = -1;
     for (let i = 0; i < F.length; i++) { if (F[i] === 0) { dcI = i; continue; } if (F[i] >= o.fmin && F[i] <= o.fmax) band.push(i); }
@@ -5639,35 +5802,40 @@
     };
     const extra = []; { const lo = wlo / 3, hi = whi * 3, cnt = Math.max(2, Math.round(Math.log10(hi / lo) * 2)); for (let i = 0; i <= cnt; i++) extra.push(lo * Math.pow(hi / lo, i / cnt)); }
     // 극점 세트 하나로 모델을 만든다. e: 가지별 맞춤 오차(잡음 한계를 넘는 만큼만 센 것)
-    const synth = (pol, positive) => {
-      const secs = []; let sse = 0;
-      brs.forEach((br, k) => {
-        let at = atomsFor(pol, dc[k].open, positive, extra);
-        if (at.length > 2 * M) at = atomsFor(pol, dc[k].open, positive, null);
-        let r = solveBranch(at, ws, fr[k], fi[k], wt[k], dcRow[k], positive);
-        if (!positive) { const ic = at.findIndex((a) => a.t === 'C'); if (ic >= 0 && r.x[ic] < 0) { at.splice(ic, 1); r = solveBranch(at, ws, fr[k], fi[k], wt[k], dcRow[k], false); } }
-        const keep = at.map((a, j) => isFinite(r.x[j]) && r.x[j] !== 0 && r.imp[j] > 3e-4);
-        if (keep.some((v) => !v) && keep.some((v) => v)) { at = at.filter((a, j) => keep[j]); r = solveBranch(at, ws, fr[k], fi[k], wt[k], dcRow[k], positive); }
-        for (let i = 0; i < M; i++) { const d = hyp(r.res[2 * i], r.res[2 * i + 1]) / wt[k][i], x = Math.max(0, d - dz[k][i]) / (hyp(fr[k][i], fi[k][i]) + dz[k][i] + 3e-3 * fl[i]); sse += x * x; }
-        at.forEach((a, j) => { const x = r.x[j]; if (isFinite(x) && x !== 0 && (!positive || x > 0) && r.imp[j] > 1e-7) secs.push(mkSec(a, x, br[0], br[1])); });
-      });
-      return { model: { n, sections: secs }, e: Math.sqrt(sse / (M * K)) };
+    const synthBr = (pol, positive, k, secs, acc) => {
+      const br = brs[k];
+      let at = atomsFor(pol, dc[k].open, positive, extra);
+      if (at.length > 2 * M) at = atomsFor(pol, dc[k].open, positive, null);
+      let r = solveBranch(at, ws, fr[k], fi[k], wt[k], dcRow[k], positive);
+      if (!positive) { const ic = at.findIndex((a) => a.t === 'C'); if (ic >= 0 && r.x[ic] < 0) { at.splice(ic, 1); r = solveBranch(at, ws, fr[k], fi[k], wt[k], dcRow[k], false); } }
+      const keep = at.map((a, j) => isFinite(r.x[j]) && r.x[j] !== 0 && r.imp[j] > 3e-4);
+      if (keep.some((v) => !v) && keep.some((v) => v)) { at = at.filter((a, j) => keep[j]); r = solveBranch(at, ws, fr[k], fi[k], wt[k], dcRow[k], positive); }
+      for (let i = 0; i < M; i++) { const d = hyp(r.res[2 * i], r.res[2 * i + 1]) / wt[k][i], x = Math.max(0, d - dz[k][i]) / (hyp(fr[k][i], fi[k][i]) + dz[k][i] + 3e-3 * fl[i]); acc.sse += x * x; }
+      at.forEach((a, j) => { const x = r.x[j]; if (isFinite(x) && x !== 0 && (!positive || x > 0) && r.imp[j] > 1e-7) secs.push(mkSec(a, x, br[0], br[1])); });
+    };
+    const synthG = function* (pol, positive) {   // 가지 하나를 풀 때마다 틈을 내준다
+      const secs = [], acc = { sse: 0 };
+      for (let k = 0; k < K; k++) { synthBr(pol, positive, k, secs, acc); yield* pause(); }
+      return { model: { n, sections: secs }, e: Math.sqrt(acc.sse / (M * K)) };
     };
     // 차수(극점 수)를 올려 가며 극점을 찾는다 (필요한 차수만 계산)
     const cap = Math.floor(2 * M / 3) - 2;
     const ladder = o.order > 0 ? [Math.max(1, Math.min(o.order, cap))] : [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48].filter((N) => N <= cap);
     const tries = new Array(ladder.length);
-    const tryAt = (i) => {
-      const N = ladder[i]; let t = null, msg;
-      try { const pol = limitQ(denorm(vf(wn, Vr, Vi, Vw, N, N <= 2 ? 6 : 10))); t = { N, pol, e: synth(pol, false).e }; msg = '극점 ' + N + '개: 가지 맞춤 오차 ' + (t.e * 100).toPrecision(3) + ' %'; }
+    const tryAtG = function* (i) {
+      const N = ladder[i], ph = tick.phase, wh = tick.what, st = tick.step; let t = null, msg;
+      tick.phase = 'poles'; tick.what = '극점 ' + N + '개'; tick.step = '';
+      try { const pol = limitQ(denorm(yield* vfG(wn, Vr, Vi, Vw, N, N <= 2 ? 6 : 10, ctl))); t = { N, pol, e: (yield* synthG(pol, false)).e }; msg = '극점 ' + N + '개: 가지 맞춤 오차 ' + (t.e * 100).toPrecision(3) + ' %'; }
       catch (e) { msg = '극점 ' + N + '개: ' + e.message; }
-      tries[i] = t; return say(msg);
+      tries[i] = t; tick.phase = ph; tick.what = wh; tick.step = st;
+      yield* emit(Object.assign({ stage: 'poles' }, say(msg)));
     };
     const done = () => tries.filter(Boolean);
     for (let i = 0; i < ladder.length; i++) {
-      yield Object.assign({ stage: 'poles' }, tryAt(i));
+      yield* tryAtG(i);
+      if (over() && done().length) break;   // 그만하라는 신호: 지금까지 찾은 극점으로 모델을 하나 만들고 끝낸다
       const t = tries[i]; if (!t) continue;
-      if (t.e <= o.tol / 4 || (o.stop && o.stop())) break;
+      if (t.e <= o.tol / 4) break;
       const ok = done();
       if (ok.length >= 8 && t.N >= 24) { const prev = Math.min.apply(null, ok.slice(0, ok.length - 4).map((u) => u.e)), now = Math.min.apply(null, ok.slice(ok.length - 4).map((u) => u.e)); if (now > 0.85 * prev) break; }
     }
@@ -5682,33 +5850,57 @@
     /* 모델 하나 만들기. 부호를 허용한 모델은 Re Y 가 음수가 되는 곳이 생길 수 있어, 선형 보정(enforce)으로 없애고
      * 그래도 남으면 포트에 작은 양(+)의 가지를 더해 메운다(compensate). 오차는 보정이 끝난 모델로 잰다. */
     const clone = (m) => ({ n: m.n, sections: m.sections.map((q) => Object.assign({}, q)) });
-    const make = (N, pol, positive) => {
-      const m = synth(pol, positive).model; if (!m.sections.length) return null;
-      polish(m, Tp, 30, null, alMin);
-      if (prune(m, ws, 1e-4)) polish(m, Tp, 12, null, alMin);
+    /* (생성기) 긴 계산 사이사이에 틈을 내준다. 그만하라는 신호(over)가 오면 다듬기 · 선형 보정은 그 자리에서 멈추고,
+     * 그때까지의 값으로 바로 마무리한다(부호 허용 모델이 아직 수동이 아니면 메움 가지로 메운다). 그렇게 끝낸 모델도 오차는 제대로 재므로 후보로 쓸 수 있다. */
+    const makeG = function* (N, pol, positive) {
+      tick.step = '소자값 구하기';
+      const m = (yield* synthG(pol, positive)).model; if (!m.sections.length) return null;
+      tick.step = '다듬기';
+      yield* polishG(m, Tp, 30, null, alMin, ctl);
+      if (prune(m, ws, 1e-4)) yield* polishG(m, Tp, 12, null, alMin, ctl);
       capQ(m); tidy(m, wlo, whi);
       const c = { N, kind: positive ? 'pos' : 'signed', model: m, errRaw: null, enforced: 0, comp: 0 };
-      if (!positive && !o.noComp && modelStats(m).neg && !passivity(m, wlo, whi).ok) {
-        c.errRaw = compare(m, Tall);
+      yield* pause();
+      if (!positive && !o.noComp && modelStats(m).neg && !(yield* passivityG(m, wlo, whi, ctl)).ok) {
+        tick.step = '수동성 맞추기';
+        yield* pause();
+        c.errRaw = yield* compareG(m, Tall, ctl);
         const raw = clone(m);
-        c.enforced = enforce(m, E, wlo, whi, 12).rounds;   // 12번 안에 안 끝나는 보정은 맞춤을 망가뜨린 경우뿐이었다
+        const e1 = yield* enforceG(m, E, wlo, whi, 12, ctl);   // 12번 안에 안 끝나는 보정은 맞춤을 망가뜨린 경우뿐이었다
+        c.enforced = e1.rounds;
         // 선형 보정은 가지의 Y 만 보고 움직이므로, 포트 Z 까지 보는 다듬기를 수동성 벌점을 건 채로 한 번 더 하고 다시 확인한다
-        if (passivity(m, wlo, whi).ok) {
+        if (e1.ok && !over()) {
           const grid = []; { const la = Math.log(wlo / 100), lb = Math.log(whi * 100), cnt = Math.ceil((lb - la) / Math.LN10 * 12); for (let i = 0; i <= cnt; i++) grid.push(Math.exp(la + (lb - la) * i / cnt)); }
           for (const q of m.sections) { const cc = canon(q); if (cc.w2 > 0) grid.push(Math.sqrt(cc.w2)); }
-          const keep = clone(m), e0 = compare(m, Tall).rms;
-          polish(m, Tp, 12, { w: Float64Array.from(grid), mu: 300 }, alMin); capQ(m);
-          if (!passivity(m, wlo, whi).ok) c.enforced += enforce(m, E, wlo, whi, 10).rounds;
-          if (!passivity(m, wlo, whi).ok || compare(m, Tall).rms > e0) m.sections = keep.sections;
+          const keep = clone(m), e0 = (yield* compareG(m, Tall, ctl)).rms;
+          yield* polishG(m, Tp, 12, { w: Float64Array.from(grid), mu: 300 }, alMin, ctl); capQ(m);
+          yield* pause();
+          let ok = (yield* passivityG(m, wlo, whi, ctl)).ok;
+          if (!ok) { const e2 = yield* enforceG(m, E, wlo, whi, 10, ctl); c.enforced += e2.rounds; ok = e2.ok; }
+          yield* pause();
+          if (!ok || (yield* compareG(m, Tall, ctl)).rms > e0) m.sections = keep.sections;
         }
         prune(m, ws, 1e-6); tidy(m, wlo, whi);
-        if (!passivity(m, wlo, whi).ok) c.enforced += enforce(m, E, wlo, whi, 8).rounds;
-        if (!passivity(m, wlo, whi).ok) {   // 선형 보정으로 안 되면 메움 가지: 보정하던 모델과 처음 모델 가운데 오차가 작은 쪽
-          const n1 = compensate(m, wlo, whi), n0 = compensate(raw, wlo, whi);
-          if (compare(raw, Tall).rms < compare(m, Tall).rms) { m.sections = raw.sections; c.comp = n0; c.enforced = 0; } else c.comp = n1;
+        yield* pause();
+        let ok = (yield* passivityG(m, wlo, whi, ctl)).ok;
+        if (!ok) { const e3 = yield* enforceG(m, E, wlo, whi, 8, ctl); c.enforced += e3.rounds; ok = e3.ok; }
+        if (!ok) {   // 선형 보정으로 안 되면 메움 가지: 보정하던 모델과 처음 모델 가운데 오차가 작은 쪽
+          const n1 = yield* compensateG(m, wlo, whi, ctl), n0 = over() ? -1 : yield* compensateG(raw, wlo, whi, ctl);   // 그만하라는 신호가 온 뒤에는 한쪽만 본다(빨리 끝내기)
+          if (n0 >= 0 && (yield* compareG(raw, Tall, ctl)).rms < (yield* compareG(m, Tall, ctl)).rms) { m.sections = raw.sections; c.comp = n0; c.enforced = 0; } else c.comp = n1;
+        } else if (!over()) {
+          /* 선형 보정이 수동성은 맞췄지만 맞춤을 망가뜨린 경우(보정 전보다 10배 넘게 나빠지고 목표의 4배 밖):
+           * 보정 전 모델에 메움 가지를 단 쪽도 만들어 보고, 그쪽이 수동이면서 오차가 더 작으면 그것을 쓴다.
+           * 포트가 많은 데이터에서 자주 이렇다 — 선형 보정은 가지의 Y 를 조금씩 고치는데, 포트 Z 는 그 작은 변화에도 크게 움직인다. */
+          const eNow = (yield* compareG(m, Tall, ctl)).rms;
+          if (eNow > 4 * o.tol && eNow > 10 * c.errRaw.rms) {
+            const n0 = yield* compensateG(raw, wlo, whi, ctl);
+            if ((yield* passivityG(raw, wlo, whi, ctl)).ok && (yield* compareG(raw, Tall, ctl)).rms < eNow) { m.sections = raw.sections; c.comp = n0; c.enforced = 0; }
+          }
         }
       }
-      c.err = compare(m, Tall); c.stat = modelStats(m); if (!c.errRaw) c.errRaw = c.err;
+      tick.step = '오차 재기';
+      yield* pause();
+      c.err = yield* compareG(m, Tall, ctl); c.stat = modelStats(m); if (!c.errRaw) c.errRaw = c.err;
       return c;
     };
     // 양수 소자 모델은 지금까지 찾은 모든 차수의 극점을 한데 모은 사전에서 고른다(NNLS 가 필요한 것만 남긴다)
@@ -5728,38 +5920,44 @@
      *    세 번을 해도 목표에 못 들고 나아지지도 않으면 그만둔다 — 사다리형 PDN 처럼 π형 양수 소자로는 안 되는 경우.
      * 2) 부호 허용 모델: 양수 모델이 목표에 못 들었을 때만, 가지 맞춤이 충분해진 차수부터 올려 가며 만든다.
      *    수동성 보정이 맞춤을 망가뜨린 경우(보정 전보다 10배 넘게 나빠지고 목표의 4배 밖)가 두 번 이어지면 차수를 더 올리지 않는다:
-     *    대역 가장자리에 공진이 걸린 데이터에서 그렇게 되고, 차수를 올려도 나아지지 않으면서 시간만 든다. */
+     *    대역 가장자리에 공진이 걸린 데이터에서 그렇게 되고, 차수를 올려도 나아지지 않으면서 시간만 든다.
+     *    묶음이 400개를 넘는 큰 모델(포트가 많은 데이터)은 목표 안에 들어오면 거기서 멈춘다 — 한 번 더 만드는 데 수십 초가 든다. */
     const good = (c) => c.err.rms <= o.tol && c.err.max <= 8 * o.tol, great = (c) => c.err.rms <= o.tol / 10 && c.err.max <= o.tol, pc = (v) => (v * 100).toPrecision(3) + ' %';
     const cands = [], posHist = [];
     let posGreat = false, sgnGreat = false, posGood = false, sgnGood = false, posQuit = false, stopped = false;
-    const halt = () => { if (!stopped && cands.length && ((o.stop && o.stop()) || (o.maxMs > 0 && Date.now() - tStart > o.maxMs))) stopped = true; return stopped; };
+    const halt = () => { if (!stopped && cands.length && over()) stopped = true; return stopped; };   // 후보가 하나는 있어야 끝낼 수 있다
     const sayPos = (m, N) => say('양수 소자만(극점 ' + N + '개까지 모은 사전): 오차 ' + pc(m.err.rms) + ' (최대 ' + pc(m.err.max) + '), 묶음 ' + m.stat.sections + '개');
     const saySgn = (m) => say('부호 허용(극점 ' + m.N + '개): 오차 ' + pc(m.err.rms) + ' (최대 ' + pc(m.err.max) + '), 묶음 ' + m.stat.sections + '개' + (m.enforced || m.comp ? ' · 수동성 보정 ' + m.enforced + '회' + (m.comp ? ' + 메움 가지 ' + m.comp + '개' : '') + ' (보정 전 ' + pc(m.errRaw.rms) + ')' : ''));
     if (o.mode !== 'signed') {
       let c0 = tries.findIndex((u) => u && u.e <= Math.max(4 * o.tol, 3 * best)); if (c0 < 0 || c0 > pick) c0 = pick;
       for (let c = c0, k = 0; c < ladder.length && k < 6 && !posGreat && !posQuit && !halt(); c++) {
-        if (tries[c] === undefined) yield Object.assign({ stage: 'poles' }, tryAt(c));
+        if (tries[c] === undefined) yield* tryAtG(c);
         const t = tries[c]; if (!t) continue;
-        const m = make(t.N, unionPoles(c), true); k++;
+        tick.phase = 'model'; tick.what = '양수 소자만 · 극점 ' + t.N + '개까지';
+        const m = yield* makeG(t.N, unionPoles(c), true); k++;
         if (m) {
           cands.push(m); posHist.push(m.err.rms); if (good(m)) posGood = true; if (great(m)) posGreat = true;
-          yield Object.assign({ stage: 'model' }, sayPos(m, t.N));
+          yield* emit(Object.assign({ stage: 'model' }, sayPos(m, t.N)));
         } else posHist.push(Infinity);
         if (!posGood && k >= 3) { const now = Math.min.apply(null, posHist), before = Math.min.apply(null, posHist.slice(0, posHist.length - 2)); if (now > 0.8 * before) posQuit = true; }
       }
     }
     if (o.mode !== 'pos' && !posGood) {
       for (let c = pick, k = 0, bad = 0; c < ladder.length && !sgnGreat && k < (sgnGood ? 4 : 6) && !halt(); c++) {
-        if (tries[c] === undefined) yield Object.assign({ stage: 'poles' }, tryAt(c));
+        if (tries[c] === undefined) yield* tryAtG(c);
         const t = tries[c]; if (!t) continue;
-        const m = make(t.N, t.pol, false); k++;
+        tick.phase = 'model'; tick.what = '부호 허용 · 극점 ' + t.N + '개';
+        const m = yield* makeG(t.N, t.pol, false); k++;
         if (!m) continue;
         cands.push(m); if (good(m)) sgnGood = true; if (great(m)) sgnGreat = true;
-        yield Object.assign({ stage: 'model' }, saySgn(m));
-        if (!sgnGood && m.err.rms > 4 * o.tol && m.err.rms > 10 * m.errRaw.rms) { if (++bad >= 2) { yield Object.assign({ stage: 'note' }, say('부호 허용 모델은 수동성 보정 뒤에 오차가 커져서 차수를 더 올리지 않습니다.')); break; } } else bad = 0;
+        yield* emit(Object.assign({ stage: 'model' }, saySgn(m)));
+        // 큰 모델은 한 번 더 만드는 데 수십 초가 든다: 목표 안에 들어왔으면 거기서 멈춘다(더 낮추려면 목표 오차를 낮춰 다시 돌리면 된다)
+        if (good(m) && !great(m) && m.stat.sections > 400) { yield* emit(Object.assign({ stage: 'note' }, say('목표 안에 들어왔고 모델이 커서(묶음 ' + m.stat.sections + '개) 차수를 더 올리지 않습니다.'))); break; }
+        if (!sgnGood && !over() && m.err.rms > 4 * o.tol && m.err.rms > 10 * m.errRaw.rms) { if (++bad >= 2) { yield* emit(Object.assign({ stage: 'note' }, say('부호 허용 모델은 수동성 보정 뒤에 오차가 커져서 차수를 더 올리지 않습니다.'))); break; } } else bad = 0;
       }
     }
     if (!cands.length) throw new Error('모델을 만들지 못했습니다.');
+    if (over()) stopped = true;
     const bestOf = (kind) => { const L = cands.filter((c) => c.kind === kind), g = L.filter(good); return (g.length ? g : L).reduce((b, c) => (!b || c.err.rms < b.err.rms ? c : b), null); };
     const bp = bestOf('pos'), bs = bestOf('signed');
     let cur;
@@ -5767,31 +5965,37 @@
     else cur = bp && bs ? (bp.err.rms <= 1.5 * bs.err.rms ? bp : bs) : (bp || bs);
     /* 고른 모델 정리: 몫이 작은 묶음부터 하나씩 빼 보고, 빼도 (잡음 한계를 뺀) 오차가 5 % 넘게 늘지 않으면 뺀 채로 둔다.
      * 데이터의 반올림 잡음에 맞춰져 생긴 fF 급 캐패시터 같은 것들이 여기서 사라진다. 직류 저항에 0.1 % 넘게 관여하는 묶음은 그대로 둔다. */
-    const slim = (c) => {
-      const m = c.model, e0 = compare(m, Tall), limR = 1.05 * e0.rms + 1e-7, limM = 1.05 * e0.max + 1e-6, keep = clone(m), sh = secShare(m, ws), gdc = new Map();
+    const slimG = function* (c) {   // 그만하라는 신호가 오면 그때까지 뺀 데서 멈춘다
+      const m = c.model, e0 = yield* compareG(m, Tall, ctl), limR = 1.05 * e0.rms + 1e-7, limM = 1.05 * e0.max + 1e-6, keep = clone(m), sh = secShare(m, ws), gdc = new Map();
       for (const q of m.sections) { const k = q.a + ':' + q.b; gdc.set(k, (gdc.get(k) || 0) + secG0(q)); }
       const ord = m.sections.map((q, i) => i).filter((i) => !m.sections[i].comp && sh[i] < 0.2).sort((x, y) => sh[x] - sh[y]).map((i) => m.sections[i]);
       let cut = 0;
       for (const q of ord) {
+        if (over()) break;
         const G = gdc.get(q.a + ':' + q.b); if (G !== 0 && Math.abs(secG0(q)) > 1e-3 * Math.abs(G)) continue;
         const i = m.sections.indexOf(q); m.sections.splice(i, 1);
-        const e = compare(m, Tall);
+        const e = yield* compareG(m, Tall, ctl);
         if (e.rms <= limR && e.max <= limM) cut++; else m.sections.splice(i, 0, q);
+        yield* pause();
       }
-      if (cut && (c.kind === 'signed' || c.comp) && !passivity(m, wlo, whi).ok) { m.sections = keep.sections; cut = 0; }
-      if (cut) { c.err = compare(m, Tall); c.stat = modelStats(m); }
+      if (cut && (c.kind === 'signed' || c.comp) && !(yield* passivityG(m, wlo, whi, ctl)).ok) { m.sections = keep.sections; cut = 0; }
+      if (cut) { c.err = yield* compareG(m, Tall, ctl); c.stat = modelStats(m); }
       return cut;
     };
-    const cut = slim(cur);
+    tick.phase = 'slim'; tick.what = '빼도 되는 묶음 찾기'; tick.step = '';
+    const cut = over() ? 0 : yield* slimG(cur);
+    if (over()) stopped = true;
     if (cut) say('정리: 빼도 오차가 늘지 않는 묶음 ' + cut + '개를 뺌 → 묶음 ' + cur.stat.sections + '개, 오차 ' + pc(cur.err.rms));
     const brief = (c) => (c ? { rms: c.err.rms, max: c.err.max, rawRms: c.errRaw.rms, stat: c.stat, order: c.N, enforced: c.enforced, comp: c.comp } : null);
+    tick.what = '마지막 수동성 확인';
+    const passive = yield* passivityG(cur.model, wlo, whi, ctl);
     return {
-      model: cur.model, err: cur.err, errRaw: cur.errRaw, order: cur.N, band: [fa, fb], used: cur.kind, comp: cur.comp, enforced: cur.enforced, met: good(cur), passive: passivity(cur.model, wlo, whi),
+      model: cur.model, err: cur.err, errRaw: cur.errRaw, order: cur.N, band: [fa, fb], used: cur.kind, comp: cur.comp, enforced: cur.enforced, met: good(cur), passive,
       nfit: M, npts: band.length, tries: done().map((u) => ({ N: u.N, e: u.e })), dc: brs.map((br, k) => Object.assign({ a: br[0], b: br[1] }, dc[k])), stat: cur.stat,
       alt: { pos: brief(bp), signed: brief(bs) }, stopped, cut, fAll: band.map((j) => F[j]), idx: band,
     };
   }
-  function fit(net, opt) { const g = fitGen(net, opt); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
+  function fit(net, opt) { return drain(fitGen(net, opt)); }
 
   /* =====================================================================
    * 7. SPICE 넷리스트 쓰기 · 읽기 · 포트 어드미턴스 계산(검산)
@@ -5911,18 +6115,22 @@
     }
     for (let i = 0; i < np; i++) for (let j = 0; j < np; j++) { Yr[i * np + j] = ar[i * nt + j]; Yi[i * np + j] = ai[i * nt + j]; }
   }
-  /* 쓴 넷리스트를 다시 읽어, 모델 식과 얼마나 같은지 본다(내보내기 실수 잡기). 반환: 최대 상대 차이 */
-  function verifyNetlist(text, model, freqs) {
+  /* 쓴 넷리스트를 다시 읽어, 모델 식과 얼마나 같은지 본다(내보내기 실수 잡기). 반환: 최대 상대 차이
+   * (생성기) 노드가 수백 개인 넷리스트는 주파수 한 점에 몇 ms 씩 들어 160점이면 1초 가까이 걸린다 — opt.slice(ms, 기본 40)마다 차례를 넘긴다(0 이면 점마다). */
+  function* verifyNetlistGen(text, model, freqs, opt) {
+    const slice = opt && opt.slice != null ? opt.slice : 40; let last = Date.now();
     const ckt = parseNetlist(text), n = model.n, nn = n * n, a = new Float64Array(nn), b = new Float64Array(nn), c = new Float64Array(nn), d = new Float64Array(nn);
     if (ckt.np !== n) throw new Error('넷리스트의 포트 수가 모델과 다릅니다.');
     let worst = 0, fw = 0;
     for (const f of freqs) {
+      if (Date.now() - last >= slice) { yield { stage: 'work', part: 'verify' }; last = Date.now(); }
       const w = TWO_PI * f; portY(ckt, w, a, b); modelY(model, w, c, d);
       let sc = 0, df = 0; for (let e = 0; e < nn; e++) { sc = Math.max(sc, hyp(c[e], d[e])); df = Math.max(df, hyp(a[e] - c[e], b[e] - d[e])); }
       if (sc > 0 && df / sc > worst) { worst = df / sc; fw = f; }
     }
     return { worst, f: fw, nodes: ckt.nt, elements: ckt.els.length };
   }
+  function verifyNetlist(text, model, freqs) { return drain(verifyNetlistGen(text, model, freqs, null)); }
   /* LTspice 용 Vdroop 시험 회로.
    * o: { name, sub(넷리스트 글), n, vrmPort, loadPort, mode('ideal' | 'rl' | 'none'), v0, rv, lv, i0, di, tr, td(계단 시작 시각), tstop, dtmax, flavor, notes: [주석 줄] } */
   function testbench(o) {
@@ -5968,7 +6176,7 @@
    * 전압은 v0 에서 벗어난 양(전원 = 0 V 로 놓음). 상태는 모두 소자의 전압 · 전류라서 구간마다 시간 간격을 바꿔도 된다.
    * sched: [[h, 횟수, be], …] 차례로 이어 붙인 구간들. be 가 참이면 그 구간은 후진 오일러(부하 전류의 기울기가 꺾인 직후 한 걸음에 써서
    * 사다리꼴 공식의 수치 떨림을 막는다). load(t): 시각 t 의 부하 전류. 반환: { t, v: 부하 포트 전압 편차, rdc, dcOk } */
-  function tranModel(model, c, sched, load) {
+  function* tranModelG(model, c, sched, load, ctl) {
     const n = model.n, lp = c.load.port, vp = c.vrm.port, list = model.sections.map((s) => ({ a: s.a, b: s.b, ch: chainOf(s), g0: secG0(s) }));
     let ideal = false;
     if (c.vrm.mode === 'rl' && (c.vrm.r > 0 || c.vrm.l > 0)) { const ch = []; if (c.vrm.r > 0) ch.push([0, c.vrm.r]); if (c.vrm.l > 0) ch.push([1, c.vrm.l]); list.push({ a: vp, b: -1, ch, g0: c.vrm.r > 0 ? 1 / c.vrm.r : Infinity, vrm: true }); }
@@ -6025,9 +6233,7 @@
     }
     v[0] = V[lp];
     let k = 0, t = 0;
-    for (let z = 0; z < sched.length; z++) {
-      const h = sched[z][0], cnt = sched[z][1];
-      if (z) setH(h, sched[z][2]);
+    const run = (h, cnt) => {   // 시간 걸음 cnt 개를 나아간다
       for (let c2 = 0; c2 < cnt; c2++) {
         k++; t += h;
         rhs.fill(0);
@@ -6055,9 +6261,16 @@
         }
         v[k] = V[lp]; tt[k] = t;
       }
+    };
+    const CH = Math.max(16, Math.round(3e5 / (nb + n * n + 8)));   // 한 묶음이 1 ms 쯤 되게
+    for (let z = 0; z < sched.length; z++) {
+      const h = sched[z][0], cnt = sched[z][1];
+      if (z) setH(h, sched[z][2]);
+      for (let did = 0; did < cnt;) { const m = Math.min(CH, cnt - did); run(h, m); did += m; if (ctl && ctl.due()) { yield ctl.tick; ctl.mark(); } }
     }
     return { t: tt, v, rdc, dcOk, work: total * nb };
   }
+  function tranModel(model, c, sched, load) { return drain(tranModelG(model, c, sched, load, null)); }
   /* 시간 구간 짜기: [0, t0] 는 정상 상태(몇 걸음), 램프 [t0, t0 + tr] 는 m 등분, 그 뒤로는 간격을 두 배씩 키우되
    * 관찰 시간의 1/1000 을 넘기지 않는다. lev 를 1 올리면 모든 간격이 반이 되고 시각 점은 앞 단계의 점을 모두 포함한다. */
   function tranSched(T, t0, tr, lev) {
@@ -6068,10 +6281,12 @@
     return sched;
   }
   /* Vdroop: 모델은 시간 영역에서 풀고(간격을 반씩 줄여 가며 답이 더 변하지 않을 때까지), 데이터는 모델과의 차이 ΔZ 가 만드는 전압만 주파수 영역에서 더한다.
-   * droopGen 은 단계마다 { stage:'tran', lev } 를 내놓는 생성기. 결과: { t, vm, vd, il, …, conv, waveOk, errEst, rmsEst, hRamp, hNeed, ring, fTop }
+   * droopGen 은 단계마다 { stage: 'tran', lev } 를, 계산 도중에는 opt.slice(ms, 기본 40)마다 { stage: 'work', part: 'freq' | 'tran' | 'delta', lev } 를 내놓는 생성기. 결과: { t, vm, vd, il, …, conv, waveOk, errEst, rmsEst, hRamp, hNeed, ring, fTop }
    *  c: { v0, vrm: { port, mode: 'ideal' | 'rl' | 'none', r, l }, load: { port, i0, di, tr }, tobs, band: [맞춤 대역], dband: [데이터 대역] } */
-  function* droopGen(net, model, c) {
+  function* droopGen(net, model, c, opt) {
     const n = model.n, nn = n * n, lp = c.load.port, vp = c.vrm.port, F = net.f, Mall = F.length;
+    const slice = (opt && opt.slice) || 40, tick = { stage: 'work', part: 'freq', lev: 0 };
+    const ctl = { tick, last: Date.now(), due() { return Date.now() - this.last >= slice; }, mark() { this.last = Date.now(); } };
     const yr = new Float64Array(nn), yi = new Float64Array(nn), zr = new Float64Array(nn), zi = new Float64Array(nn), out = new Float64Array(2);
     const term = (w) => { // 전원 쪽 종단을 붙인 뒤 부하 포트에서 본 임피던스 → out
       if (c.vrm.mode !== 'none') {
@@ -6085,6 +6300,7 @@
     // 주파수 영역: 데이터 점마다 (전원 종단까지 붙인) 부하 포트 임피던스
     const zdR = new Float64Array(Mall), zdI = new Float64Array(Mall), zmR = new Float64Array(Mall), zmI = new Float64Array(Mall);
     for (let k = 0; k < Mall; k++) {
+      if ((k & 31) === 31 && ctl.due()) { yield tick; ctl.mark(); }
       const w = TWO_PI * F[k];
       for (let e = 0; e < nn; e++) { yr[e] = net.Yr[k * nn + e]; yi[e] = net.Yi[k * nn + e]; }
       term(w); zdR[k] = out[0]; zdI[k] = out[1];
@@ -6093,13 +6309,14 @@
     // 시간 영역(모델)
     const tr = c.load.tr, T = c.tobs, i0 = c.load.i0, di = c.load.di, t0 = 0.05 * T, BUDGET = c.budget || 1.5e8;
     const iAt = (t) => i0 + di * (t <= t0 ? 0 : Math.min(1, (t - t0) / tr));
-    let lev = 0, sim = tranModel(model, c, tranSched(T, t0, tr, 0), iAt), conv = false, errEst = NaN, swing = 0;
+    tick.part = 'tran';
+    let lev = 0, sim = yield* tranModelG(model, c, tranSched(T, t0, tr, 0), iAt, ctl), conv = false, errEst = NaN, swing = 0;
     for (let k = 0; k < sim.v.length; k++) swing = Math.max(swing, Math.abs(sim.v[k] - sim.v[0]));
     const tolV = Math.max(1e-7, 2e-4 * swing);
     let rmsEst = NaN; const mins = [sim.v.reduce((a, b) => Math.min(a, b), Infinity)];
     while (lev < 7 && sim.work * 2 <= BUDGET) {
-      yield { stage: 'tran', lev: lev + 1 };
-      const s2 = tranModel(model, c, tranSched(T, t0, tr, lev + 1), iAt);
+      yield { stage: 'tran', lev: lev + 1 }; ctl.mark(); tick.lev = lev + 1;
+      const s2 = yield* tranModelG(model, c, tranSched(T, t0, tr, lev + 1), iAt, ctl);
       let d2 = 0, m1 = Infinity, m2 = Infinity, x1 = -Infinity, x2 = -Infinity;
       for (let k = 0; k < sim.v.length; k++) { const a = sim.v[k], e = s2.v[2 * k] - a; d2 += e * e; if (a < m1) m1 = a; if (a > x1) x1 = a; }
       for (let k = 0; k < s2.v.length; k++) { const a = s2.v[k]; if (a < m2) m2 = a; if (a > x2) x2 = a; }
@@ -6111,6 +6328,7 @@
       if (errEst <= tolV && rmsEst <= tolV) { conv = true; break; }
     }
     const waveOk = rmsEst <= 5 * tolV; if (!conv && errEst <= tolV) conv = true;
+    tick.part = 'delta'; tick.lev = lev;
     const steps = sim.v.length - 1, tt = sim.t;
     /* 데이터와 모델의 차이 ΔZ 가 만드는 전압을 더한다. 데이터가 있는 주파수(c.dband, 없으면 c.band)를 모두 쓴다.
      *  · 맞춤 대역(c.band) 안: 데이터 점에서의 차이(Zd − Zm)를 점 사이에서 이어 쓴다. 점 사이의 모양은 모델이 채운다.
@@ -6136,6 +6354,7 @@
       const f2 = N1 / (8 * W), multi = fHiD > f2 * 1.0001, f1 = multi ? f2 / 2 : Infinity;
       const dR = new Float64Array(N1), dI = new Float64Array(N1);
       for (let k = 1; k < N1 / 2; k++) {
+        if ((k & 255) === 255 && ctl.due()) { yield tick; ctl.mark(); }
         const f = k / W; if (f < fLoD) continue; if (f > fHiD) break;
         const wt = multi ? fall(f, f1, f2) : 1; if (wt <= 0) break;
         dzAt(f);
@@ -6145,11 +6364,13 @@
         dR[k] = xr; dI[k] = xi; dR[N1 - k] = xr; dI[N1 - k] = -xi; if (!fBot) fBot = f; fTop = f;
       }
       fft(dR, dI, true);
+      if (ctl.due()) { yield tick; ctl.mark(); }
       // 높은 대역들: 오르는 모서리 하나(τ = 0 에서 tr 동안 0 → ΔI)의 응답. 주기는 그 대역 맨 아래 주파수의 256 주기
       const bands = [];
       for (let a1 = f1, a2 = f2; multi && a1 < fHiD;) {
         const Wj = 256 / a1, top = NB / (8 * Wj), last = fHiD <= top, b1 = last ? Infinity : top / 2, b2 = last ? Infinity : top, hR = new Float64Array(NB), hI = new Float64Array(NB);
         for (let m = 1; m < NB / 2; m++) {
+          if ((m & 255) === 255 && ctl.due()) { yield tick; ctl.mark(); }
           const f = m / Wj; if (f <= a1) continue; if (f > fHiD || f >= b2) break;
           const wt = (1 - fall(f, a1, a2)) * fall(f, b1, b2); if (wt <= 0) continue;
           dzAt(f);
@@ -6157,7 +6378,9 @@
           const xr = dz[0] * cr - dz[1] * ci, xi = dz[0] * ci + dz[1] * cr;
           hR[m] = xr; hI[m] = xi; hR[NB - m] = xr; hI[NB - m] = -xi; fTop = f;
         }
+        if (ctl.due()) { yield tick; ctl.mark(); }
         fft(hR, hI, true);
+        if (ctl.due()) { yield tick; ctl.mark(); }
         let tl = 0; for (let j = Math.floor(0.625 * NB); j < Math.floor(0.75 * NB); j++) tl = Math.max(tl, Math.abs(hR[j]));
         hfTail = Math.max(hfTail, tl); bands.push({ W: Wj, v: hR });
         if (last) break; a1 = b1; a2 = b2;
@@ -6175,6 +6398,7 @@
     const vmF = sim.v, vdF = new Float64Array(steps + 1);
     let vminM = Infinity, vminD = Infinity, tM = 0, tD = 0, dmax = 0;
     for (let k = 0; k <= steps; k++) {
+      if ((k & 4095) === 4095 && ctl.due()) { yield tick; ctl.mark(); }
       const dv = dvAt(tt[k]), a = c.v0 + vmF[k], b = a - dv; vmF[k] = a; vdF[k] = b;
       if (a < vminM) { vminM = a; tM = tt[k]; } if (b < vminD) { vminD = b; tD = tt[k]; }
       if (Math.abs(dv) > dmax) dmax = Math.abs(dv);
@@ -6211,7 +6435,7 @@
       f: F, zd: [zdR, zdI], zm: [zmR, zmI],
     };
   }
-  function droop(net, model, c) { const g = droopGen(net, model, c); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
+  function droop(net, model, c) { return drain(droopGen(net, model, c)); }
   // 모델의 Y · Z 곡선 (그림용). freqs: Hz 배열
   function modelCurves(model, freqs) {
     const n = model.n, nn = n * n, M = freqs.length, Yr = new Float64Array(M * nn), Yi = new Float64Array(M * nn), Zr = new Float64Array(M * nn), Zi = new Float64Array(M * nn), ok = new Uint8Array(M);
@@ -6226,8 +6450,8 @@
 
   const RLCFIT = {
     parseTouchstone, writeTouchstone, toNet, netZ, qa, secShare, branchList, branchData, fit, fitGen, compare, mkTargets, polish, passivity, compensate, modelStats, modelY, secY, secNeg, canon,
-    netlist, parseNetlist, portY, verifyNetlist, testbench, droop, droopGen, tranModel, tranSched, modelCurves, prune, tidy, cinv, num,
-    _: { qr, lstsq, nnls, lsi, eigReal, symMinEig, symMinVec, cinv, fft, vf, cholSolve, enforce },
+    netlist, parseNetlist, portY, verifyNetlist, verifyNetlistGen, testbench, droop, droopGen, tranModel, tranSched, modelCurves, prune, tidy, cinv, num,
+    _: { qr, lstsq, nnls, lsi, lsiB, eigReal, symMinEig, symMinVec, cinv, fft, vf, cholSolve, enforce },
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = RLCFIT;
   else root.RLCFIT = RLCFIT;
@@ -6295,8 +6519,18 @@
   const gn = (id) => parseEng(gv(id));
   const tiles = (el, rows) => { el.innerHTML = rows.filter(Boolean).map((r) => `<div class="metric${r[4] ? ' ' + r[4] : ''}"><span class="ml">${r[0]}</span><span class="mv">${r[1]}<i>${r[2] || ''}</i></span>${r[3] ? `<span class="mn">${r[3]}</span>` : ''}</div>`).join(''); };
   const warnList = (el, items) => { el.innerHTML = items.map((w) => `<li class="${w[0]}">${w[1]}</li>`).join(''); el.hidden = !items.length; };
-  const status = (id, msg, cls) => { const el = $('#' + id); if (el) { el.textContent = msg; el.className = 'status' + (cls ? ' ' + cls : ''); } };
+  const status = (id, msg, cls) => { const el = $('#' + id), cn = 'status' + (cls ? ' ' + cls : ''); if (el) { if (el.textContent !== msg) el.textContent = msg; if (el.className !== cn) el.className = cn; } };   // 같은 글이면 건드리지 않는다(다시 그리지 않게)
   const portName = (i) => 'P' + (S.net ? S.net.ports[i] : i + 1);
+  /* 오래 걸리는 계산은 엔진이 조금씩 끊어 주고(생성기), 여기서는 한 토막을 돌릴 때마다 브라우저에 차례를 넘긴다 — 그 사이에 화면이 그려지고 중지 단추가 눌린다.
+   * setTimeout(0) 은 한 번에 4 ms 넘게 밀리고 탭이 가려지면 1초에 한 번으로 느려지므로, 그런 제한이 없는 메시지 채널로 다음 차례를 잡는다. */
+  const soon = (() => {
+    if (typeof MessageChannel === 'undefined') return (fn) => { setTimeout(fn, 0); };
+    const ch = new MessageChannel(), q = [];
+    ch.port1.onmessage = () => { const fn = q.shift(); if (fn) fn(); };
+    return (fn) => { q.push(fn); ch.port2.postMessage(0); };
+  })();
+  const FIT_MAX_MS = 90000;
+  let verSeq = 0;   // 넷리스트 검산의 차례 번호: 바뀌면 돌고 있던 검산은 버린다(verifyLater)
 
   /* ---------- 화면 뼈대 ---------- */
   function build() {
@@ -6527,13 +6761,24 @@
     const log = $('#rf-log'); log.textContent = ''; log.hidden = false;
     const t0 = performance.now(); S.stop = false; setBusy(true); status('rf-st', '극점을 찾는 중…', 'busy');
     opt.log = (m) => { log.textContent += (log.textContent ? '\n' : '') + m; log.scrollTop = log.scrollHeight; };
-    opt.stop = () => S.stop; opt.maxMs = 90000;
+    opt.stop = () => S.stop; opt.maxMs = FIT_MAX_MS;
     const gen = R.fitGen(S.net, opt);
     const fail = (e) => { setBusy(false); status('rf-st', '오류: ' + e.message, 'err'); if (window.console) console.error(e); };
+    const HEAD = { poles: '극점을 찾는 중… ', model: '모델을 만드는 중… ', slim: '모델을 정리하는 중… ' };
+    let shown = 0;
     const tick = () => {
       let r; try { r = gen.next(); } catch (e) { fail(e); return; }
-      if (!r.done) { if (!S.stop) status('rf-st', (r.value && r.value.stage === 'poles' ? '극점을 찾는 중… ' : '모델을 만드는 중… ') + ((performance.now() - t0) / 1000).toFixed(1) + ' s', 'busy'); setTimeout(tick, 0); return; }
-      S.fit = r.value; S.fitOpt = opt; S.fitMs = performance.now() - t0; S.dirty = false; setBusy(false);
+      if (!r.done) {
+        // 엔진이 내놓는 값: 한 단계가 끝났다는 알림({ stage, msg }) 또는 계산 도중이라는 신호({ stage: 'work', phase, what, step })
+        const v = r.value || {}, work = v.stage === 'work', now = performance.now();
+        if (!S.stop && (!work || now - shown >= 150)) {   // 진행 글은 1초에 예닐곱 번만 바꾼다 — 매번 바꾸면 그리는 데 드는 시간이 계산을 잡아먹는다
+          const sec = (now - t0) / 1000, what = work ? [v.what, v.step].filter(Boolean).join(' · ') : '';
+          shown = now;
+          status('rf-st', (HEAD[work ? v.phase : v.stage] || HEAD.model) + sec.toFixed(1) + ' s' + (what ? ' · ' + what : '') + (sec > 30 ? ` · 최대 ${FIT_MAX_MS / 1000} s` : ''), 'busy');
+        }
+        soon(tick); return;
+      }
+      S.fit = r.value; S.fit.byUser = !!S.stop; S.fitOpt = opt; S.fitMs = performance.now() - t0; S.dirty = false; setBusy(false);
       status('rf-st', `완료 · ${S.fitMs < 1000 ? Math.round(S.fitMs) + ' ms' : (S.fitMs / 1000).toFixed(1) + ' s'}`);
       saveForm();
       try { renderFit(); } catch (e) { fail(e); return; }
@@ -6548,7 +6793,7 @@
   function clearResults() {
     ['rr-tiles', 'rv-tiles', 'rr-tab'].forEach((id) => { $('#' + id).innerHTML = ''; });
     ['rr-warn', 'rv-warn'].forEach((id) => { $('#' + id).hidden = true; });
-    $('#rr-sum').textContent = '변환을 실행하면 결과가 여기에 나옵니다.'; $('#rx-text').value = ''; $('#rx-ver').textContent = ''; S.netText = '';
+    $('#rr-sum').textContent = '변환을 실행하면 결과가 여기에 나옵니다.'; $('#rx-text').value = ''; $('#rx-ver').textContent = ''; S.netText = ''; verSeq++;
     ['rr-z', 'rr-e', 'rv-p', 'rv-z'].forEach((id) => { const cv = $('#' + id); cv._cfg = null; const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); });
     $('#rf-log').hidden = true; status('rf-st', ''); status('rv-st', ''); status('rx-st', '');
   }
@@ -6566,7 +6811,8 @@
       ['수동성', ft.passive.ok ? '통과' : '위반', '', ft.passive.ok ? (ft.enforced || ft.comp ? `보정 ${ft.enforced}회` + (ft.comp ? ` + 메움 가지 ${ft.comp}개` : '') : '보정 없이 통과') : engU(ft.passive.fMin, 'Hz', 3) + ' 근처', ft.passive.ok ? 'good' : 'bad'],
       ['맞춤 대역', engU(ft.band[0], 'Hz', 3) + ' ~ ' + engU(ft.band[1], 'Hz', 3), '', `${ft.npts}점 가운데 ${ft.nfit}점으로 맞춤`, 'txt'],
     ]);
-    if (ft.stopped) W.push(['info', '도중에 끝냈습니다. 그때까지 만든 모델 가운데 가장 좋은 것을 보여 줍니다.']);
+    if (ft.stopped) W.push(['info', ft.byUser ? '도중에 끝냈습니다. 그때까지 만든 모델 가운데 가장 좋은 것을 보여 줍니다.'
+      : `<b>시간 제한(${FIT_MAX_MS / 1000}초)에 걸려 도중에 끝냈습니다.</b> 그때까지 만든 모델 가운데 가장 좋은 것을 보여 줍니다. 포트가 많고 공진이 많은 데이터일수록 오래 걸립니다 — 1단계의 “쓸 포트”에서 전원 · 부하 포트만 남기거나, “맞춤 대역 상한”을 낮추면 훨씬 빨리 끝나고 더 잘 맞습니다.`]);
     if (ft.used === 'signed') W.push(['info', `<b>양수 소자만으로는 ${ft.alt.pos ? pct(ft.alt.pos.rms) + ' % 까지만 맞아' : '목표에 닿지 않아'} 부호 허용 묶음을 썼습니다.</b> 포트끼리만 잇는 π형 구조로는 표현하지 못하는 부분(회로 안쪽 노드)이 있다는 뜻입니다. 넷리스트에는 음수 값 소자 대신 양수 R · C 와 전압 제어 전류원(G)이 들어가고, 전체 회로는 수동성 검사를 통과했습니다.`]);
     if (ft.used === 'pos' && ft.alt.signed && ft.alt.signed.rms < 0.5 * ft.err.rms) W.push(['info', `부호 허용 묶음을 쓰면 ${pct(ft.alt.signed.rms)} % 까지 내려갑니다. 필요하면 “소자 종류”를 바꿔 다시 실행하세요.`]);
     if (!ft.met) {
@@ -6648,7 +6894,11 @@
     const fail = (e) => { setBusy(false); status('rv-st', '오류: ' + e.message, 'err'); if (window.console) console.error(e); };
     const tick = () => {
       let r; try { r = gen.next(); } catch (e) { fail(e); return; }
-      if (!r.done) { status('rv-st', `시간 간격을 줄여 가며 확인 중… (${r.value.lev}단계)`, 'busy'); setTimeout(tick, 0); return; }
+      if (!r.done) {
+        const v = r.value || {};   // { stage: 'tran', lev } 또는 계산 도중의 { stage: 'work', part, lev }
+        status('rv-st', v.part === 'freq' ? '데이터와 모델의 임피던스를 계산하는 중…' : v.part === 'delta' ? '데이터와 모델의 차이를 더하는 중…' : v.lev > 0 ? `시간 간격을 줄여 가며 확인 중… (${v.lev}단계)` : '시간 영역 해석 중…', 'busy');
+        soon(tick); return;
+      }
       S.droop = r.value; S.dcfg = c; setBusy(false);
       status('rv-st', `완료 · ${Math.round(performance.now() - t0)} ms · ${S.droop.steps.toLocaleString()}걸음`);
       saveForm();
@@ -6707,6 +6957,17 @@
 
   /* ---------- 6. 내보내기 ---------- */
   const ascii = (s) => String(s || '').replace(/[^\x20-\x7e]/g, '?');
+  /* 넷리스트 검산을 조금씩 돌린다(묶음이 수백 개인 모델은 1초 가까이 걸려 화면이 멈춘다).
+   * 작은 모델은 첫 걸음에 끝나므로 done 이 바로 불린다. 그사이 넷리스트가 다시 만들어지거나 결과를 지우면(verSeq 가 바뀌면) 하던 검산은 버린다. */
+  function verifyLater(sub, model, freqs, done) {
+    const my = ++verSeq, gen = R.verifyNetlistGen(sub, model, freqs);
+    const step = () => {
+      if (my !== verSeq) return;
+      let r; try { r = gen.next(); } catch (e) { done(null, e); return; }
+      if (r.done) done(r.value, null); else soon(step);
+    };
+    step();
+  }
   function renderExport() {
     const ft = S.fit, ta = $('#rx-text'), ver = $('#rx-ver'); if (!ft) return;
     let name = String(gv('rx-name') || '').trim().replace(/[^A-Za-z0-9_]/g, '_'); if (!/^[A-Za-z_]/.test(name)) name = 'PDN_' + name; if (name === 'PDN_') name = 'PDN_RLC';
@@ -6717,7 +6978,6 @@
         'elements: R ' + ft.stat.R + ', L ' + ft.stat.L + ', C ' + ft.stat.C + (ft.stat.neg ? '  (' + ft.stat.neg + ' sections realised with G sources; no negative R/L/C)' : '') + ',  passivity check: ' + (ft.passive.ok ? 'passed' : 'FAILED'),
         'pins: ' + ports.join(' ') + ' REF   (REF = board reference / ground)'];
       const sub = R.netlist(ft.model, { name, flavor: fl, ports, ref: 'REF', head });
-      const v = R.verifyNetlist(sub, ft.model, logspace(ft.band[0], ft.band[1], 160));
       let text = sub;
       if (tb) {
         // 최대 시간 간격: 5단계의 시간 해석에서 최저 전압이 0.2 % 안으로 들어온 램프 구간 간격(보통 tr/50, 간격에 민감한 모델이면 더 작다)
@@ -6729,9 +6989,13 @@
         text = R.testbench({ name, sub, n: net.n, vrmPort: c.vrm.port, loadPort: c.load.port, mode: c.vrm.mode, v0: c.v0, rv: c.vrm.r, lv: c.vrm.l, i0: c.load.i0, di: c.load.di, tr: c.load.tr, tstop: c.tobs, dtmax, notes, td: d.t0, flavor: fl });
       }
       ta.value = text; S.netText = text; S.netName = name + (tb ? '_tb.cir' : '.lib');
-      const g = (sub.match(/^G\d+ /gm) || []).length;
-      ver.innerHTML = `검산: 이 넷리스트를 다시 읽어 계산한 포트 어드미턴스와 모델 식의 최대 차이 <b>${v.worst < 1e-12 ? '0' : v.worst.toExponential(1)}</b> (상대값) · 노드 ${v.nodes}개 · 소자 ${v.elements}개` + (g ? ` · G 소스 ${g}개` : '') + (gv('rx-tb') && !tb ? ' · 시험 회로는 5단계 계산이 끝나야 붙습니다.' : '');
-    } catch (e) { ta.value = ''; S.netText = ''; ver.textContent = '넷리스트를 만들지 못했습니다: ' + e.message; }
+      const g = (sub.match(/^G\d+ /gm) || []).length, tail = (g ? ` · G 소스 ${g}개` : '') + (gv('rx-tb') && !tb ? ' · 시험 회로는 5단계 계산이 끝나야 붙습니다.' : '');
+      ver.textContent = '검산 중… 이 넷리스트를 다시 읽어 모델 식과 견주고 있습니다.';
+      verifyLater(sub, ft.model, logspace(ft.band[0], ft.band[1], 160), (v, err) => {
+        if (err) { ver.textContent = '넷리스트는 만들었지만 검산하지 못했습니다: ' + err.message; return; }
+        ver.innerHTML = `검산: 이 넷리스트를 다시 읽어 계산한 포트 어드미턴스와 모델 식의 최대 차이 <b>${v.worst < 1e-12 ? '0' : v.worst.toExponential(1)}</b> (상대값) · 노드 ${v.nodes}개 · 소자 ${v.elements}개` + tail;
+      });
+    } catch (e) { verSeq++; ta.value = ''; S.netText = ''; ver.textContent = '넷리스트를 만들지 못했습니다: ' + e.message; }
   }
   async function copyNet() {
     const ta = $('#rx-text'); if (!S.netText) { status('rx-st', '먼저 변환을 실행하세요.', 'err'); return; }
@@ -6764,7 +7028,7 @@
     });
     $('#f-s2rlc').addEventListener('submit', (e) => { e.preventDefault(); runFit(); });
     $('#f-s2rlc').addEventListener('input', markDirty);
-    $('#rf-stop').addEventListener('click', () => { S.stop = true; status('rf-st', '지금 만드는 모델까지만 하고 끝냅니다…', 'busy'); });
+    $('#rf-stop').addEventListener('click', () => { S.stop = true; status('rf-st', '만들던 모델을 마무리하고 끝냅니다…', 'busy'); });
     $('#f-s2rlc-d').addEventListener('submit', (e) => { e.preventDefault(); runDroop(); });
     $('#f-s2rlc-d').addEventListener('change', () => { syncDroopForm(); updateHint(); });
     $('#rr-ent').addEventListener('change', drawZ);

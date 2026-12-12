@@ -55,7 +55,8 @@ python main.py
 | 1 | 🔧 **소켓 접촉 시뮬레이터** | 시뮬레이션 | `ji0816.choi` | Latch(Dial)·HeatSink 모드, 초기 2D 단면도 ↔ Three.js 3D 전환, 좌측 하단 Rubber Socket 압축량 고정 HUD | ✅ Ready |
 | 2 | ⚡ **PDN RLC 등가 모델러** | 시뮬레이션 | `ji0816.choi` | 모델 B(Π 다단 래더)·모델 A(병렬 3-Branch)·ADS Z(2,2) 데모 통합 탭, Touchstone/CSV 파일 첨부 및 **메모장 텍스트 붙여넣기** 지원 | ✅ Ready |
 | 3 | 📦 **자원 관리 현황판** | 도구 | `ji0816.choi` | C56F Lab실(선반 #1~4·캐비닛 #1~4)·C-Line 2F Shop(T5833 `SITE #1~#8` 32슬롯) 3D 디지털 트윈, 자율 로봇 애니메이션, 관리자 인증(`test1!`)·자동 잠금, 로컬 이미지 폴더 연동 | ✅ Ready |
-| 4~7 | 📊 대시보드 / ✏️ 코드 에디터 / 🖼️ 이미지 갤러리 / 🔗 API 테스터 | 분석·개발·도구 | - | 확장용 템플릿 슬롯 | 🚧 Placeholder |
+| 4 | 🎓 **ADS Study Lab · SI/PI 학습** | 학습 | `jw89.choi` | SI·PI·EMI 이론, 실습실 7개(스택업·채널 EYE·크로스토크·반사·PDN Vdroop·EMI·S-파라미터→RLC 변환), ADS식 회로도 연습장, 퀴즈. Touchstone 파일 첨부 및 **텍스트 붙여넣기** 지원, 외부 링크는 주소 복사로 대체(폐쇄망판) | ✅ Ready |
+| 5~8 | 📊 대시보드 / ✏️ 코드 에디터 / 🖼️ 이미지 갤러리 / 🔗 API 테스터 | 분석·개발·도구 | - | 확장용 템플릿 슬롯 | 🚧 Placeholder |
 
 ---
 
@@ -122,6 +123,7 @@ frame-launcher/
 │   ├── socket-simulator/             # 소켓 접촉 시뮬레이터 (2D/3D, vendor/three/)
 │   ├── pdn-pi-ladder-modeler/        # PDN RLC 등가 모델러 (모델 A·B·데모 탭)
 │   ├── resource-manager/             # 자원 관리 현황판 (3D 디지털 트윈, images/, vendor/three/)
+│   ├── ads-study-lab/                # ADS Study Lab (SI/PI 학습 · 실습실 · 회로도 연습장, 빌드 결과물)
 │   └── sample-*                      # 확장용 Placeholder 앱
 └── docs/                             # 운영·개발 문서
     ├── HTML_PAGE_GUIDE.md

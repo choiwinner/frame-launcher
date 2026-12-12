@@ -49,6 +49,22 @@
             "order": 3
         },
         {
+            "id": "ads-study-lab",
+            "title": "ADS Study Lab · SI/PI 학습",
+            "description": "Keysight ADS 전에 SI·PI·EMI를 숫자로 익히는 학습 페이지. 이론, 실습실 7개(스택업·EYE·크로스토크·반사·PDN Vdroop·EMI·S-파라미터→RLC 변환), 회로도 연습장, 퀴즈를 담았습니다.",
+            "author": "jw89.choi",
+            "icon": "🎓",
+            "category": "학습",
+            "status": "ready",
+            "type": "web",
+            "path": "/apps/ads-study-lab/",
+            "open_mode": "iframe",
+            "size": "medium",
+            "color_accent": "#39c59a",
+            "preview_image": "/apps/ads-study-lab/preview.png",
+            "order": 4
+        },
+        {
             "id": "sample-dashboard",
             "title": "대시보드",
             "description": "실시간 데이터 모니터링 대시보드. 차트와 그래프를 통해 데이터를 시각화합니다.",
@@ -61,7 +77,7 @@
             "size": "medium",
             "color_accent": "#8b5cf6",
             "preview_image": null,
-            "order": 4
+            "order": 5
         },
         {
             "id": "sample-editor",
@@ -76,7 +92,7 @@
             "size": "medium",
             "color_accent": "#f59e0b",
             "preview_image": null,
-            "order": 5
+            "order": 6
         },
         {
             "id": "sample-gallery",
@@ -91,7 +107,7 @@
             "size": "medium",
             "color_accent": "#ec4899",
             "preview_image": null,
-            "order": 6
+            "order": 7
         },
         {
             "id": "sample-api-tester",
@@ -106,7 +122,7 @@
             "size": "medium",
             "color_accent": "#14b8a6",
             "preview_image": null,
-            "order": 7
+            "order": 8
         }
     ],
     "pages_config": {

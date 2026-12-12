@@ -335,6 +335,8 @@
     if (isB && isFinite(rTotal) && rTotal > 0 && bestP[3] > 0.95 * rTotal) {
       bestP[3] = 0.95 * rTotal;
     }
+    // 중주파 디캡 1(m1) <= 고주파 디캡 2(m2) 공진 주파수 순 자동 정렬
+    normalizeDecapBranchOrder(modelName, bestP);
     const loss = lossFunc(bestP.map(v => Math.log(Math.max(1e-15, v))));
 
     const params = {};
@@ -612,11 +614,23 @@
     };
   }
 
+  // SPICE 식별자 정제(순수 ASCII 영숫자/언더스코어)
+  function sanitizeSpiceName(raw, fallback = 'RAIL') {
+    let s = String(raw || '').trim().replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+    if (!s) s = fallback;
+    if (/^[0-9]/.test(s)) s = 'R_' + s;
+    return s;
+  }
+
   // T2.3 & T3.6: Valid SPICE netlists (pure ASCII, V_dut 0V source for Model A, R_dc_series for Model B, optional L_vrm)
   function netlistA(params, meta = {}) {
     const isinkDc = meta.isinkDc !== undefined ? meta.isinkDc : 10.0;
     const vdropMv = meta.vdropMv !== undefined ? meta.vdropMv : (params.Rdc * isinkDc * 1e3);
     const lVrm = meta.Lvrm !== undefined ? meta.Lvrm : (params.L_vrm || 0);
+    const subcktName = meta.subcktName ? sanitizeSpiceName(meta.subcktName, 'PDN_RLC_MODEL') : 'PDN_RLC_MODEL';
+    const railNote = meta.railLabel
+      ? `\n* Power Rail: ${String(meta.railLabel).replace(/[^\x20-\x7E]/g, '_')}`
+      : '';
     const vrmSection = lVrm > 0
       ? `R_dc      PORT_VRM    n_vrm1       ${params.Rdc.toExponential(6)}\nL_vrm     n_vrm1      Node_PDN     ${lVrm.toExponential(6)}`
       : `R_dc      PORT_VRM    Node_PDN     ${params.Rdc.toExponential(6)}`;
@@ -625,32 +639,32 @@
       : '';
     return (
 `* ========================================================
-* LTspice / SPICE PDN Multi-Branch Equivalent Model (Model A)
+* LTspice / SPICE PDN Multi-Branch Equivalent Model (Model A)${railNote}
 * Topology: Single-Bus 3-Branch Parallel Decoupling
 * IR Drop: ${vdropMv.toFixed(1)}mV @ ${isinkDc.toFixed(1)}A (R_dc = ${(params.Rdc * 1e3).toFixed(2)}mOhm${lVrm > 0 ? ', L_vrm = ' + (lVrm * 1e9).toFixed(2) + 'nH' : ''})
 * ========================================================
-.subckt PDN_RLC_MODEL PORT_VRM PORT_DUT GND
+.subckt ${subcktName} PORT_VRM PORT_DUT GND
 * 1. DC Path Resistance (Power Plane & Contact Loop)
 ${vrmSection}
 
-* 2. Bulk Tantalum Capacitor Bank
+* 2. Low-Freq Bulk Decoupling Bank (f_SRF = ${formatFreqAscii(calcSrfHz(params.C_bulk, params.L_bulk))})
 R_bulk    Node_PDN    n_b1         ${params.R_bulk.toExponential(6)}
 C_bulk    n_b1        n_b2         ${params.C_bulk.toExponential(6)}
 L_bulk    n_b2        GND          ${params.L_bulk.toExponential(6)}
 
-* 3. MLCC Bank 1 (Valley 1 Shaper)
+* 3. Mid-Freq Decap Bank 1 (f_SRF = ${formatFreqAscii(calcSrfHz(params.C_m1, params.L_m1))})
 R_m1      Node_PDN    n_m1a        ${params.R_m1.toExponential(6)}
 C_m1      n_m1a       n_m1b        ${params.C_m1.toExponential(6)}
 L_m1      n_m1b       GND          ${params.L_m1.toExponential(6)}
 
-* 4. MLCC Bank 2 (Peak & Valley 2 Shaper)
+* 4. High-Freq Decap Bank 2 (f_SRF = ${formatFreqAscii(calcSrfHz(params.C_m2, params.L_m2))})
 R_m2      Node_PDN    n_m2a        ${params.R_m2.toExponential(6)}
 C_m2      n_m2a       n_m2b        ${params.C_m2.toExponential(6)}
 L_m2      n_m2b       GND          ${params.L_m2.toExponential(6)}
 
 * Direct tie to DUT Pad (0V source, current probe)
 V_dut     Node_PDN    PORT_DUT     0
-.ends PDN_RLC_MODEL${cdieNote}`
+.ends ${subcktName}${cdieNote}`
     );
   }
 
@@ -660,6 +674,10 @@ V_dut     Node_PDN    PORT_DUT     0
     const lVrm = meta.Lvrm !== undefined ? meta.Lvrm : (params.L_vrm || 0);
     const isinkDc = meta.isinkDc !== undefined ? meta.isinkDc : 10.0;
     const vdropMv = meta.vdropMv !== undefined ? meta.vdropMv : (rTotal * isinkDc * 1e3);
+    const subcktName = meta.subcktName ? sanitizeSpiceName(meta.subcktName, 'PDN_PI_LADDER_MODEL') : 'PDN_PI_LADDER_MODEL';
+    const railNote = meta.railLabel
+      ? `\n* Power Rail: ${String(meta.railLabel).replace(/[^\x20-\x7E]/g, '_')}`
+      : '';
     const vrmSection = lVrm > 0
       ? `R_dc      PORT_VRM    n_vrm1       ${rdcSeries.toExponential(6)}\nL_vrm     n_vrm1      Node_Bulk    ${lVrm.toExponential(6)}`
       : `R_dc      PORT_VRM    Node_Bulk    ${rdcSeries.toExponential(6)}`;
@@ -668,15 +686,15 @@ V_dut     Node_PDN    PORT_DUT     0
       : '';
     return (
 `* ========================================================
-* LTspice / SPICE PDN Pi-Ladder Equivalent Model (Model B)
-* Topology: VRM -> R_dc${lVrm > 0 ? '+L_vrm' : ''} -> Tantalum -> Plane R/L -> MLCC -> Socket L -> DUT
+* LTspice / SPICE PDN Pi-Ladder Equivalent Model (Model B)${railNote}
+* Topology: VRM -> R_dc${lVrm > 0 ? '+L_vrm' : ''} -> Bulk Cap -> Plane R/L -> Decap Bank 1/2 -> Socket L -> DUT
 * IR Drop: ${vdropMv.toFixed(1)}mV @ ${isinkDc.toFixed(1)}A (R_total = ${(rTotal * 1e3).toFixed(2)}mOhm = R_dc ${(rdcSeries * 1e3).toFixed(2)}mOhm + R_plane ${(params.R_plane * 1e3).toFixed(2)}mOhm${lVrm > 0 ? ', L_vrm = ' + (lVrm * 1e9).toFixed(2) + 'nH' : ''})
 * ========================================================
-.subckt PDN_PI_LADDER_MODEL PORT_VRM PORT_DUT GND
+.subckt ${subcktName} PORT_VRM PORT_DUT GND
 * 1. DC Path Resistance (VRM to Board Bulk; R_dc + R_plane = R_total)
 ${vrmSection}
 
-* 2. Bulk Tantalum Capacitor Bank at Node_Bulk
+* 2. Low-Freq Bulk Decoupling Bank at Node_Bulk (f_SRF = ${formatFreqAscii(calcSrfHz(params.C_bulk, params.L_bulk))})
 R_bulk    Node_Bulk   n_b1         ${params.R_bulk.toExponential(6)}
 C_bulk    n_b1        n_b2         ${params.C_bulk.toExponential(6)}
 L_bulk    n_b2        GND          ${params.L_bulk.toExponential(6)}
@@ -685,27 +703,174 @@ L_bulk    n_b2        GND          ${params.L_bulk.toExponential(6)}
 R_plane   Node_Bulk   n_p1         ${params.R_plane.toExponential(6)}
 L_plane   n_p1        Node_MLCC    ${params.L_plane.toExponential(6)}
 
-* 4. MLCC Bank 1 at Node_MLCC (Valley 1 Shaper)
+* 4. Mid-Freq Decap Bank 1 at Node_MLCC (f_SRF = ${formatFreqAscii(calcSrfHz(params.C_m1, params.L_m1))})
 R_m1      Node_MLCC   n_m1a        ${params.R_m1.toExponential(6)}
 C_m1      n_m1a       n_m1b        ${params.C_m1.toExponential(6)}
 L_m1      n_m1b       GND          ${params.L_m1.toExponential(6)}
 
-* 5. MLCC Bank 2 at Node_MLCC (Peak & Valley 2 Shaper)
+* 5. High-Freq Decap Bank 2 at Node_MLCC (f_SRF = ${formatFreqAscii(calcSrfHz(params.C_m2, params.L_m2))})
 R_m2      Node_MLCC   n_m2a        ${params.R_m2.toExponential(6)}
 C_m2      n_m2a       n_m2b        ${params.C_m2.toExponential(6)}
 L_m2      n_m2b       GND          ${params.L_m2.toExponential(6)}
 
 * 6. Socket / Via / Ball Loop Inductance (Node_MLCC to PORT_DUT)
 L_dut     Node_MLCC   PORT_DUT     ${params.L_dut.toExponential(6)}
-.ends PDN_PI_LADDER_MODEL${cdieNote}`
+.ends ${subcktName}${cdieNote}`
     );
   }
 
   function formatFreq(f) {
+    if (!isFinite(f) || f <= 0) return '-';
     if (f >= 1e9) return (f / 1e9).toFixed(2) + ' GHz';
     if (f >= 1e6) return (f / 1e6).toFixed(2) + ' MHz';
     if (f >= 1e3) return (f / 1e3).toFixed(2) + ' kHz';
     return f.toFixed(1) + ' Hz';
+  }
+
+  function formatFreqAscii(f) {
+    return formatFreq(f);
+  }
+
+  // 직렬 RLC 뱅크의 자체 공진 주파수 f_SRF = 1 / (2*pi*sqrt(L*C))
+  function calcSrfHz(C, L) {
+    if (!isFinite(C) || !isFinite(L) || C <= 0 || L <= 0) return NaN;
+    return 1 / (2 * Math.PI * Math.sqrt(C * L));
+  }
+
+  // 디캡 뱅크 1(m1, 중주파) <= 디캡 뱅크 2(m2, 고주파) 공진 주파수 순 자동 정렬
+  function normalizeDecapBranchOrder(modelName, paramArray, opts = {}) {
+    if (!Array.isArray(paramArray)) return false;
+    const isB = modelName === 'B' || modelName === 'b';
+    const i1 = isB ? 5 : 3; // [C_m1, R_m1, L_m1]
+    const i2 = isB ? 8 : 6; // [C_m2, R_m2, L_m2]
+    if (paramArray.length <= i2 + 2) return false;
+
+    const fixedMask = opts.fixedMask;
+    if (Array.isArray(fixedMask)) {
+      for (let k = 0; k < 3; k++) {
+        if (fixedMask[i1 + k] || fixedMask[i2 + k]) return false;
+      }
+    }
+    // 사용자가 m1/m2에 비대칭 경계를 수동 지정한 경우 순서를 강제하지 않음
+    const bounds = opts.bounds;
+    if (Array.isArray(bounds) && bounds.length > i2 + 2) {
+      for (let k = 0; k < 3; k++) {
+        const b1 = bounds[i1 + k], b2 = bounds[i2 + k];
+        if (!b1 || !b2) continue;
+        if (Math.abs(b1.lo - b2.lo) / Math.max(1e-30, b1.lo) > 1e-6 ||
+            Math.abs(b1.hi - b2.hi) / Math.max(1e-30, b1.hi) > 1e-6) {
+          return false;
+        }
+      }
+    }
+
+    const srf1 = calcSrfHz(paramArray[i1], paramArray[i1 + 2]);
+    const srf2 = calcSrfHz(paramArray[i2], paramArray[i2 + 2]);
+    if (isFinite(srf1) && isFinite(srf2) && srf1 > srf2) {
+      for (let k = 0; k < 3; k++) {
+        const tmp = paramArray[i1 + k];
+        paramArray[i1 + k] = paramArray[i2 + k];
+        paramArray[i2 + k] = tmp;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // 측정 곡선에서 임의 주파수의 |Z|를 log-log 선형 보간
+  function interpolateCurveMag(points, freq) {
+    if (!Array.isArray(points) || points.length === 0 || !isFinite(freq) || freq <= 0) return null;
+    const valid = points.filter(pt => pt.f > 0 && pt.mag > 0);
+    if (valid.length === 0) return null;
+    if (freq < valid[0].f * 0.999 || freq > valid[valid.length - 1].f * 1.001) return null;
+    if (freq <= valid[0].f) return valid[0].mag;
+    if (freq >= valid[valid.length - 1].f) return valid[valid.length - 1].mag;
+
+    let lo = 0, hi = valid.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (valid[mid].f <= freq) lo = mid; else hi = mid;
+    }
+    const p0 = valid[lo], p1 = valid[hi];
+    const lf = Math.log(freq);
+    const lf0 = Math.log(p0.f), lf1 = Math.log(p1.f);
+    const t = Math.abs(lf1 - lf0) > 1e-12 ? (lf - lf0) / (lf1 - lf0) : 0;
+    return Math.exp(Math.log(p0.mag) * (1 - t) + Math.log(p1.mag) * t);
+  }
+
+  // 불러온 측정 곡선에서 하단 오차 비교표용 대표 체크포인트 6~7개 자동 추출
+  function extractCurveCheckpoints(points, params) {
+    if (!Array.isArray(points) || points.length === 0) return [];
+    const valid = points.filter(pt => pt.f > 0 && pt.mag > 0);
+    if (valid.length === 0) return [];
+
+    const fStart = valid[0].f;
+    const fEnd = valid[valid.length - 1].f;
+    const findNearest = (targetF) => {
+      let best = valid[0], bestD = Infinity;
+      for (const pt of valid) {
+        const d = Math.abs(Math.log10(pt.f) - Math.log10(targetF));
+        if (d < bestD) { bestD = d; best = pt; }
+      }
+      return best;
+    };
+
+    const chosen = [];
+    const tryAdd = (pt, name) => {
+      if (!pt || !isFinite(pt.f) || !isFinite(pt.mag)) return;
+      const lf = Math.log10(pt.f);
+      if (chosen.some(c => Math.abs(Math.log10(c.f) - lf) < 0.22)) return;
+      chosen.push({ f: pt.f, z: pt.mag, name });
+    };
+
+    // 1. 저주파 시작점
+    tryAdd(valid[0], '저주파 시작점');
+
+    // 2. 모델 자체 공진(벌크·디캡 1·반공진 피크·디캡 2) 기반 대표 지점
+    const srfBulk = params ? calcSrfHz(params.C_bulk, params.L_bulk) : NaN;
+    const srf1 = params ? calcSrfHz(params.C_m1, params.L_m1) : NaN;
+    const srf2 = params ? calcSrfHz(params.C_m2, params.L_m2) : NaN;
+
+    if (isFinite(srfBulk) && srfBulk >= fStart * 1.4 && srfBulk <= fEnd * 0.8) {
+      tryAdd(findNearest(srfBulk), '저주파 벌크 대역 (SRF 부근)');
+    }
+    if (isFinite(srf1) && srf1 >= fStart * 1.3 && srf1 <= fEnd * 0.85) {
+      tryAdd(findNearest(srf1), '중주파 디캡 1 공진 부근');
+    }
+    if (isFinite(srf1) && isFinite(srf2) && srf2 > srf1 * 1.6) {
+      let peakPt = null;
+      for (const pt of valid) {
+        if (pt.f >= srf1 * 1.05 && pt.f <= srf2 * 0.95) {
+          if (!peakPt || pt.mag > peakPt.mag) peakPt = pt;
+        }
+      }
+      if (peakPt) tryAdd(peakPt, '반공진 피크 (Peak)');
+    }
+    if (isFinite(srf2) && srf2 >= fStart * 1.3 && srf2 <= fEnd * 0.9) {
+      tryAdd(findNearest(srf2), '고주파 디캡 2 공진 부근');
+    }
+
+    // 3. 전체 곡선 최저점 (아직 포함되지 않았다면)
+    let minPt = valid[0];
+    for (const pt of valid) if (pt.mag < minPt.mag) minPt = pt;
+    tryAdd(minPt, '곡선 최저 임피던스 지점');
+
+    // 4. 고주파 종단점
+    tryAdd(valid[valid.length - 1], '고주파 종단점');
+
+    // 5. 지점이 6개 미만이면 로그 균등 분할로 보완 (좁은 대역 파일 대응, 최대 7개 유지)
+    const nDesired = Math.min(7, valid.length);
+    if (chosen.length < nDesired && fEnd > fStart * 1.1) {
+      const log0 = Math.log10(fStart), log1 = Math.log10(fEnd);
+      for (let k = 1; k < nDesired - 1; k++) {
+        if (chosen.length >= nDesired) break;
+        const tf = Math.pow(10, log0 + (log1 - log0) * (k / (nDesired - 1)));
+        tryAdd(findNearest(tf), '대역 대표 지점');
+      }
+    }
+
+    chosen.sort((a, b) => a.f - b.f);
+    return chosen;
   }
 
   function formatOhm(z) {
@@ -1665,6 +1830,11 @@ L_dut     Node_MLCC   PORT_DUT     ${params.L_dut.toExponential(6)}
 
     const bestAll = best.theta.map(Math.exp);
     const bestP = fitLvrm ? bestAll.slice(0, nBase) : bestAll;
+    // 중주파 디캡 1(m1) <= 고주파 디캡 2(m2) 공진 주파수 순 자동 정렬
+    normalizeDecapBranchOrder(modelName, bestP, {
+      fixedMask: fixedMask.slice(0, nBase),
+      bounds: bounds.slice(0, nBase),
+    });
     const bestLvrm = fitLvrm ? bestAll[nBase] : fixedLvrm;
     const evalOptsFinal = { ...evalOptsBase, Lvrm: bestLvrm };
     const params = {};
@@ -1740,6 +1910,958 @@ L_dut     Node_MLCC   PORT_DUT     ${params.L_dut.toExponential(6)}
     };
   }
 
+  // ----------------------------------------------------
+  // 다포트(N-Port) 복소 행렬 연산 및 멀티-파워 Touchstone 엔진
+  // ----------------------------------------------------
+
+  // 일반 N x N 복소 행렬 역행렬 (행 우선 Float64Array, 부분 피벗팅 가우스-조르당)
+  function invertComplexMatrix(ar, ai, n) {
+    const nn = n * n;
+    const br = new Float64Array(nn);
+    const bi = new Float64Array(nn);
+    if (n === 1) {
+      const d = ar[0] * ar[0] + ai[0] * ai[0];
+      if (!(d > 1e-300) || !isFinite(d)) return { re: br, im: bi, ok: false };
+      br[0] = ar[0] / d;
+      bi[0] = -ai[0] / d;
+      return { re: br, im: bi, ok: true };
+    }
+    if (n === 2) {
+      const dr = ar[0] * ar[3] - ai[0] * ai[3] - (ar[1] * ar[2] - ai[1] * ai[2]);
+      const di = ar[0] * ai[3] + ai[0] * ar[3] - (ar[1] * ai[2] + ai[1] * ar[2]);
+      const d = dr * dr + di * di;
+      if (!(d > 1e-300) || !isFinite(d)) return { re: br, im: bi, ok: false };
+      const ir = dr / d, ii = -di / d;
+      br[0] = ar[3] * ir - ai[3] * ii; bi[0] = ar[3] * ii + ai[3] * ir;
+      br[1] = -(ar[1] * ir - ai[1] * ii); bi[1] = -(ar[1] * ii + ai[1] * ir);
+      br[2] = -(ar[2] * ir - ai[2] * ii); bi[2] = -(ar[2] * ii + ai[2] * ir);
+      br[3] = ar[0] * ir - ai[0] * ii; bi[3] = ar[0] * ii + ai[0] * ir;
+      return { re: br, im: bi, ok: true };
+    }
+    const m = 2 * n;
+    const wr = new Float64Array(n * m);
+    const wi = new Float64Array(n * m);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        wr[i * m + j] = ar[i * n + j];
+        wi[i * m + j] = ai[i * n + j];
+      }
+      wr[i * m + n + i] = 1;
+    }
+    for (let k = 0; k < n; k++) {
+      let best = -1, bestMag2 = 0;
+      for (let i = k; i < n; i++) {
+        const vr = wr[i * m + k], vi = wi[i * m + k];
+        const mag2 = vr * vr + vi * vi;
+        if (mag2 > bestMag2) { bestMag2 = mag2; best = i; }
+      }
+      if (best < 0 || !(bestMag2 > 1e-300) || !isFinite(bestMag2)) {
+        return { re: br, im: bi, ok: false };
+      }
+      if (best !== k) {
+        for (let j = 0; j < m; j++) {
+          let t = wr[k * m + j]; wr[k * m + j] = wr[best * m + j]; wr[best * m + j] = t;
+          t = wi[k * m + j]; wi[k * m + j] = wi[best * m + j]; wi[best * m + j] = t;
+        }
+      }
+      const pr = wr[k * m + k] / bestMag2;
+      const pi = -wi[k * m + k] / bestMag2;
+      for (let j = 0; j < m; j++) {
+        const xr = wr[k * m + j], xi = wi[k * m + j];
+        wr[k * m + j] = xr * pr - xi * pi;
+        wi[k * m + j] = xr * pi + xi * pr;
+      }
+      for (let i = 0; i < n; i++) {
+        if (i === k) continue;
+        const fr = wr[i * m + k], fi = wi[i * m + k];
+        if (fr === 0 && fi === 0) continue;
+        for (let j = 0; j < m; j++) {
+          const xr = wr[k * m + j], xi = wi[k * m + j];
+          wr[i * m + j] -= fr * xr - fi * xi;
+          wi[i * m + j] -= fr * xi + fi * xr;
+        }
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        br[i * n + j] = wr[i * m + n + j];
+        bi[i * n + j] = wi[i * m + n + j];
+      }
+    }
+    return { re: br, im: bi, ok: true };
+  }
+
+  // 일반 N x N 복소 행렬 곱 C = A * B
+  function mulComplexMatrix(ar, ai, br, bi, n) {
+    const nn = n * n;
+    const cr = new Float64Array(nn);
+    const ci = new Float64Array(nn);
+    for (let i = 0; i < n; i++) {
+      const ro = i * n;
+      for (let k = 0; k < n; k++) {
+        const aR = ar[ro + k], aI = ai[ro + k];
+        if (aR === 0 && aI === 0) continue;
+        const ko = k * n;
+        for (let j = 0; j < n; j++) {
+          const bR = br[ko + j], bI = bi[ko + j];
+          cr[ro + j] += aR * bR - aI * bI;
+          ci[ro + j] += aR * bI + aI * bR;
+        }
+      }
+    }
+    return { re: cr, im: ci };
+  }
+
+  // N포트 S-행렬 → Z-행렬: Z = Dz (I + S)(I - S)^-1 Dz (저주파 PDN에서 I - S ≈ 2I로 수치 안정)
+  function s2zMultiPort(Sr, Si, z0Arr, n) {
+    const nn = n * n;
+    const omR = new Float64Array(nn);
+    const omI = new Float64Array(nn);
+    const opR = new Float64Array(nn);
+    const opI = new Float64Array(nn);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const idx = i * n + j;
+        const eye = i === j ? 1 : 0;
+        omR[idx] = eye - Sr[idx];
+        omI[idx] = -Si[idx];
+        opR[idx] = eye + Sr[idx];
+        opI[idx] = Si[idx];
+      }
+    }
+    const inv = invertComplexMatrix(omR, omI, n);
+    if (!inv.ok) return { Zr: new Float64Array(nn), Zi: new Float64Array(nn), ok: false };
+    const prod = mulComplexMatrix(opR, opI, inv.re, inv.im, n);
+    const sq = new Float64Array(n);
+    for (let i = 0; i < n; i++) sq[i] = Math.sqrt(Math.max(1e-12, z0Arr ? z0Arr[i] : 50));
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const idx = i * n + j;
+        const sc = sq[i] * sq[j];
+        prod.re[idx] *= sc;
+        prod.im[idx] *= sc;
+      }
+    }
+    return { Zr: prod.re, Zi: prod.im, ok: true };
+  }
+
+  // N포트 Z-행렬 → S-행렬: S = (Znorm - I)(Znorm + I)^-1
+  function z2sMultiPort(Zr, Zi, z0Arr, n) {
+    const nn = n * n;
+    const sq = new Float64Array(n);
+    for (let i = 0; i < n; i++) sq[i] = Math.sqrt(Math.max(1e-12, z0Arr ? z0Arr[i] : 50));
+    const zmR = new Float64Array(nn);
+    const zmI = new Float64Array(nn);
+    const zpR = new Float64Array(nn);
+    const zpI = new Float64Array(nn);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const idx = i * n + j;
+        const invSc = 1 / (sq[i] * sq[j]);
+        const r = Zr[idx] * invSc;
+        const im = Zi[idx] * invSc;
+        const eye = i === j ? 1 : 0;
+        zmR[idx] = r - eye; zmI[idx] = im;
+        zpR[idx] = r + eye; zpI[idx] = im;
+      }
+    }
+    const inv = invertComplexMatrix(zpR, zpI, n);
+    if (!inv.ok) return { Sr: new Float64Array(nn), Si: new Float64Array(nn), ok: false };
+    const prod = mulComplexMatrix(zmR, zmI, inv.re, inv.im, n);
+    return { Sr: prod.re, Si: prod.im, ok: true };
+  }
+
+  // N포트 Y-행렬 → Z-행렬
+  function y2zMultiPort(Yr, Yi, z0Arr, n, normalized = true) {
+    const nn = n * n;
+    const ar = new Float64Array(nn);
+    const ai = new Float64Array(nn);
+    const sq = new Float64Array(n);
+    for (let i = 0; i < n; i++) sq[i] = Math.sqrt(Math.max(1e-12, z0Arr ? z0Arr[i] : 50));
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const idx = i * n + j;
+        const sc = normalized ? (1 / (sq[i] * sq[j])) : 1;
+        ar[idx] = Yr[idx] * sc;
+        ai[idx] = Yi[idx] * sc;
+      }
+    }
+    const inv = invertComplexMatrix(ar, ai, n);
+    return { Zr: inv.re, Zi: inv.im, ok: inv.ok };
+  }
+
+  // N포트 Z-행렬 → Y-행렬
+  function z2yMultiPort(Zr, Zi, n) {
+    const inv = invertComplexMatrix(Zr, Zi, n);
+    return { Yr: inv.re, Yi: inv.im, ok: inv.ok };
+  }
+
+  // Touchstone 주석(!)에서 포트 이름 자동 추출 (Ansys SIwave/HFSS, Cadence PowerSI, Keysight ADS, CST 지원)
+  function extractPortNamesFromComments(text, nPorts) {
+    const names = new Array(nPorts).fill(null);
+    const prio = new Array(nPorts).fill(0);
+    const lines = String(text || '').split(/\r?\n|\r/);
+    const setName = (idx1Based, rawName, p) => {
+      const idx = idx1Based - 1;
+      if (idx < 0 || idx >= nPorts) return;
+      const cleaned = String(rawName || '').trim().replace(/^["']|["']$/g, '').trim();
+      if (!cleaned || /^impedance/i.test(cleaned) || /^\d+(\.\d+)?$/.test(cleaned)) return;
+      if (p >= prio[idx]) {
+        names[idx] = cleaned;
+        prio[idx] = p;
+      }
+    };
+    for (const rawLine of lines) {
+      const bang = rawLine.indexOf('!');
+      if (bang < 0) continue;
+      const comment = rawLine.slice(bang + 1).trim();
+      if (!comment) continue;
+      // 1) Ansys HFSS/SIwave: ! Port[1] = VRM_VDD
+      let m = /^(?:port|pin)\s*\[\s*(\d+)\s*\]\s*[:=]\s*(.+)$/i.exec(comment);
+      if (m) { setName(parseInt(m[1], 10), m[2], 3); continue; }
+      // 2) Cadence PowerSI / ADS: ! Port 1 = DIE-1 VDD25 또는 ! Port 1: VDD_VRM
+      m = /^(?:port|pin)\s+(\d+)\s*[:=]\s*(.+)$/i.exec(comment);
+      if (m) { setName(parseInt(m[1], 10), m[2], 3); continue; }
+      // 3) CST MWS: ! Touchstone port 1 = CST MWS port 1 ("VDD_PORT")
+      m = /^touchstone\s+port\s+(\d+)\s*=\s*.*?\(\s*"([^"]+)"\s*\)/i.exec(comment);
+      if (m) { setName(parseInt(m[1], 10), m[2], 2); continue; }
+      // 4) Sigrity 상단 헤더: ! Port1_Bump::VDD25 또는 ! Port1 = ...
+      m = /^(?:port|pin)\s*(\d+)\s*(?:[:=]\s*(.+)|[_]([^\s].*))$/i.exec(comment);
+      if (m) {
+        const val = m[2] || m[3] || '';
+        if (!/^impedance/i.test(val)) setName(parseInt(m[1], 10), val, 1);
+      }
+    }
+    return names.map((nm, i) => nm || `Port ${i + 1}`);
+  }
+
+  // 다포트 Touchstone v1.0 / v2.0 파서 (1~32포트, S/Y/Z, RI/MA/DB, Full/Lower/Upper)
+  function parseTouchstoneMultiPort(text, opts = {}) {
+    let freqMult = 1e9; // 기본값: GHz
+    let paramType = 'S';
+    let format = 'MA';
+    let r0 = 50.0;
+    let version = 1;
+    let nDecl = 0;
+    let twoPortOrder = '21_12';
+    let matrixFormat = 'full';
+    let refs = null;
+    let refNeed = 0;
+    let optionFound = false;
+    let stop = false;
+    const portsHint = opts.ports ? parseInt(opts.ports, 10) : 0;
+
+    const rawLines = String(text || '').split(/\r?\n|\r/);
+    const dataLineTokens = [];
+
+    for (const rawLine of rawLines) {
+      if (stop) break;
+      const bang = rawLine.indexOf('!');
+      const line = (bang >= 0 ? rawLine.slice(0, bang) : rawLine).trim();
+      if (!line) continue;
+
+      if (line[0] === '#') {
+        if (!optionFound) {
+          optionFound = true;
+          const toks = line.slice(1).trim().toUpperCase().split(/\s+/).filter(Boolean);
+          for (let i = 0; i < toks.length; i++) {
+            const t = toks[i];
+            if (t === 'HZ') freqMult = 1;
+            else if (t === 'KHZ') freqMult = 1e3;
+            else if (t === 'MHZ') freqMult = 1e6;
+            else if (t === 'GHZ') freqMult = 1e9;
+            else if (t === 'S' || t === 'Y' || t === 'Z') paramType = t;
+            else if (t === 'RI' || t === 'MA' || t === 'DB') format = t;
+            else if (t === 'R' && i + 1 < toks.length) {
+              const parsedR = parseFloat(toks[++i]);
+              if (!isNaN(parsedR) && parsedR > 0) r0 = parsedR;
+            }
+          }
+        }
+        continue;
+      }
+
+      if (line[0] === '[') {
+        const kw = /^\[([^\]]*)\]\s*(.*)$/.exec(line);
+        const key = kw ? kw[1].trim().toLowerCase() : '';
+        const val = kw ? kw[2].trim() : '';
+        if (key === 'version') version = parseFloat(val) || 2;
+        else if (key === 'number of ports') nDecl = parseInt(val, 10) || 0;
+        else if (key === 'two-port data order') twoPortOrder = val.replace(/\s/g, '') === '12_21' ? '12_21' : '21_12';
+        else if (key === 'matrix format') {
+          const mf = val.toLowerCase();
+          if (mf === 'full' || mf === 'lower' || mf === 'upper') matrixFormat = mf;
+        } else if (key === 'reference') {
+          const nums = val.split(/[\s,]+/).filter(Boolean).map(v => Number(v.replace(/[dD]/, 'e'))).filter(v => isFinite(v) && v > 0);
+          refs = nums.slice();
+          const targetN = nDecl || portsHint;
+          refNeed = targetN > 0 ? Math.max(0, targetN - refs.length) : 0;
+        } else if (key === 'noise data' || key === 'end') {
+          stop = true;
+        }
+        continue;
+      }
+
+      const rawToks = line.split(/[\s,]+/).filter(Boolean);
+      const nums = [];
+      let allNum = true;
+      for (const tk of rawToks) {
+        const v = Number(tk.replace(/[dD]/, 'e'));
+        if (!isFinite(v)) { allNum = false; break; }
+        nums.push(v);
+      }
+      if (!allNum || nums.length === 0) continue;
+
+      if (refNeed > 0) {
+        const take = nums.splice(0, refNeed);
+        for (const v of take) refs.push(v);
+        refNeed -= take.length;
+        if (nums.length === 0) continue;
+      }
+      dataLineTokens.push(nums);
+    }
+
+    const per = (k) => (matrixFormat === 'full' ? 2 * k * k : k * (k + 1));
+    let n = nDecl || portsHint;
+    if (!n && dataLineTokens.length > 0) {
+      // 첫 주파수 묶음의 토큰 수로 포트 수 추론 (첫 줄 홀수 + 이어지는 짝수 줄)
+      let cnt = dataLineTokens[0].length;
+      for (let i = 1; i < dataLineTokens.length && dataLineTokens[i].length % 2 === 0; i++) {
+        cnt += dataLineTokens[i].length;
+      }
+      for (let t = 1; t <= 32; t++) {
+        if (1 + per(t) === cnt) { n = t; break; }
+      }
+      if (!n) {
+        // 총 토큰 수 기준 폴백
+        let total = 0;
+        for (const arr of dataLineTokens) total += arr.length;
+        for (const cand of [2, 1, 4, 6, 8, 3, 5, 10, 12, 16]) {
+          const stride = 1 + per(cand);
+          if (total >= stride && total % stride === 0) { n = cand; break; }
+        }
+      }
+    }
+    if (!n || n < 1 || n > 32) {
+      return {
+        ports: 0, version, paramType, format, matrixFormat, twoPortOrder,
+        z0: new Float64Array(0), z0Nominal: r0, portNames: [], optionFound,
+        dcPoint: null, points: [], error: '포트 수를 판별할 수 없습니다(1~32포트 지원).'
+      };
+    }
+
+    const z0Arr = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      z0Arr[i] = (refs && refs.length >= n) ? refs[i] : ((refs && refs.length === 1) ? refs[0] : r0);
+      if (!(z0Arr[i] > 0)) z0Arr[i] = 50.0;
+    }
+
+    const vals = [];
+    for (const arr of dataLineTokens) {
+      for (let i = 0; i < arr.length; i++) vals.push(arr[i]);
+    }
+
+    const stride = 1 + per(n);
+    const maxM = Math.floor(vals.length / stride);
+    const zyNorm = opts.zyNorm !== undefined ? Boolean(opts.zyNorm) : (paramType !== 'S' && version < 2);
+    const sq = new Float64Array(n);
+    for (let i = 0; i < n; i++) sq[i] = Math.sqrt(z0Arr[i]);
+
+    const points = [];
+    let dcPoint = null;
+    let prevF = -Infinity;
+
+    for (let k = 0; k < maxM; k++) {
+      const base = k * stride;
+      const f = vals[base] * freqMult;
+      if (f < 0) continue;
+      if (k > 0 && f <= prevF) break; // 노이즈 데이터 구간 진입 시 중단
+      prevF = f;
+
+      const nn = n * n;
+      const Mr = new Float64Array(nn);
+      const Mi = new Float64Array(nn);
+      let p = base + 1;
+      const put = (r, c) => {
+        const z = pairToComplex(vals[p], vals[p + 1], format);
+        p += 2;
+        Mr[r * n + c] = z.re;
+        Mi[r * n + c] = z.im;
+      };
+      if (matrixFormat === 'full') {
+        for (let a = 0; a < n; a++) {
+          for (let b = 0; b < n; b++) {
+            if (n === 2 && twoPortOrder !== '12_21') put(b, a);
+            else put(a, b);
+          }
+        }
+      } else if (matrixFormat === 'lower') {
+        for (let a = 0; a < n; a++) {
+          for (let b = 0; b <= a; b++) {
+            put(a, b);
+            Mr[b * n + a] = Mr[a * n + b];
+            Mi[b * n + a] = Mi[a * n + b];
+          }
+        }
+      } else {
+        for (let a = 0; a < n; a++) {
+          for (let b = a; b < n; b++) {
+            put(a, b);
+            Mr[b * n + a] = Mr[a * n + b];
+            Mi[b * n + a] = Mi[a * n + b];
+          }
+        }
+      }
+
+      let Sr = null, Si = null, Zr = null, Zi = null, zOk = false;
+      if (paramType === 'S') {
+        Sr = Mr; Si = Mi;
+        const conv = s2zMultiPort(Sr, Si, z0Arr, n);
+        Zr = conv.Zr; Zi = conv.Zi; zOk = conv.ok;
+      } else if (paramType === 'Z') {
+        Zr = new Float64Array(nn); Zi = new Float64Array(nn);
+        for (let a = 0; a < n; a++) {
+          for (let b = 0; b < n; b++) {
+            const idx = a * n + b;
+            const sc = zyNorm ? (sq[a] * sq[b]) : 1;
+            Zr[idx] = Mr[idx] * sc;
+            Zi[idx] = Mi[idx] * sc;
+          }
+        }
+        zOk = true;
+      } else {
+        const conv = y2zMultiPort(Mr, Mi, z0Arr, n, zyNorm);
+        Zr = conv.Zr; Zi = conv.Zi; zOk = conv.ok;
+      }
+
+      const rec = { f, Sr, Si, Zr, Zi, zOk };
+      if (f === 0) dcPoint = rec;
+      else points.push(rec);
+    }
+
+    points.sort((a, b) => a.f - b.f);
+    const portNames = extractPortNamesFromComments(text, n);
+    return {
+      ports: n,
+      version,
+      paramType,
+      format,
+      matrixFormat,
+      twoPortOrder,
+      z0: z0Arr,
+      z0Nominal: z0Arr[0],
+      portNames,
+      optionFound,
+      dcPoint,
+      points,
+    };
+  }
+
+  // 포트명 역할 점수 (+: VRM/보드/BGA 측, -: DUT/다이/범프/부하 측)
+  function scorePortRole(portName) {
+    const s = String(portName || '');
+    let score = 0;
+    if (/(?:^|[\s_:\-\/])(vrm|reg|buck|pmic|ldo|src|source|input|in|bga|ball|pcb|board|brd|bot|pwr_?in)(?:[\s_:\-\/\d]|$)/i.test(s)) score += 2;
+    if (/(?:^|[\s_:\-\/])(dut|die|ic|soc|cpu|gpu|chip|bump|sink|load|output|out|core|mem|dram|top)(?:[\s_:\-\/\d]|$)/i.test(s)) score -= 2;
+    return score;
+  }
+
+  // 포트명 토큰에서 공통 파워 레일명 추론
+  function inferRailName(clusterPorts, portNames, fallbackIndex) {
+    const ROLE_STOP = /^(port|pin|p\d+|die\d*|bga\d*|bump\d*|ball\d*|vrm\d*|dut\d*|pcb|pkg|board|brd|sink\d*|load\d*|src\d*|source|reg\d*|pmic\d*|buck\d*|ldo\d*|in|out|input|output|top|bot|pad\d*|net|rail|pwr|power|t|ch\d*|\d+)$/i;
+
+    // 역할 접두/접미어를 제거한 정규화 레일명 추출 (예: "DIE1_VDD_CORE" -> "VDD_CORE", "BGA-6 VDD25" -> "VDD25")
+    const stripRoleName = (nm) => {
+      const words = String(nm || '').trim().split(/[\s,;:=\/\\]+/).filter(Boolean);
+      const cleanedWords = [];
+      for (const w of words) {
+        if (ROLE_STOP.test(w)) continue;
+        // 하이픈으로 연결된 역할 접두어(예: DIE-1, BGA-6) 제거
+        if (/^(die|bga|bump|ball|vrm|dut|port|pin|sink|load|src|reg|pmic|ch)-?\d+$/i.test(w)) continue;
+        const parts = w.split('_').filter(Boolean);
+        while (parts.length > 1 && ROLE_STOP.test(parts[0])) parts.shift();
+        while (parts.length > 1 && ROLE_STOP.test(parts[parts.length - 1])) parts.pop();
+        const joined = parts.join('_');
+        if (joined && !ROLE_STOP.test(joined)) cleanedWords.push(joined);
+      }
+      return cleanedWords.join('_');
+    };
+
+    const stripped = clusterPorts.map(p => stripRoleName(portNames[p])).filter(Boolean);
+    if (stripped.length === clusterPorts.length && stripped.length > 0) {
+      const firstU = stripped[0].toUpperCase();
+      if (stripped.every(s => s.toUpperCase() === firstU)) {
+        return stripped[0];
+      }
+    }
+
+    const tokenize = (nm) => {
+      const raw = String(nm || '').split(/[\s,;:=\-\/\\]+/).filter(Boolean);
+      const out = [];
+      const st = stripRoleName(nm);
+      if (st) out.push(st);
+      for (const piece of raw) {
+        out.push(piece);
+        if (piece.includes('_')) {
+          for (const sub of piece.split('_').filter(Boolean)) out.push(sub);
+        }
+      }
+      return out.filter(tok => !ROLE_STOP.test(tok) && tok.length >= 2);
+    };
+
+    const lists = clusterPorts.map(p => tokenize(portNames[p]));
+    if (lists.length >= 2) {
+      const firstUpper = lists[0].map(t => t.toUpperCase());
+      const common = [];
+      for (let i = 0; i < lists[0].length; i++) {
+        const u = firstUpper[i];
+        const inAll = lists.every(lst => lst.some(t => t.toUpperCase() === u));
+        if (inAll && !common.some(c => c.toUpperCase() === u)) common.push(lists[0][i]);
+      }
+      if (common.length > 0) {
+        common.sort((a, b) => {
+          const ap = /(vdd|vcc|vss|vpp|vtt|vin|vout|avdd|dvdd)/i.test(a) ? 1 : 0;
+          const bp = /(vdd|vcc|vss|vpp|vtt|vin|vout|avdd|dvdd)/i.test(b) ? 1 : 0;
+          if (ap !== bp) return bp - ap;
+          return b.length - a.length;
+        });
+        return common[0];
+      }
+    }
+    if (stripped.length > 0) return stripped[0];
+    if (lists.length >= 1 && lists[0].length > 0) return lists[0][0];
+    return `Power_${fallbackIndex + 1}`;
+  }
+
+  // 신호선 이름 힌트 판별 (PowerSI 패키지 파일 등에 DATA/CLK 포트가 섞여 있을 때 참고 표시)
+  function isSignalRailHint(name) {
+    const s = String(name || '');
+    if (/(vdd|vcc|vss|vpp|vtt|vin|vout|pwr|power|rail|avdd|dvdd)/i.test(s)) return false;
+    return /(?:^|[\s_\-])(data\d*|dq\d*|dqs\d*|clk\d*|tx\d*|rx\d*|addr\d*|cmd\d*|sig\d*|io\d*)(?:[\s_\-]|$)/i.test(s);
+  }
+
+  // 다포트 Touchstone에서 개별 파워 레일 자동 인식 (저주파 Z/Y/S 통합 결합도 + 포트명 추론)
+  function detectPowerRails(parsed, opts = {}) {
+    const n = parsed ? parsed.ports : 0;
+    const portNames = (parsed && parsed.portNames) ? parsed.portNames.slice() : Array.from({ length: n }, (_, i) => `Port ${i + 1}`);
+    const coupling = Array.from({ length: n }, (_, i) => {
+      const row = new Array(n).fill(0);
+      row[i] = 1;
+      return row;
+    });
+    if (!parsed || n === 0 || !parsed.points || parsed.points.length === 0) {
+      return { rails: [], couplingMatrix: coupling, portNames, detectedAtFreq: null };
+    }
+
+    // 최저 주파수 최대 3개 샘플에서 Z/Y/S 통합 결합도 산출
+    const validPts = parsed.points.filter(pt => pt.zOk);
+    const samplePts = (validPts.length > 0 ? validPts : parsed.points).slice(0, 3);
+    const detectedAtFreq = samplePts[0] ? samplePts[0].f : null;
+
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const vals = [];
+        for (const pt of samplePts) {
+          let best = 0;
+          let hasStrongThru = false;
+          if (pt.Sr && pt.Si) {
+            const sij = Math.hypot(pt.Sr[i * n + j], pt.Si[i * n + j]);
+            const sji = Math.hypot(pt.Sr[j * n + i], pt.Si[j * n + i]);
+            best = Math.max(best, Math.min(1, Math.max(sij, sji)));
+            // 포트 i 또는 j가 이미 다른 포트와 강한 직렬 통과(|S| >= 0.5)를 이루면
+            // 개방/단락 변환에 의한 선로 간 결합 증폭을 막기 위해 S 통과도만 사용
+            let maxSi = 0, maxSj = 0;
+            for (let k = 0; k < n; k++) {
+              if (k !== i) maxSi = Math.max(maxSi, Math.hypot(pt.Sr[i * n + k], pt.Si[i * n + k]));
+              if (k !== j) maxSj = Math.max(maxSj, Math.hypot(pt.Sr[j * n + k], pt.Si[j * n + k]));
+            }
+            if (maxSi >= 0.5 || maxSj >= 0.5) hasStrongThru = true;
+          }
+          if (!hasStrongThru && pt.zOk && pt.Zr && pt.Zi) {
+            const yConv = z2yMultiPort(pt.Zr, pt.Zi, n);
+            if (yConv.ok) {
+              const yii = Math.hypot(yConv.Yr[i * n + i], yConv.Yi[i * n + i]);
+              const yjj = Math.hypot(yConv.Yr[j * n + j], yConv.Yi[j * n + j]);
+              const yij = Math.hypot(yConv.Yr[i * n + j], yConv.Yi[i * n + j]);
+              const yji = Math.hypot(yConv.Yr[j * n + i], yConv.Yi[j * n + i]);
+              const denomY = Math.sqrt(yii * yjj);
+              if (denomY > 1e-18 && isFinite(denomY)) {
+                const rhoY = Math.max(yij, yji) / denomY;
+                if (isFinite(rhoY)) best = Math.max(best, Math.min(1, rhoY));
+              }
+            }
+            // 저임피던스 PDN 영역(|Zii|, |Zjj| < 0.5*Z0)에서만 Z-결합도를 보조 반영
+            const zii = Math.hypot(pt.Zr[i * n + i], pt.Zi[i * n + i]);
+            const zjj = Math.hypot(pt.Zr[j * n + j], pt.Zi[j * n + j]);
+            const z0i = parsed.z0 ? parsed.z0[i] : 50;
+            const z0j = parsed.z0 ? parsed.z0[j] : 50;
+            if (zii < 0.5 * z0i && zjj < 0.5 * z0j) {
+              const zij = Math.hypot(pt.Zr[i * n + j], pt.Zi[i * n + j]);
+              const zji = Math.hypot(pt.Zr[j * n + i], pt.Zi[j * n + i]);
+              const denomZ = Math.sqrt(zii * zjj);
+              if (denomZ > 1e-18 && isFinite(denomZ)) {
+                const rhoZ = Math.max(zij, zji) / denomZ;
+                if (isFinite(rhoZ)) best = Math.max(best, Math.min(1, rhoZ));
+              }
+            }
+          }
+          vals.push(best);
+        }
+        vals.sort((a, b) => a - b);
+        const med = vals.length > 0 ? vals[Math.floor(vals.length / 2)] : 0;
+        coupling[i][j] = med;
+        coupling[j][i] = med;
+      }
+    }
+
+    // Union-Find 클러스터링
+    const threshold = opts.threshold !== undefined ? opts.threshold : 0.35;
+    const parent = Array.from({ length: n }, (_, i) => i);
+    const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+    const unite = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb); };
+
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (coupling[i][j] >= threshold) unite(i, j);
+      }
+    }
+
+    const groupMap = new Map();
+    for (let i = 0; i < n; i++) {
+      const root = find(i);
+      if (!groupMap.has(root)) groupMap.set(root, []);
+      groupMap.get(root).push(i);
+    }
+
+    const usedNames = new Map();
+    const rails = [];
+    let idx = 0;
+    for (const clusterPorts of groupMap.values()) {
+      let baseName = inferRailName(clusterPorts, portNames, idx);
+      const key = baseName.toUpperCase();
+      const count = (usedNames.get(key) || 0) + 1;
+      usedNames.set(key, count);
+      const name = count > 1 ? `${baseName}_${count}` : baseName;
+
+      let mode = '1port';
+      let vrmPort = null;
+      let dutPort = clusterPorts[0];
+      let extraPorts = [];
+      let internalCoupling = 1;
+
+      if (clusterPorts.length === 2) {
+        mode = '2port';
+        const pA = clusterPorts[0], pB = clusterPorts[1];
+        const sA = scorePortRole(portNames[pA]);
+        const sB = scorePortRole(portNames[pB]);
+        if (sB > sA) { vrmPort = pB; dutPort = pA; }
+        else { vrmPort = pA; dutPort = pB; }
+        internalCoupling = coupling[pA][pB];
+      } else if (clusterPorts.length >= 3) {
+        mode = '2port';
+        const ranked = clusterPorts.slice().sort((a, b) => {
+          const diff = scorePortRole(portNames[b]) - scorePortRole(portNames[a]);
+          return diff !== 0 ? diff : (a - b);
+        });
+        vrmPort = ranked[0];
+        dutPort = ranked[1];
+        extraPorts = ranked.slice(2);
+        internalCoupling = coupling[vrmPort][dutPort];
+      }
+
+      rails.push({
+        id: `rail_${idx + 1}`,
+        name,
+        mode,
+        vrmPort,
+        dutPort,
+        clusterPorts: clusterPorts.slice(),
+        extraPorts,
+        termination: 'open',
+        portExtractMode: mode === '2port' ? 'two_port' : 'z11',
+        enabled: true,
+        isSignalHint: isSignalRailHint(name),
+        internalCoupling,
+      });
+      idx++;
+    }
+
+    return { rails, couplingMatrix: coupling, portNames, detectedAtFreq };
+  }
+
+  // 다포트 행렬에서 개별 파워 레일(1포트 또는 2포트) 임피던스 곡선 추출
+  function extractRailCurve(parsed, railConfig) {
+    if (!parsed || !parsed.points || !railConfig) {
+      return {
+        points: [], hasComplex: false, isTwoPort: false, twoPortJoint: false,
+        portExtractMode: 'z22', termination: 'open', rTotalEst: null,
+        maxCrossCoupling: null, shortFallbackCount: 0,
+      };
+    }
+    const n = parsed.ports;
+    const is2P = railConfig.mode === '2port' &&
+      railConfig.vrmPort !== null && railConfig.vrmPort !== undefined &&
+      railConfig.dutPort !== null && railConfig.dutPort !== undefined &&
+      railConfig.vrmPort !== railConfig.dutPort &&
+      railConfig.vrmPort >= 0 && railConfig.vrmPort < n &&
+      railConfig.dutPort >= 0 && railConfig.dutPort < n;
+
+    const K = is2P ? [railConfig.vrmPort, railConfig.dutPort] : [Math.max(0, Math.min(n - 1, railConfig.dutPort || 0))];
+    const kLen = K.length;
+    const D = [];
+    for (let i = 0; i < n; i++) if (!K.includes(i)) D.push(i);
+    const dLen = D.length;
+    const term = railConfig.termination || 'open';
+    const portExtractMode = is2P ? String(railConfig.portExtractMode || 'two_port').toLowerCase() : 'z11';
+
+    const kZ0 = new Float64Array(kLen);
+    for (let a = 0; a < kLen; a++) kZ0[a] = parsed.z0 ? parsed.z0[K[a]] : 50;
+
+    // 1개 주파수 점에서 K x K 부분 Z 행렬 및 선택 S21 추출
+    function extractSubZ(pt) {
+      let sSubR = null, sSubI = null;
+      if (term === 'matched' && pt.Sr && pt.Si) {
+        sSubR = new Float64Array(kLen * kLen);
+        sSubI = new Float64Array(kLen * kLen);
+        for (let a = 0; a < kLen; a++) {
+          for (let b = 0; b < kLen; b++) {
+            sSubR[a * kLen + b] = pt.Sr[K[a] * n + K[b]];
+            sSubI[a * kLen + b] = pt.Si[K[a] * n + K[b]];
+          }
+        }
+        const conv = s2zMultiPort(sSubR, sSubI, kZ0, kLen);
+        return { Zr: conv.Zr, Zi: conv.Zi, Sr: sSubR, Si: sSubI, ok: conv.ok, fellBack: false };
+      }
+      if (!pt.zOk || !pt.Zr || !pt.Zi) {
+        return { Zr: null, Zi: null, Sr: null, Si: null, ok: false, fellBack: false };
+      }
+
+      const zKKr = new Float64Array(kLen * kLen);
+      const zKKi = new Float64Array(kLen * kLen);
+      for (let a = 0; a < kLen; a++) {
+        for (let b = 0; b < kLen; b++) {
+          zKKr[a * kLen + b] = pt.Zr[K[a] * n + K[b]];
+          zKKi[a * kLen + b] = pt.Zi[K[a] * n + K[b]];
+        }
+      }
+
+      if (term === 'short' && dLen > 0) {
+        const zDDr = new Float64Array(dLen * dLen);
+        const zDDi = new Float64Array(dLen * dLen);
+        for (let a = 0; a < dLen; a++) {
+          for (let b = 0; b < dLen; b++) {
+            zDDr[a * dLen + b] = pt.Zr[D[a] * n + D[b]];
+            zDDi[a * dLen + b] = pt.Zi[D[a] * n + D[b]];
+          }
+        }
+        const invDD = invertComplexMatrix(zDDr, zDDi, dLen);
+        if (!invDD.ok) {
+          return { Zr: zKKr, Zi: zKKi, Sr: null, Si: null, ok: true, fellBack: true };
+        }
+        // Schur 보수: Z_red = Z_KK - Z_KD * Z_DD^-1 * Z_DK
+        const tR = new Float64Array(kLen * dLen);
+        const tI = new Float64Array(kLen * dLen);
+        for (let a = 0; a < kLen; a++) {
+          for (let c = 0; c < dLen; c++) {
+            let sr = 0, si = 0;
+            for (let m = 0; m < dLen; m++) {
+              const pR = pt.Zr[K[a] * n + D[m]], pI = pt.Zi[K[a] * n + D[m]];
+              const qR = invDD.re[m * dLen + c], qI = invDD.im[m * dLen + c];
+              sr += pR * qR - pI * qI;
+              si += pR * qI + pI * qR;
+            }
+            tR[a * dLen + c] = sr;
+            tI[a * dLen + c] = si;
+          }
+        }
+        for (let a = 0; a < kLen; a++) {
+          for (let b = 0; b < kLen; b++) {
+            let sr = 0, si = 0;
+            for (let c = 0; c < dLen; c++) {
+              const pR = tR[a * dLen + c], pI = tI[a * dLen + c];
+              const qR = pt.Zr[D[c] * n + K[b]], qI = pt.Zi[D[c] * n + K[b]];
+              sr += pR * qR - pI * qI;
+              si += pR * qI + pI * qR;
+            }
+            zKKr[a * kLen + b] -= sr;
+            zKKi[a * kLen + b] -= si;
+          }
+        }
+      }
+      return { Zr: zKKr, Zi: zKKi, Sr: null, Si: null, ok: true, fellBack: false };
+    }
+
+    const outPoints = [];
+    let shortFallbackCount = 0;
+    let maxCross = null;
+
+    for (const pt of parsed.points) {
+      const sub = extractSubZ(pt);
+      if (!sub.ok) continue;
+      if (sub.fellBack) shortFallbackCount++;
+
+      // 타 포트와의 최대 상호 결합 진단 (S-파라미터 기준 |Sij|, 수동 회로에서 0~100% 범위)
+      if (dLen > 0) {
+        let srUse = pt.Sr, siUse = pt.Si;
+        if ((!srUse || !siUse) && pt.zOk && pt.Zr && pt.Zi) {
+          const sConv = z2sMultiPort(pt.Zr, pt.Zi, parsed.z0, n);
+          if (sConv.ok) { srUse = sConv.Sr; siUse = sConv.Si; }
+        }
+        if (srUse && siUse) {
+          for (let a = 0; a < kLen; a++) {
+            const ki = K[a];
+            for (let b = 0; b < dLen; b++) {
+              const dj = D[b];
+              const s1 = Math.hypot(srUse[ki * n + dj], siUse[ki * n + dj]);
+              const s2 = Math.hypot(srUse[dj * n + ki], siUse[dj * n + ki]);
+              const ratio = Math.max(s1, s2);
+              if (isFinite(ratio) && (!maxCross || ratio > maxCross.ratio)) {
+                maxCross = {
+                  ratio,
+                  db: 20 * Math.log10(Math.max(1e-12, ratio)),
+                  freq: pt.f,
+                  fromPort: ki,
+                  toPort: dj,
+                };
+              }
+            }
+          }
+        }
+      }
+
+      if (kLen === 1) {
+        const z11 = { re: sub.Zr[0], im: sub.Zi[0] };
+        const mag = zMag(z11);
+        if (isFinite(mag) && mag > 0) {
+          outPoints.push({ f: pt.f, z11, z22: z11, re: z11.re, im: z11.im, mag, hasComplex: true });
+        }
+      } else {
+        const z11 = { re: sub.Zr[0], im: sub.Zi[0] };
+        const z12 = { re: sub.Zr[1], im: sub.Zi[1] };
+        const z21 = { re: sub.Zr[2], im: sub.Zi[2] };
+        const z22 = { re: sub.Zr[3], im: sub.Zi[3] };
+        let sel = z22;
+        if (portExtractMode === 'z11') {
+          sel = z11;
+        } else if (portExtractMode === 'z21') {
+          sel = z21;
+        } else if (portExtractMode === 'series_y21') {
+          const detZ = cSub(cMul(z11, z22), cMul(z12, z21));
+          sel = cDiv(detZ, z21);
+        } else if (portExtractMode === 'shunt_s21') {
+          const z0Avg = 0.5 * (kZ0[0] + kZ0[1]);
+          let s21;
+          if (sub.Sr && sub.Si) {
+            s21 = { re: sub.Sr[2], im: sub.Si[2] };
+          } else {
+            s21 = z2sMatrix({ z11, z12, z21, z22 }, z0Avg).s21;
+          }
+          sel = cScale(cDiv(s21, cSub({ re: 1, im: 0 }, s21)), z0Avg / 2);
+        } else {
+          sel = z22;
+        }
+        const mag = zMag(sel);
+        if (isFinite(mag) && mag > 0) {
+          outPoints.push({ f: pt.f, z11, z12, z21, z22, re: sel.re, im: sel.im, mag, hasComplex: true });
+        }
+      }
+    }
+
+    // 2포트 저주파 직렬 DC 저항 추정치: Re(Z11 + Z22 - 2*Z21)
+    let rTotalEst = null;
+    if (is2P) {
+      const estCandidates = [];
+      if (parsed.dcPoint && parsed.dcPoint.zOk) {
+        const dcSub = extractSubZ(parsed.dcPoint);
+        if (dcSub.ok) {
+          const r = dcSub.Zr[0] + dcSub.Zr[3] - 2 * dcSub.Zr[2];
+          if (isFinite(r) && r > 1e-7 && r < 100) estCandidates.push(r);
+        }
+      }
+      if (estCandidates.length === 0) {
+        for (let i = 0; i < Math.min(3, outPoints.length); i++) {
+          const p = outPoints[i];
+          const r = p.z11.re + p.z22.re - 2 * p.z21.re;
+          if (isFinite(r) && r > 1e-7 && r < 100) estCandidates.push(r);
+        }
+      }
+      if (estCandidates.length > 0) {
+        estCandidates.sort((a, b) => a - b);
+        rTotalEst = estCandidates[Math.floor(estCandidates.length / 2)];
+      }
+    }
+
+    return {
+      points: outPoints,
+      hasComplex: outPoints.length > 0,
+      isTwoPort: is2P,
+      twoPortJoint: is2P && portExtractMode === 'two_port',
+      portExtractMode,
+      termination: term,
+      rTotalEst,
+      maxCrossCoupling: maxCross,
+      shortFallbackCount,
+    };
+  }
+
+  // 멀티-파워 SPICE 넷리스트 생성 (single: 개별 / bundle: 합본 / bundle_wrapper: 합본 + 최상위 통합 래퍼)
+  function netlistMultiRail(modelName, entries, opts = {}) {
+    const isB = modelName === 'B' || modelName === 'b';
+    const exportMode = opts.exportMode || 'single';
+    const wrapperName = sanitizeSpiceName(opts.wrapperName || 'PDN_ALL_RAILS', 'PDN_ALL_RAILS');
+    const prefix = isB ? 'PDN_PI_LADDER_' : 'PDN_RLC_';
+    const valid = (entries || []).filter(e => e && e.params);
+    if (valid.length === 0) return '* 피팅 완료된 파워 레일이 없습니다.';
+
+    const usedNames = new Map();
+    const resolved = valid.map((e, i) => {
+      const base = sanitizeSpiceName(e.name || `RAIL_${i + 1}`, `RAIL_${i + 1}`).toUpperCase();
+      const cnt = (usedNames.get(base) || 0) + 1;
+      usedNames.set(base, cnt);
+      const railId = cnt > 1 ? `${base}_${cnt}` : base;
+      const subcktName = `${prefix}${railId}`;
+      const meta = Object.assign({}, e.meta || {}, { subcktName, railLabel: e.name || railId });
+      const text = isB ? netlistB(e.params, meta) : netlistA(e.params, meta);
+      return { railId, subcktName, text, entry: e };
+    });
+
+    if (exportMode === 'single') {
+      return resolved[0].text;
+    }
+
+    const header = [
+      '* ========================================================',
+      `* Multi-Power PDN Equivalent Netlist Bundle (Model ${isB ? 'B: Pi-Ladder' : 'A: 3-Branch Parallel'})`,
+      `* Source: ${String(opts.sourceFile || 'Touchstone').replace(/[^\x20-\x7E]/g, '_')}`,
+      `* Included Rails (${resolved.length}): ${resolved.map(r => r.railId).join(', ')}`,
+      '* ========================================================',
+    ].join('\n');
+
+    const body = resolved.map(r => r.text).join('\n\n');
+    if (exportMode !== 'bundle_wrapper') {
+      return `${header}\n\n${body}`;
+    }
+
+    const pins = [];
+    const instLines = [];
+    for (const r of resolved) {
+      const pVrm = `${r.railId}_VRM`;
+      const pDut = `${r.railId}_DUT`;
+      pins.push(pVrm, pDut);
+      instLines.push(`X_${r.railId}  ${pVrm}  ${pDut}  GND  ${r.subcktName}`);
+    }
+    const wrapper = [
+      '* ========================================================',
+      `* Top-Level Multi-Power Wrapper Subcircuit (${resolved.length} Rails)`,
+      '* ========================================================',
+      `.subckt ${wrapperName} ${pins.join(' ')} GND`,
+      ...instLines,
+      `.ends ${wrapperName}`,
+    ].join('\n');
+
+    return `${header}\n\n${wrapper}\n\n${body}`;
+  }
+
   const PDNCore = {
     PARAM_ORDER_A,
     PARAM_ORDER_B,
@@ -1757,10 +2879,20 @@ L_dut     Node_MLCC   PORT_DUT     ${params.L_dut.toExponential(6)}
     zMatrixModelB,
     z2sMatrix,
     s2zMatrix,
+    invertComplexMatrix,
+    mulComplexMatrix,
+    s2zMultiPort,
+    z2sMultiPort,
+    y2zMultiPort,
+    z2yMultiPort,
     nelderMead,
     parseSmartValue,
     parseSmartValueDetailed,
     parseTouchstone,
+    parseTouchstoneMultiPort,
+    extractPortNamesFromComments,
+    detectPowerRails,
+    extractRailCurve,
     parseCsvImpedance,
     resampleCurveLog,
     defaultInitA,
@@ -1772,10 +2904,16 @@ L_dut     Node_MLCC   PORT_DUT     ${params.L_dut.toExponential(6)}
     analyzeIdentifiability,
     simulateTransientA,
     simulateTransientB,
+    sanitizeSpiceName,
     netlistA,
     netlistB,
+    netlistMultiRail,
     formatFreq,
     formatOhm,
+    calcSrfHz,
+    normalizeDecapBranchOrder,
+    interpolateCurveMag,
+    extractCurveCheckpoints,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

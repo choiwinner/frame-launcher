@@ -71,7 +71,7 @@ frame-launcher/
 ├── apps/
 │   ├── socket-simulator/
 │   │   └── vendor/three/    ← Three.js 로컬 내장 완료 (MIT LICENSE 포함)
-│   ├── pdn-pi-ladder-modeler/  ← 외부 의존성 0건 (사내 전용)
+│   ├── pdn-pi-ladder-modeler/  ← 외부 의존성 0건 (사내 전용, 다포트 검증 예제 examples/ 포함)
 │   ├── resource-manager/
 │   │   ├── images/          ← 부품 이미지 로컬 폴더
 │   │   └── vendor/three/    ← Three.js 로컬 내장 완료 (MIT LICENSE 포함)
@@ -280,6 +280,7 @@ Select-String -Path (Get-ChildItem -Path frontend, apps, backend -Recurse -File 
 | Uvicorn / Starlette | BSD-3-Clause | 상업적 이용·수정·배포 가능 |
 | Three.js (`vendor/three/`) | MIT | `apps/socket-simulator/vendor/three/LICENSE`, `apps/resource-manager/vendor/three/LICENSE` 포함 |
 | PDN RLC 등가 모델러 (`apps/pdn-pi-ladder-modeler/`) | Proprietary (사내 전용) | 회사 내부 업무·연구·설계 목적 사용 가능 (외부 공개 배포 금지, 원본 `LICENSE` 포함) |
+| PDN 다포트 검증 샘플 (`apps/pdn-pi-ladder-modeler/examples/real_*.s*p`) | BSD-3-Clause (`scikit-rf` 테스트 데이터셋) | 사내 검증·테스트 목적 포함, 외부 URL 의존성 0건 |
 | ADS Study Lab (`apps/ads-study-lab/`) | 자체 작성 (`jw89.choi`) | 외부 라이브러리 · 웹폰트 미포함 (외부 의존성 0건) |
 
 > 새 오픈소스 JS 라이브러리를 `vendor/`에 추가할 때도 해당 라이브러리의 라이선스(MIT, Apache-2.0, BSD 등)를 확인하고 `LICENSE` 파일을 함께 보관하는 것을 권장합니다.

@@ -174,7 +174,7 @@
                 </button>
             </nav>
             <div class="hub-actions">
-                <span class="hub-hint">파일 첨부 불가 시 [메모장 텍스트 붙여넣기] 사용</span>
+                <span class="hub-hint">다포트(.s4p~.sNp) 멀티-파워 자동 인식 · 파일 첨부 불가 시 [메모장 텍스트 붙여넣기] 사용</span>
                 <button type="button" class="hub-open-btn" id="btn-open-current" title="현재 탭을 새 창으로 열기">
                     ↗ 현재 탭 새 창
                 </button>
@@ -247,6 +247,31 @@
                 const iframe = frameMap[activeTab];
                 if (iframe && iframe.dataset.src) {
                     window.open(iframe.dataset.src, '_blank', 'noopener,noreferrer');
+                }
+            });
+
+            // 모델 B <-> 모델 A 간 다포트 Touchstone 파일 및 파워별 IR Drop/매핑 상태 중계
+            window.addEventListener('message', (e) => {
+                const msg = e && e.data;
+                if (!msg || msg.type !== 'pdn-transfer-multipower' || !msg.targetTab || !msg.payload) return;
+                const targetFrame = frameMap[msg.targetTab];
+                if (!targetFrame) return;
+                const wasUnloaded = !targetFrame.getAttribute('src');
+                switchTab(msg.targetTab);
+                const deliver = () => {
+                    try {
+                        if (targetFrame.contentWindow) {
+                            targetFrame.contentWindow.postMessage({
+                                type: 'pdn-receive-multipower',
+                                payload: msg.payload
+                            }, '*');
+                        }
+                    } catch (_err) {}
+                };
+                if (wasUnloaded) {
+                    targetFrame.addEventListener('load', () => setTimeout(deliver, 80), { once: true });
+                } else {
+                    setTimeout(deliver, 40);
                 }
             });
         })();

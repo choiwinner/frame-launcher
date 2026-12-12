@@ -870,8 +870,8 @@
   <!-- Top Header -->
   <div class="topbar">
     <div>
-      <h1>🎬 PDN RLC 등가 모델링 · ADS <code>Z(2,2)</code> &amp; LTspice Droop 실무 데모 비디오</h1>
-      <div class="sub">구성: <b>해석 원리</b> → Model B 추출 → <b>식별 불가 원인·활용법</b> → ADS <code>Z(2,2)</code> 검증 → <b>LTspice Current Load Droop 시뮬레이션</b></div>
+      <h1>🎬 PDN RLC 등가 모델링 · ADS <code>Z(2,2)</code> · LTspice Droop &amp; 멀티-파워(.sNp) 데모</h1>
+      <div class="sub">구성: <b>해석 원리</b>(범용 벌크·디캡 1/2 SRF) → Model B 추출 → <b>식별 분석</b> → ADS <code>Z(2,2)</code> 검증 → <b>LTspice Droop</b> → <b>다포트(.s4p~.sNp) 멀티-파워 탭 모델링</b></div>
     </div>
     <div class="pill-row">
       <span class="pill green">● 실시간 PDNCore 연산</span>
@@ -887,7 +887,7 @@
       <!-- Top HUD -->
       <div class="hud-top">
         <div class="scene-badge">
-          <span class="num" id="hudSceneNum">SCENE 01 / 11</span>
+          <span class="num" id="hudSceneNum">SCENE 01 / 12</span>
           <span id="hudSceneTitle">PDN 등가 모델 해석 원리 (주파수 대역 → Π형 RLC 매핑)</span>
         </div>
         <div class="rec-badge">
@@ -909,8 +909,8 @@
               <canvas id="canvasSceneIntro"></canvas>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; font-size:10px; font-family:monospace;">
-              <span style="padding:2px 6px; border-radius:4px; background:rgba(251,191,36,0.16); color:#fde047;">① 저주파: C_bulk · R_bulk</span>
-              <span style="padding:2px 6px; border-radius:4px; background:rgba(56,189,248,0.16); color:#7dd3fc;">② 중주파: MLCC1/2 · Plane</span>
+              <span style="padding:2px 6px; border-radius:4px; background:rgba(251,191,36,0.16); color:#fde047;">① 저주파: 벌크 C_bulk·R_bulk</span>
+              <span style="padding:2px 6px; border-radius:4px; background:rgba(56,189,248,0.16); color:#7dd3fc;">② 중·고주파: 디캡 1/2(SRF)·Plane</span>
               <span style="padding:2px 6px; border-radius:4px; background:rgba(251,146,60,0.18); color:#fdba74;">③ 초고주파: Socket L_dut</span>
               <span style="padding:2px 6px; border-radius:4px; background:rgba(74,222,128,0.16); color:#86efac;">④ LM 복소 피팅</span>
             </div>
@@ -928,7 +928,7 @@
                 <circle cx="24" cy="36" r="4" fill="#4ade80"/>
                 <line x1="28" y1="36" x2="54" y2="36" stroke="#94a3b8" stroke-width="2"/>
 
-                <!-- Group 1: DC + Bulk Tantalum -->
+                <!-- Group 1: DC + Low-Freq Bulk Cap -->
                 <g id="introBlkBulk" opacity="0.45">
                   <rect x="54" y="24" width="54" height="24" rx="4" fill="#14532d" stroke="#4ade80" stroke-width="1.8"/>
                   <text x="81" y="39" fill="#86efac" font-size="10" font-weight="bold" text-anchor="middle">R_dc</text>
@@ -936,13 +936,13 @@
                   <circle cx="148" cy="36" r="4" fill="#fbbf24"/>
                   <line x1="148" y1="36" x2="148" y2="58" stroke="#fbbf24" stroke-width="2"/>
                   <rect x="108" y="58" width="80" height="58" rx="5" fill="#422006" stroke="#fbbf24" stroke-width="2"/>
-                  <text x="148" y="76" fill="#fde047" font-size="10" font-weight="bold" text-anchor="middle">① 탄탈 뱅크</text>
+                  <text x="148" y="76" fill="#fde047" font-size="10" font-weight="bold" text-anchor="middle">① 벌크 뱅크</text>
                   <text x="148" y="92" fill="#fef9c3" font-size="9" font-family="monospace" text-anchor="middle">C_bulk, R_bulk</text>
                   <text x="148" y="106" fill="#fef08a" font-size="8.5" font-family="monospace" text-anchor="middle">L_bulk (저주파)</text>
                   <line x1="148" y1="116" x2="148" y2="142" stroke="#fbbf24" stroke-width="2"/>
                 </g>
 
-                <!-- Group 2: Plane + MLCC 1/2 -->
+                <!-- Group 2: Plane + Mid/High Decap 1/2 -->
                 <g id="introBlkMid" opacity="0.45">
                   <line x1="152" y1="36" x2="200" y2="36" stroke="#38bdf8" stroke-width="2"/>
                   <rect x="200" y="22" width="76" height="28" rx="4" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>
@@ -951,10 +951,10 @@
                   <line x1="276" y1="36" x2="345" y2="36" stroke="#38bdf8" stroke-width="2"/>
                   <circle cx="345" cy="36" r="4" fill="#38bdf8"/>
                   <line x1="345" y1="36" x2="345" y2="58" stroke="#38bdf8" stroke-width="2"/>
-                  <rect x="292" y="58" width="106" height="58" rx="5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
-                  <text x="345" y="76" fill="#7dd3fc" font-size="10" font-weight="bold" text-anchor="middle">② MLCC 1 &amp; 2</text>
-                  <text x="345" y="92" fill="#e0f2fe" font-size="9" font-family="monospace" text-anchor="middle">Valley1 · Peak</text>
-                  <text x="345" y="106" fill="#c084fc" font-size="8.5" font-family="monospace" text-anchor="middle">Valley2 (중주파)</text>
+                  <rect x="290" y="58" width="110" height="58" rx="5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+                  <text x="345" y="76" fill="#7dd3fc" font-size="10" font-weight="bold" text-anchor="middle">② 디캡 1 &amp; 2</text>
+                  <text x="345" y="92" fill="#e0f2fe" font-size="8.5" font-family="monospace" text-anchor="middle">범용 RLC 2-뱅크</text>
+                  <text x="345" y="106" fill="#c084fc" font-size="8.5" font-family="monospace" text-anchor="middle">SRF 순 자동 정렬</text>
                   <line x1="345" y1="116" x2="345" y2="142" stroke="#38bdf8" stroke-width="2"/>
                 </g>
 
@@ -985,8 +985,8 @@
                 <div>DC IR Drop(<code>R_total</code>) + 10Hz~1GHz 복소 곡선(크기·위상)을 <b>LM 알고리즘</b>으로 동시 최적화합니다.</div>
               </div>
               <div class="theory-card green" id="introCard3">
-                <div class="t-head">3. BOM 고정 불필요!</div>
-                <div>DC Bias로 달라지는 BOM 공칭 C 대신 <b>2-Port Z22+Z11+Z21</b> 동시 피팅으로 실제 Effective C·평면 R/L을 자동 분리합니다.</div>
+                <div class="t-head">3. 특정 용량 제약 없음!</div>
+                <div>디캡 1·2는 특정 부품값(33μF 등) 가정이 없는 <b>범용 2-뱅크</b>이며, <b>2-Port Z22+Z11+Z21</b>로 Effective C·SRF·평면 R/L을 자동 분리합니다.</div>
               </div>
             </div>
           </div>
@@ -1045,8 +1045,8 @@
                 <!-- Center PDN Board -->
                 <rect x="178" y="34" width="184" height="128" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2.2"/>
                 <text x="270" y="60" fill="#38bdf8" font-size="12.5" font-weight="bold" text-anchor="middle">PCB PDN Network</text>
-                <text x="270" y="82" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Bulk Tantalum + Plane R/L</text>
-                <text x="270" y="100" fill="#cbd5e1" font-size="10.5" text-anchor="middle">+ MLCC Bank 1/2 + Socket L_dut</text>
+                <text x="270" y="82" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Low-Freq Bulk + Plane R/L</text>
+                <text x="270" y="100" fill="#cbd5e1" font-size="10.5" text-anchor="middle">+ Decap Bank 1/2 + Socket L_dut</text>
                 <rect x="200" y="114" width="140" height="32" rx="5" fill="#0f172a" stroke="#475569"/>
                 <text x="270" y="134" fill="#fbbf24" font-size="11" font-family="monospace" text-anchor="middle">S → Z 변환: stoz(S)</text>
 
@@ -1120,11 +1120,11 @@
             <div class="mini-param-grid" id="s1Params">
               <div class="mini-pbox green"><div class="k">R_dc</div><div class="v" id="s1pRdc">-</div></div>
               <div class="mini-pbox yellow"><div class="k">R_plane</div><div class="v" id="s1pRpl">-</div></div>
-              <div class="mini-pbox"><div class="k">C_bulk</div><div class="v" id="s1pCb">-</div></div>
+              <div class="mini-pbox"><div class="k">C_bulk (벌크)</div><div class="v" id="s1pCb">-</div></div>
               <div class="mini-pbox"><div class="k">R_bulk</div><div class="v" id="s1pRb">-</div></div>
-              <div class="mini-pbox"><div class="k">C_m1</div><div class="v" id="s1pCm1">-</div></div>
-              <div class="mini-pbox"><div class="k">L_m1</div><div class="v" id="s1pLm1">-</div></div>
-              <div class="mini-pbox"><div class="k">C_m2</div><div class="v" id="s1pCm2">-</div></div>
+              <div class="mini-pbox"><div class="k">C_m1 (디캡1)</div><div class="v" id="s1pCm1">-</div></div>
+              <div class="mini-pbox"><div class="k">L_m1 / SRF</div><div class="v" id="s1pLm1">-</div></div>
+              <div class="mini-pbox"><div class="k">C_m2 (디캡2)</div><div class="v" id="s1pCm2">-</div></div>
               <div class="mini-pbox orange"><div class="k">L_dut</div><div class="v" id="s1pLdut">-</div></div>
             </div>
 
@@ -1143,7 +1143,7 @@
               <canvas id="canvasScene1"></canvas>
             </div>
             <div class="callout ok" id="s1Toast" style="margin-top:6px; opacity:0.25; transition:opacity 0.3s;">
-              ✅ <b>자동 실행 완료:</b> 파일 선택 즉시 LM 복소 피팅이 돌아가며, 별도로 버튼을 누를 필요 없이 <code>pdn_model_b.cir</code>을 바로 저장할 수 있습니다.
+              ✅ <b>곡선 모드 자동 시각화:</b> 수동 7점 빨간 마커는 자동 숨김되고, <b>모델 실선(하늘색)</b> 위에 <b>측정 곡선(주황 점선)</b>을 올려 겹침을 즉시 검증합니다.
             </div>
           </div>
         </div>
@@ -1202,7 +1202,7 @@
             <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
               <div class="theory-card yellow" id="idReason1" style="padding:8px 11px; font-size:11px;">
                 <div class="t-head" style="font-size:11.5px;">1. 왜 BOM 공칭 C값을 고정하면 안 되나?</div>
-                <div>• MLCC(220μF 등)는 <b>DC Bias Derating</b>으로 유효 용량이 크게 줄어들고, 탄탈 병렬 실장도 유효 C가 다릅니다 → <b>반드시 .s2p에서 자동 추출!</b></div>
+                <div>• MLCC는 <b>DC Bias Derating</b>으로 유효 용량이 크게 줄고, 저주파 벌크(탄탈·폴리머·대용량 MLCC)도 실장 유효 C가 다릅니다 → <b>반드시 .s2p/.sNp에서 자동 추출!</b></div>
               </div>
               <div class="theory-card" id="idReason2" style="padding:8px 11px; font-size:11px;">
                 <div class="t-head" style="font-size:11.5px;">2. Z22 단독으로 써도 되나?</div>
@@ -1729,6 +1729,63 @@
         </div>
       </div>
 
+      <!-- ==================== SCENE MULTIPOWER: Multi-Port (.s4p~.sNp) Auto Rail Modeling ==================== -->
+      <div class="scene" id="scene-multipower">
+        <div class="split-2">
+          <div class="pane">
+            <div class="pane-title">
+              <span>⚡ 다포트 Touchstone (.s4p ~ .sNp) 파워 자동 인식 &amp; 일괄 입력</span>
+              <span style="color:var(--green); font-family:monospace;">1~32 Ports · Model B/A</span>
+            </div>
+            <div style="background:#090e18; border:1px solid #25344f; border-radius:6px; padding:7px 9px; font-size:10.5px; margin-bottom:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                <b style="color:var(--accent);">📂 examples/sample_dual_power_vdd_vddq.s4p</b>
+                <span style="color:var(--green); font-family:monospace;">4-Port → 2개 파워 자동 분리</span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+                <span id="mpDemoTabVdd" style="padding:3px 8px; border-radius:5px; border:1px solid #38bdf8; background:rgba(56,189,248,0.18); color:#f8fafc; font-weight:700;">● VDD (P1→P2) <span id="mpDemoRmsVdd" style="color:#4ade80;">-</span></span>
+                <span id="mpDemoTabVddq" style="padding:3px 8px; border-radius:5px; border:1px solid #fbbf24; background:rgba(251,191,36,0.12); color:#fde68a; font-weight:700;">● VDDQ (P3→P4) <span id="mpDemoRmsVddq" style="color:#4ade80;">-</span></span>
+                <span id="mpDemoTabSum" style="padding:3px 8px; border-radius:5px; border:1px dashed #4ade80; color:#86efac;">📊 전체 요약</span>
+              </div>
+              <table class="verify-table" style="font-size:10px;">
+                <thead>
+                  <tr><th>파워</th><th>포트 (자동)</th><th>I<sub>sink</sub></th><th>ΔV<sub>drop</sub></th><th>R<sub>total</sub></th><th>DC 참고 [적용]</th><th>디캡 1/2 SRF</th></tr>
+                </thead>
+                <tbody>
+                  <tr id="mpDemoRowVdd"><td><b style="color:#38bdf8;">VDD</b></td><td>P1→P2</td><td>10.0A</td><td>35.0mV</td><td style="color:#4ade80;">3.50mΩ</td><td id="mpDemoEstVdd">-</td><td id="mpDemoSrfVdd" style="color:#7dd3fc;">-</td></tr>
+                  <tr id="mpDemoRowVddq"><td><b style="color:#fbbf24;">VDDQ</b></td><td>P3→P4</td><td>10.0A</td><td>62.0mV</td><td style="color:#4ade80;">6.20mΩ</td><td id="mpDemoEstVddq">-</td><td id="mpDemoSrfVddq" style="color:#fde68a;">-</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:5px; font-size:10.8px; color:#cbd5e1;">
+              <div id="mpDemoCard1" style="background:#0f172a; border:1px solid #1e293b; border-radius:5px; padding:5px 8px; transition:border-color 0.2s;">
+                <b style="color:#38bdf8;">① 물리 결합도 + 주석 자동 분류:</b> 순차 <code>(1,2)(3,4)</code>, PowerSI 8포트 인터리브 <code>(1,5)(2,6)</code>·신호선 <code>신호?</code> 배지, 3포트 여분 DUT 분기(<code>+P6</code>), 단독 1포트까지 자동 인식합니다.
+              </div>
+              <div id="mpDemoCard2" style="background:#0f172a; border:1px solid #1e293b; border-radius:5px; padding:5px 8px; transition:border-color 0.2s;">
+                <b style="color:#4ade80;">② 파워별 IR Drop 일괄 입력 &amp; 종단 선택:</b> 상단 표에서 파워별 <code>ΔV_drop</code>을 입력(또는 S-파라미터 DC <b>[적용]</b>)하고, 타 포트 종단을 <b>개방(Open) / 단락(Short, Schur) / 50Ω</b> 중 선택합니다.
+              </div>
+              <div id="mpDemoCard3" style="background:#0f172a; border:1px solid #1e293b; border-radius:5px; padding:5px 8px; transition:border-color 0.2s;">
+                <b style="color:#fbbf24;">③ 개별 / 합본 Netlist &amp; 모델 B↔A 전달:</b> 파워별 개별 <code>.cir</code> 또는 전체 합본·최상위 래퍼(<code>PDN_PI_LADDER_ALL</code>) <code>.lib</code> 저장, 허브 상단 <b><code>↔ 모델 A로 전달</code></b> 1클릭 전환을 지원합니다.
+              </div>
+            </div>
+          </div>
+
+          <div class="pane">
+            <div class="pane-title">
+              <span>📈 멀티-파워 |Z(f)| 겹쳐보기 (실시간 PDNCore · 호버 확인)</span>
+              <span style="color:#fb923c; font-family:monospace;">실선: 모델 · 점선: 4-Port 원본</span>
+            </div>
+            <div class="plot-box">
+              <canvas id="canvasSceneMultiPower"></canvas>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); margin-top:6px;">
+              <span><b style="color:#38bdf8;">― VDD</b> (L<sub>dut</sub>=35pH, 3.5mΩ) · <b style="color:#fbbf24;">― VDDQ</b> (L<sub>dut</sub>=55pH, 6.2mΩ)</span>
+              <span style="color:#e2e8f0;">┄ 밝은 점선: 4-Port 원본 (오버레이)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- ==================== SCENE 7: Final Verification Summary ==================== -->
       <div class="scene" id="scene-7">
         <div class="summary-grid">
@@ -1755,11 +1812,11 @@
           <div class="pane">
             <div class="pane-title"><span>✅ ADS · LTspice 실무 검증 체크리스트</span></div>
             <ul class="checklist" id="s7Checklist">
-              <li><span class="chk-ico">1.</span><span><b>★ 2-Port 전체 피팅:</b> <code>Z22+Z11+Z21</code> 선택 시 BOM 없이도 12개 모두 자동 식별(식별 불가 0개, <code>Z11/Z22</code> 동시 정합)</span></li>
-              <li><span class="chk-ico">2.</span><span><b>ADS 4-Port 비교:</b> <code>S2P(Term1/2)</code> vs <code>모델(Term3/4)</code> · <code>Log</code> 스윕 + <b><code>☑ Z-parameters</code></b></span></li>
-              <li><span class="chk-ico">3.</span><span><b>ADS DDS 축:</b> X=Log(Hz), Y=<b>Log(Ω)</b>, <code>mag(Z(2,2))</code> vs <code>mag(Z(4,4))</code></span></li>
-              <li><span class="chk-ico">4.</span><span><b>LTspice 심볼:</b> <code>.subckt</code> 줄 우클릭 → <b><code>Create Symbol</code></b> + <code>.inc pdn_model_b.cir</code></span></li>
-              <li><span class="chk-ico">5.</span><span><b>LTspice Droop:</b> <code>V1=1.2V</code>, <code>C_die=100n</code>, <code>I_load(↓Sink) PULSE</code>, <b><code>.tran 0 3u 0 1n</code></b></span></li>
+              <li><span class="chk-ico">1.</span><span><b>★ 2-Port 전체 피팅 &amp; 범용 뱅크:</b> <code>Z22+Z11+Z21</code> 선택 시 12개 모두 자동 식별 · 디캡 1/2는 용량 제약 없는 범용 뱅크(SRF 순 자동 정렬)</span></li>
+              <li><span class="chk-ico">2.</span><span><b>곡선 모드 정합 확인:</b> Touchstone 로드 시 수동 빨간 점은 자동 숨김 · <b>모델 실선(하늘색)</b> 위 <b>측정 점선(주황색)</b>과 대표 지점 오차표로 즉시 비교</span></li>
+              <li><span class="chk-ico">3.</span><span><b>ADS 4-Port/SnP 검증:</b> <code>S2P/SnP</code> vs 추출 모델 · <code>Log</code> 스윕 + <b><code>☑ Z-parameters</code></b> · DDS X=Log(Hz), Y=<b>Log(Ω)</b></span></li>
+              <li><span class="chk-ico">4.</span><span><b>LTspice 심볼 &amp; Droop:</b> <code>.subckt</code> 우클릭 → <b><code>Create Symbol</code></b> · <code>V1</code>, <code>C_die=100n</code>, <code>I_load(↓Sink)</code>, <b><code>.tran 0 3u 0 1n</code></b></span></li>
+              <li><span class="chk-ico">5.</span><span><b>멀티-파워(.s4p~.sNp):</b> 자동 분류 → 파워별 IR Drop 일괄 입력(또는 DC <code>[적용]</code>) → <code>Open/Short/50Ω</code> 종단 · <code>+P6 분기</code> → 개별/합본 Netlist 저장</span></li>
             </ul>
             <div style="display:flex; gap:6px; margin-top:auto; padding-top:8px; flex-wrap:wrap;">
               <button class="cbtn primary" onclick="restartDemo()">🔄 처음부터 다시 재생</button>
@@ -1831,6 +1888,7 @@
         <button class="comp-tab" id="ctab-lts" onclick="setCompTab('lts')">⚡ LTspice Droop 테스트벤치</button>
         <button class="comp-tab" id="ctab-cir" onclick="setCompTab('cir')">🔌 추출된 pdn_model_b.cir</button>
         <button class="comp-tab" id="ctab-tbl" onclick="setCompTab('tbl')">📋 전 대역 검증표</button>
+        <button class="comp-tab" id="ctab-mp" onclick="setCompTab('mp')">⚡ 멀티-파워 예제 &amp; 합본 Netlist</button>
       </div>
       <div class="ctrl-group">
         <button class="cbtn" onclick="copyAdsEqns(this)">📋 ADS 수식 복사</button>
@@ -1894,6 +1952,35 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
         <tbody></tbody>
       </table>
     </div>
+
+    <div class="comp-pane" id="cpane-mp">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div style="font-size:11.5px; color:var(--muted);">
+          <code>examples/</code> 폴더의 다포트 Touchstone 검증 파일 목록입니다. Model B · Model A 모두 동일하게 자동 분류·탭별 모델링을 지원합니다. (상세: <code>examples/README.md</code>)
+        </div>
+        <div class="ctrl-group">
+          <button class="cbtn" onclick="copyMpNetlist(this)">📋 합본 Netlist 복사</button>
+          <button class="cbtn" onclick="downloadMpNetlist()">💾 pdn_model_b_all_wrapped.lib 저장</button>
+        </div>
+      </div>
+      <div class="callout ok" style="margin-bottom:8px;">
+        💡 <b>ADS 멀티포트(<code>S4P</code>) 검증 팁:</b> ADS 스키매틱에 <code>S4P (sample_dual_power_vdd_vddq.s4p)</code>와 아래 <code>PDN_PI_LADDER_ALL</code> 래퍼를 나란히 배치하고 각 포트에 <code>TermG</code>를 붙이면, 1회 S-파라미터 스윕으로 <code>VDD</code>와 <code>VDDQ</code>의 <code>Z(2,2)</code>·<code>Z(4,4)</code> 정합을 동시에 검증할 수 있습니다.
+      </div>
+      <table class="verify-table" style="margin-bottom:10px;">
+        <thead>
+          <tr><th>예제 파일</th><th>포트 / 규격</th><th>포함 파워·네트 구성</th><th>검증 포인트</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>sample_dual_power_vdd_vddq.s4p</code></td><td>4-Port v1 (RI)</td><td>VDD(P1→P2, 3.5mΩ), VDDQ(P3→P4, 6.2mΩ)</td><td>표준 듀얼 파워 보드 PDN, 2-Port LM 피팅 &lt;0.05dB</td></tr>
+          <tr><td><code>sample_triple_power_interleaved.s6p</code></td><td>6-Port v1 (RI)</td><td>VDD_CORE(P1/P4/P6 3P), VDDQ_MEM(P2/P5), VPP_AUX(P3 1P)</td><td>인터리브 배치, 3포트 레일 분기(+P6), 1포트 혼합</td></tr>
+          <tr><td><code>real_powersi_8port.s8p</code></td><td>8-Port v1 (RI)</td><td>Cadence PowerSI 실측: VDD25, VDD125, DATA1, DATA2</td><td>BGA→DIE 역할 자동 감지, 신호선 힌트 및 제외 토글</td></tr>
+          <tr><td><code>real_agilent_4port.s4p</code></td><td>4-Port v1 (DB, 75Ω)</td><td>Agilent E5071B VNA 4포트 실측 (500MHz~3.56GHz)</td><td>비표준 Z₀(75Ω), DB 포맷, 1GHz 초과 동적 주파수 축</td></tr>
+          <tr><td><code>real_cst_6port_v2.s6p</code></td><td>6-Port v2.0 (MA)</td><td>CST MWS Touchstone 2.0 (1000점, 멀티라인 Reference)</td><td>Touchstone 2.0 키워드 및 0Hz DC 점 처리 검증</td></tr>
+          <tr><td><code>real_ansys_4port.s4p</code></td><td>4-Port v1 (MA)</td><td>Ansys HFSS 터미널 데이터 (T1: P1↔P3, T2: P2↔P4)</td><td><code>! Port[i]</code> 주석 및 중간 <code>! Port Impedance</code> 파싱</td></tr>
+        </tbody>
+      </table>
+      <pre class="code-snippet" id="liveMpNetPre" style="margin:0; max-height:200px;">* 멀티-파워 통합 Netlist 생성 중...</pre>
+    </div>
   </div>
 </div>
 
@@ -1902,8 +1989,8 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
 (function () {
   const {
     PARAM_ORDER_B, zMatrixModelB, z2sMatrix, zModelB, zMag,
-    fitMarkers, fitCurveLM, simulateTransientB, netlistB,
-    formatFreq, formatOhm, wrapAngle
+    fitMarkers, fitCurveLM, simulateTransientB, netlistB, netlistMultiRail,
+    formatFreq, formatOhm, wrapAngle, calcSrfHz, interpolateCurveMag
   } = PDNCore;
 
   // ==========================================================
@@ -1927,12 +2014,12 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
   const R_TOTAL = 5.69e-3;
   const R_DC_TRUE = R_TOTAL - TRUE_B_ARRAY[3];
   const DEFAULT_TARGETS = [
-    { f: 100, z: 0.16, name: '저주파 탄탈 C_bulk' },
-    { f: 5e3, z: 0.01, name: '탄탈 선반 ESR' },
-    { f: 100e3, z: 0.002, name: '1차 슬로프 (MLCC1)' },
-    { f: 680e3, z: 0.001, name: '1차 최저점 (Valley 1)' },
+    { f: 100, z: 0.16, name: '저주파 벌크 C_bulk' },
+    { f: 5e3, z: 0.01, name: '벌크 선반 ESR' },
+    { f: 100e3, z: 0.002, name: '1차 슬로프 (디캡 1)' },
+    { f: 680e3, z: 0.001, name: '1차 최저점 (디캡 1 SRF)' },
     { f: 2.5e6, z: 0.0025, name: '반공진 피크 (Peak)' },
-    { f: 5.5e6, z: 0.002, name: '2차 최저점 (Valley 2)' },
+    { f: 5.5e6, z: 0.002, name: '2차 최저점 (디캡 2 SRF)' },
     { f: 100e6, z: 0.05, name: '초고주파 L_dut 수렴' },
   ];
 
@@ -2009,6 +2096,48 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
     '.end'
   ].join('\n');
 
+  // 멀티-파워 데모(VDD + VDDQ 4포트) 실시간 연산
+  const MP_VDD_TRUE = [2200e-6, 6.5e-3, 12e-9, 0.8e-3, 50e-12, 470e-6, 0.9e-3, 180e-12, 22e-6, 1.8e-3, 65e-12, 35e-12];
+  const MP_VDDQ_TRUE = [1000e-6, 12e-3, 18e-9, 1.4e-3, 85e-12, 220e-6, 1.5e-3, 240e-12, 10e-6, 2.6e-3, 90e-12, 55e-12];
+  const mpVddPts = [], mpVddqPts = [];
+  for (let i = 0; i < 121; i++) {
+    const f = Math.pow(10, 1 + 8 * (i / 120));
+    const z1 = zMatrixModelB(f, MP_VDD_TRUE, 2.7e-3);
+    const z2 = zMatrixModelB(f, MP_VDDQ_TRUE, 4.8e-3);
+    mpVddPts.push({ f, z11: z1.z11, z12: z1.z12, z21: z1.z21, z22: z1.z22, re: z1.z22.re, im: z1.z22.im, mag: zMag(z1.z22), hasComplex: true });
+    mpVddqPts.push({ f, z11: z2.z11, z12: z2.z12, z21: z2.z21, z22: z2.z22, re: z2.z22.re, im: z2.z22.im, mag: zMag(z2.z22), hasComplex: true });
+  }
+  const mpFitVdd = fitCurveLM('B', mpVddPts, null, { R_total: 3.5e-3, vrmPort: 'open', twoPort: true, usePhase: true, nResample: 100, nStarts: 4, maxIter: 140 });
+  const mpFitVddq = fitCurveLM('B', mpVddqPts, null, { R_total: 6.2e-3, vrmPort: 'open', twoPort: true, usePhase: true, nResample: 100, nStarts: 4, maxIter: 140 });
+  const mpVddEst = (mpVddPts[0].z11.re + mpVddPts[0].z22.re - 2 * mpVddPts[0].z21.re) * 1e3;
+  const mpVddqEst = (mpVddqPts[0].z11.re + mpVddqPts[0].z22.re - 2 * mpVddqPts[0].z21.re) * 1e3;
+  const mpRmsVddEl = document.getElementById('mpDemoRmsVdd');
+  const mpRmsVddqEl = document.getElementById('mpDemoRmsVddq');
+  const mpEstVddEl = document.getElementById('mpDemoEstVdd');
+  const mpEstVddqEl = document.getElementById('mpDemoEstVddq');
+  const mpSrfVddEl = document.getElementById('mpDemoSrfVdd');
+  const mpSrfVddqEl = document.getElementById('mpDemoSrfVddq');
+  if (mpRmsVddEl) mpRmsVddEl.textContent = mpFitVdd.rmsDb.toFixed(3) + ' dB';
+  if (mpRmsVddqEl) mpRmsVddqEl.textContent = mpFitVddq.rmsDb.toFixed(3) + ' dB';
+  if (mpEstVddEl) mpEstVddEl.textContent = mpVddEst.toFixed(2) + ' mΩ';
+  if (mpEstVddqEl) mpEstVddqEl.textContent = mpVddqEst.toFixed(2) + ' mΩ';
+  if (mpSrfVddEl) {
+    const s1 = calcSrfHz(mpFitVdd.params.C_m1, mpFitVdd.params.L_m1);
+    const s2 = calcSrfHz(mpFitVdd.params.C_m2, mpFitVdd.params.L_m2);
+    mpSrfVddEl.textContent = `${formatFreq(s1)} / ${formatFreq(s2)}`;
+  }
+  if (mpSrfVddqEl) {
+    const s1 = calcSrfHz(mpFitVddq.params.C_m1, mpFitVddq.params.L_m1);
+    const s2 = calcSrfHz(mpFitVddq.params.C_m2, mpFitVddq.params.L_m2);
+    mpSrfVddqEl.textContent = `${formatFreq(s1)} / ${formatFreq(s2)}`;
+  }
+  const liveMpBundle = netlistMultiRail('B', [
+    { name: 'VDD', params: mpFitVdd.params, meta: { isinkDc: 10.0, vdropMv: 35.0 } },
+    { name: 'VDDQ', params: mpFitVddq.params, meta: { isinkDc: 10.0, vdropMv: 62.0 } },
+  ], { exportMode: 'bundle_wrapper', sourceFile: 'sample_dual_power_vdd_vddq.s4p', wrapperName: 'PDN_PI_LADDER_ALL' });
+  const liveMpNetEl = document.getElementById('liveMpNetPre');
+  if (liveMpNetEl) liveMpNetEl.textContent = liveMpBundle;
+
   // Populate live netlist, LTspice testbench, identifiability chips & verification tables
   document.getElementById('liveCirPre').textContent = liveNetlist;
   document.getElementById('ltspiceTbPre').textContent = liveLtspiceTb;
@@ -2080,10 +2209,10 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
       title: 'PDN 등가 모델 해석 원리 (주파수 대역 → Π형 RLC 매핑)',
       tag: 'INTRO · 해석 원리',
       cues: [
-        { at: 0.0, text: 'EM <code>.s2p</code>는 시간 영역 과도 해석 시 인과성·속도 이슈가 생깁니다. 이를 <b>100% 수동 Π형 RLC 회로</b>로 등가화합니다.' },
-        { at: 2.8, text: '<b>① 저주파(10Hz~10kHz)</b>는 DC IR Drop(<code>R_total</code>)과 벌크 탄탈(<code>C_bulk, R_bulk</code>), <b>② 중주파(100k~10MHz)</b>는 평면·MLCC 1/2 공진을 결정합니다.' },
-        { at: 5.8, text: '<b>③ 초고주파(30MHz~1GHz)</b>의 +20dB/dec 상승 기울기가 칩셋 소켓/비아 루프 인덕턴스(<code>L_dut</code>)를 결정합니다.' },
-        { at: 8.4, text: '<b>④ LM 복소 피팅</b>이 전 대역 크기(<code>|Z|</code>)와 위상(<code>∠Z</code>)을 동시에 맞춰 LTspice·ADS 겸용 <code>.cir</code>을 생성합니다.' }
+        { at: 0.0, text: 'EM <code>.s2p/.sNp</code>는 시간 영역 과도 해석 시 인과성·속도 이슈가 생깁니다. 이를 <b>100% 수동 Π형 RLC 회로</b>로 등가화합니다.' },
+        { at: 2.8, text: '<b>① 저주파(10Hz~10kHz)</b>는 DC IR Drop(<code>R_total</code>)과 벌크 커패시터(<code>C_bulk, R_bulk</code>), <b>② 중·고주파(100k~10MHz)</b>는 평면과 범용 디캡 1/2 뱅크가 결정합니다.' },
+        { at: 5.8, text: '디캡 1·2는 33μF·10μF 같은 <b>특정 용량 제약이 없는 범용 RLC 뱅크</b>이며, 자체 공진주파수(<code>SRF</code>) 순으로 자동 정렬됩니다.' },
+        { at: 8.4, text: '<b>③ 초고주파</b> 상승 기울기가 소켓/비아 <code>L_dut</code>을 결정하며, <b>④ LM 복소 피팅</b>이 전 대역 크기·위상을 동시에 맞춰 <code>.cir</code>을 생성합니다.' }
       ],
       cursor: [
         { t: 0, x: 16, y: 42 }, { t: 2.8, x: 30, y: 55 }, { t: 5.8, x: 44, y: 40 }, { t: 8.5, x: 74, y: 42 }, { t: 11, x: 74, y: 74 }
@@ -2108,8 +2237,8 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
       tag: 'STEP 2 · 모델 추출',
       cues: [
         { at: 0.0, text: 'Model B에서 <code>I_sink=10A, ΔV=56.9mV</code>를 입력하고 추출 방식을 <b><code>★ 2-Port 전체 Z22+Z11+Z21</code></b>으로 선택합니다.' },
-        { at: 2.6, text: '<code>sample_pdn_board.s2p</code>를 선택하면 <b>BOM 입력 없이</b> Z22·Z11·Z21 동시 LM 피팅이 자동 실행됩니다!' },
-        { at: 6.0, text: `<b>Z22 ${fitResult.rmsDb.toFixed(3)} dB · Z11 ${fitResult.rmsDbZ11.toFixed(3)} dB</b> 정합 완료! 12개 소자 모두 정확히 분리된 <code>pdn_model_b.cir</code>을 저장합니다.` }
+        { at: 2.6, text: '곡선 파일을 선택하면 <b>수동 7점 빨간 마커는 자동 숨김</b>되고, <b>모델 실선(하늘색)</b> 위에 <b>측정 곡선(주황 점선)</b>을 겹쳐 정합을 바로 확인합니다!' },
+        { at: 6.0, text: `<b>Z22 ${fitResult.rmsDb.toFixed(3)} dB · Z11 ${fitResult.rmsDbZ11.toFixed(3)} dB</b> 정합 완료! 디캡 1·2는 <code>SRF</code> 순 정렬되어 <code>pdn_model_b.cir</code>로 저장됩니다.` }
       ],
       cursor: [
         { t: 0, x: 35, y: 24 }, { t: 1.8, x: 13, y: 48, click: true },
@@ -2122,9 +2251,9 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
       tag: 'STEP 3 · 식별 분석',
       cues: [
         { at: 0.0, text: '<code>Z22</code> 단독 피팅 시 <code>L_bulk, R_plane, L_plane</code> 3개에 <b>식별 불가</b>가 뜹니다. 개방 <code>Z(2,2)</code>에서는 직렬 합만 보이기 때문입니다.' },
-        { at: 3.2, text: '그렇다고 BOM 공칭 <code>C</code>를 고정하면 안 됩니다! 실제 MLCC·탄탈은 <b>DC Bias Derating</b> 때문에 유효 용량이 다르므로 <code>.s2p</code>에서 자동 추출해야 합니다.' },
+        { at: 3.2, text: '그렇다고 BOM 공칭 <code>C</code>를 고정하면 안 됩니다! 실제 MLCC·벌크 캡은 <b>DC Bias Derating</b> 때문에 유효 용량이 다르므로 <code>.s2p</code>에서 자동 추출해야 합니다.' },
         { at: 6.0, text: '<b>★ 해법:</b> 추출 방식을 <b><code>2-Port 전체 Z22+Z11+Z21</code></b>로 바꾸면? 보시는 것처럼 빨간 3개가 <b>즉시 초록(±0.5~6%)으로 해소</b>됩니다!' },
-        { at: 8.8, text: 'BOM 추정 없이 Effective C·평면 R/L·탄탈 R/L 12개 전부 분리! 순수 DC-DC에 붙여도 <code>Z11</code>(루프)과 <code>Z22</code>(드룹) 모두 일치합니다.' }
+        { at: 8.8, text: 'BOM 추정 없이 Effective C·평면 R/L·벌크 R/L 12개 전부 분리! 순수 DC-DC에 붙여도 <code>Z11</code>(루프)과 <code>Z22</code>(드룹) 모두 일치합니다.' }
       ],
       cursor: [
         { t: 0, x: 25, y: 25 }, { t: 3.2, x: 74, y: 30 }, { t: 5.8, x: 40, y: 18, click: true }, { t: 9.0, x: 74, y: 74 }
@@ -2148,7 +2277,7 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
     {
       domId: 'scene-3', dur: 10, shortTitle: 'ADS 2-Port TermG 배선',
       title: 'ADS 4-Port TermG 설정 및 배선 (원본 vs 추출 모델 동시 비교)',
-      tag: 'STEP 4 · 배선',
+      tag: 'STEP 5 · ADS 배선',
       cues: [
         { at: 0.0, text: '상단 원본 <code>S2P</code>의 Pin 1(VRM)에 <b><code>TermG1 (Num=1)</code></b>, Pin 2(DUT)에 <b><code>TermG2 (Num=2)</code></b>를 연결합니다.' },
         { at: 4.2, text: '하단 <code>PDN_PI_LADDER_MODEL</code>의 <code>PORT_VRM</code>에 <b><code>TermG3 (Num=3)</code></b>, <code>PORT_DUT</code>에 <b><code>TermG4 (Num=4)</code></b>를 연결합니다.' },
@@ -2163,7 +2292,7 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
     {
       domId: 'scene-4', dur: 9, shortTitle: 'S_Param & Z 체크',
       title: 'ADS S_Param 컨트롤러 설정 (Log Sweep + Z-parameters 체크)',
-      tag: 'STEP 5 · 해석',
+      tag: 'STEP 6 · 해석',
       cues: [
         { at: 0.0, text: '<code>S_Param (SP1)</code> 설정의 <b>Frequency 탭</b>에서 Sweep Type을 반드시 <b><code>Log</code> (10 Hz ~ 1 GHz, 30 pts/dec)</b>로 설정합니다.' },
         { at: 3.8, text: '<b>Parameters 탭</b>으로 이동해 <b><code>☑ Z-parameters</code></b>를 체크하면 Data Display에 <code>Z(2,2)</code>, <code>Z(4,4)</code>가 자동 생성됩니다!' },
@@ -2178,7 +2307,7 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
     {
       domId: 'scene-5', dur: 11, shortTitle: 'ADS DDS Z(2,2) 플롯',
       title: 'ADS Data Display (DDS)에서 Z(2,2) vs Z(4,4) 비교 플롯',
-      tag: 'STEP 6 · 플롯',
+      tag: 'STEP 7 · 플롯',
       cues: [
         { at: 0.0, text: 'Data Display에 <code>Eqn</code>을 추가해 <code>Z_s2p = mag(Z(2,2))</code>, <code>Z_rlc = mag(Z(4,4))</code>, <code>Err_dB</code>를 정의합니다.' },
         { at: 3.0, text: 'Rectangular Plot의 <b>X축=Log(Hz)</b>, <b>Y축=Log(Ω)</b>으로 설정하면 원본(빨강)과 추출 모델(파랑 점선)이 완벽히 겹쳐 보입니다!' },
@@ -2218,9 +2347,24 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
       ]
     },
     {
+      domId: 'scene-multipower', dur: 14, shortTitle: '멀티-파워(.s4p~.sNp)',
+      title: '다포트 Touchstone (.s4p~.sNp) 멀티-파워 자동 인식 및 파워별 탭 모델링',
+      tag: 'STEP 10 · 멀티-파워',
+      cues: [
+        { at: 0.0, text: '<code>VDD</code>·<code>VDDQ</code>가 함께 묶인 4포트 <code>.s4p</code>나 PowerSI 8포트 <code>.s8p</code>를 올리면 <b>저주파 물리 결합도와 포트 주석</b>으로 파워 레일을 자동 분리합니다.' },
+        { at: 3.6, text: '상단 <b>IR Drop 일괄 입력표</b>에서 파워별 <code>ΔV_drop</code>을 따로 입력하거나 S-파라미터 DC 참고값 <b>[적용]</b>을 누르고, 타 포트 종단(<code>Open/Short/50Ω</code>)을 선택합니다.' },
+        { at: 7.4, text: `<b>VDD (${mpFitVdd.rmsDb.toFixed(3)} dB)</b>와 <b>VDDQ (${mpFitVddq.rmsDb.toFixed(3)} dB)</b>의 <b>모델 실선 위 밝은 원본 점선</b> 겹침과 <code>SRF</code> 정렬 결과를 호버로 직접 확인해 보세요!` },
+        { at: 10.8, text: 'LTspice용 <b>파워별 개별 <code>.cir</code></b>, 전체 합본 <b><code>PDN_PI_LADDER_ALL</code> 통합 래퍼 <code>.lib</code></b> 저장, 허브 상단 <b><code>↔ 모델 A로 전달</code></b>까지 1클릭으로 지원합니다.' }
+      ],
+      cursor: [
+        { t: 0, x: 24, y: 24 }, { t: 2.2, x: 18, y: 31, click: true },
+        { t: 4.5, x: 34, y: 31, click: true }, { t: 7.4, x: 72, y: 48 }, { t: 10.8, x: 28, y: 74, click: true }, { t: 14, x: 76, y: 65 }
+      ]
+    },
+    {
       domId: 'scene-7', dur: 7, shortTitle: '검증 결과 & 체크리스트',
-      title: '최종 정합 결과(PASS) 및 ADS · LTspice 실무 체크리스트',
-      tag: 'STEP 10 · 완료',
+      title: '최종 정합 결과(PASS) 및 ADS · LTspice · 멀티-파워 실무 체크리스트',
+      tag: 'STEP 11 · 완료',
       cues: [
         { at: 0.0, text: `<code>sample_pdn_board.s2p</code> 검증 완료! 전 대역 RMS <b>${fitResult.rmsDb.toFixed(3)} dB</b>, DC 저항 <b>5.69 mΩ</b> 정확히 보존되었습니다.` },
         { at: 3.5, text: '하단의 <b>ADS 수식</b>과 바로 실행 가능한 <b><code>ltspice_droop_tb.cir</code></b>을 저장해 사내 환경에서 그대로 실행해 보세요!' }
@@ -2250,6 +2394,7 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
   let lastFrameTs = null;
   let ddsMode = 'mag';
   let ddsHover = { inside: false, x: 0, y: 0 };
+  let mpHover = { inside: false, x: 0, y: 0 };
   let lastSpokenKey = '';
 
   const chapGrid = document.getElementById('chapterGrid');
@@ -2349,10 +2494,10 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
     const gx = f => lp + ((Math.log10(f) - 1) / 8) * pw;
     const gy = z => (tp + ph) - ((Math.log10(Math.max(1e-5, z)) - (-3.5)) / 4.5) * ph;
 
-    // 4 Frequency Band Highlights synced to lt
+    // 3 Frequency Band Highlights synced to lt
     const bands = [
-      { f1: 10, f2: 2e4, col: 'rgba(251, 191, 36, ', label: '① 탄탈 C·ESR', active: lt < 3.4 || lt >= 8.4 },
-      { f1: 2e4, f2: 1.5e7, col: 'rgba(56, 189, 248, ', label: '② MLCC1/2·Plane', active: (lt >= 2.8 && lt < 6.0) || lt >= 8.4 },
+      { f1: 10, f2: 2e4, col: 'rgba(251, 191, 36, ', label: '① 벌크 C·ESR', active: lt < 3.4 || lt >= 8.4 },
+      { f1: 2e4, f2: 1.5e7, col: 'rgba(56, 189, 248, ', label: '② 디캡 1/2·Plane', active: (lt >= 2.8 && lt < 6.0) || lt >= 8.4 },
       { f1: 1.5e7, f2: 1e9, col: 'rgba(251, 146, 60, ', label: '③ L_dut (+20dB)', active: (lt >= 5.6 && lt < 8.6) || lt >= 8.4 }
     ];
     for (const b of bands) {
@@ -2451,38 +2596,38 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
     }
     ctx.strokeStyle = '#334155'; ctx.strokeRect(lp, tp, pw, ph);
 
-    // Reveal grey .s2p curve after file click (lt >= 1.9)
-    const refFrac = Math.max(0, Math.min(1, (lt - 1.9) / 1.4));
-    if (refFrac > 0) {
-      const lim = Math.floor(openRefCurve.length * refFrac);
-      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      for (let i = 0; i < lim; i++) {
-        const x = gx(openRefCurve[i].f), y = gy(openRefCurve[i].mag);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-
-    // Reveal cyan fitted Model B curve after LM fit (lt >= 3.2)
+    // 1. 추출된 Model B 곡선 (하늘색 실선 — 실제 앱과 동일한 스타일)
     const fitFrac = Math.max(0, Math.min(1, (lt - 3.2) / 1.8));
     if (fitFrac > 0) {
       const lim = Math.floor(openFitCurve.length * fitFrac);
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2;
-      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.6;
       ctx.beginPath();
       for (let i = 0; i < lim; i++) {
         const x = gx(openFitCurve[i].f), y = gy(openFitCurve[i].mag);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
+    }
+
+    // 2. 원본 .s2p 측정 곡선 (선명한 주황 점선 — 모델 실선 위에 오버레이)
+    const refFrac = Math.max(0, Math.min(1, (lt - 1.9) / 1.4));
+    if (refFrac > 0) {
+      const lim = Math.floor(openRefCurve.length * refFrac);
+      ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2.1;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const x = gx(openRefCurve[i].f), y = gy(openRefCurve[i].mag);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // Legend
+    // Legend (실제 모델러 곡선 모드와 동일)
     ctx.font = '10px sans-serif';
-    ctx.fillStyle = '#94a3b8'; ctx.fillText('― 원본 sample_pdn_board.s2p (Z22)', lp + 8, tp + 14);
-    ctx.fillStyle = '#38bdf8'; ctx.fillText('--- 추출 Model B LM 피팅 곡선', lp + 205, tp + 14);
+    ctx.fillStyle = '#38bdf8'; ctx.fillText('― 추출 Model B 곡선', lp + 8, tp + 14);
+    ctx.fillStyle = '#fb923c'; ctx.fillText('┄ 원본 sample_pdn_board.s2p (측정)', lp + 145, tp + 14);
   }
 
   function drawScene5Plot(lt) {
@@ -2712,6 +2857,84 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
     }
   }
 
+  function drawSceneMultiPowerPlot(lt) {
+    const canvas = document.getElementById('canvasSceneMultiPower');
+    if (!canvas) return;
+    const { ctx, W, H } = prepCanvas(canvas);
+    ctx.fillStyle = '#090e18';
+    ctx.fillRect(0, 0, W, H);
+    const lp = 46, rp = 14, tp = 18, bp = 26;
+    const pw = W - lp - rp, ph = H - tp - bp;
+    const gx = f => lp + ((Math.log10(f) - 1) / 8) * pw;
+    const gy = z => (tp + ph) - ((Math.log10(Math.max(1e-5, z)) - (-3.5)) / 4.5) * ph;
+
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+    ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
+    for (let p = 1; p <= 9; p += 2) {
+      const x = gx(Math.pow(10, p));
+      ctx.beginPath(); ctx.moveTo(x, tp); ctx.lineTo(x, tp + ph); ctx.stroke();
+      const lbl = p >= 9 ? '1G' : (p >= 6 ? Math.pow(10, p - 6) + 'M' : (p >= 3 ? Math.pow(10, p - 3) + 'k' : '10'));
+      ctx.fillText(lbl, x - 8, tp + ph + 14);
+    }
+    for (let z = -3; z <= 1; z++) {
+      const y = gy(Math.pow(10, z));
+      ctx.beginPath(); ctx.moveTo(lp, y); ctx.lineTo(lp + pw, y); ctx.stroke();
+      ctx.fillText(z >= 0 ? Math.pow(10, z) + 'Ω' : Math.pow(10, z + 3) + 'mΩ', 4, y + 3);
+    }
+    ctx.strokeStyle = '#334155'; ctx.strokeRect(lp, tp, pw, ph);
+
+    // 모델 실선을 먼저 그리고, 밝은 점선으로 4-Port 원본 측정 데이터를 위에 오버레이
+    const drawPair = (pts, fitArr, col, reveal) => {
+      const lim = Math.max(2, Math.floor(pts.length * Math.min(1, reveal)));
+      ctx.strokeStyle = col; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const zm = zMag(zModelB(pts[i].f, fitArr, { vrmPort: 'open' }));
+        const x = gx(pts[i].f), y = gy(zm);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.save();
+      ctx.strokeStyle = '#f8fafc'; ctx.globalAlpha = 0.78; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (let i = 0; i < lim; i++) {
+        const x = gx(pts[i].f), y = gy(pts[i].mag);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const frac1 = Math.max(0.05, (lt - 0.6) / 3.0);
+    const frac2 = Math.max(0, (lt - 3.6) / 3.0);
+    drawPair(mpVddPts, mpFitVdd.paramArray, '#38bdf8', frac1);
+    if (frac2 > 0.02) drawPair(mpVddqPts, mpFitVddq.paramArray, '#fbbf24', frac2);
+
+    // 라이브 마우스 호버 크로스헤어 & 정합 오차 툴팁
+    if (mpHover.inside && mpHover.x >= lp && mpHover.x <= lp + pw && mpHover.y >= tp && mpHover.y <= tp + ph) {
+      const hf = Math.pow(10, 1 + ((mpHover.x - lp) / pw) * 8);
+      const m1 = interpolateCurveMag(mpVddPts, hf);
+      const z1 = zMag(zModelB(hf, mpFitVdd.paramArray, { vrmPort: 'open' }));
+      const m2 = interpolateCurveMag(mpVddqPts, hf);
+      const z2 = zMag(zModelB(hf, mpFitVddq.paramArray, { vrmPort: 'open' }));
+      const e1 = m1 ? 20 * Math.log10(z1 / m1) : 0;
+      const e2 = m2 ? 20 * Math.log10(z2 / m2) : 0;
+      ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(mpHover.x, tp); ctx.lineTo(mpHover.x, tp + ph); ctx.stroke();
+      ctx.setLineDash([]);
+      const boxX = Math.min(lp + pw - 216, Math.max(lp + 6, mpHover.x + 10));
+      const boxY = tp + 8;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.fillRect(boxX, boxY, 210, 56);
+      ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(boxX, boxY, 210, 56);
+      ctx.font = '10px monospace';
+      ctx.fillStyle = '#f8fafc'; ctx.fillText(`f = ${formatFreq(hf)}`, boxX + 8, boxY + 15);
+      ctx.fillStyle = '#38bdf8'; ctx.fillText(`VDD : ${formatOhm(z1)} (${e1 >= 0 ? '+' : ''}${e1.toFixed(2)} dB)`, boxX + 8, boxY + 30);
+      ctx.fillStyle = '#fbbf24'; ctx.fillText(`VDDQ: ${formatOhm(z2)} (${e2 >= 0 ? '+' : ''}${e2.toFixed(2)} dB)`, boxX + 8, boxY + 45);
+    }
+  }
+
   function drawSceneLtspicePlot(lt) {
     const canvas = document.getElementById('canvasSceneLtspice');
     if (!canvas) return;
@@ -2884,7 +3107,7 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
       document.getElementById('s1pCb').textContent = fitted ? (fitParams.C_bulk * 1e6).toFixed(0) + 'μF' : '-';
       document.getElementById('s1pRb').textContent = fitted ? (fitParams.R_bulk * 1e3).toFixed(2) + 'mΩ' : '-';
       document.getElementById('s1pCm1').textContent = fitted ? (fitParams.C_m1 * 1e6).toFixed(0) + 'μF' : '-';
-      document.getElementById('s1pLm1').textContent = fitted ? (fitParams.L_m1 * 1e12).toFixed(0) + 'pH' : '-';
+      document.getElementById('s1pLm1').textContent = fitted ? `${(fitParams.L_m1 * 1e12).toFixed(0)}pH (${formatFreq(calcSrfHz(fitParams.C_m1, fitParams.L_m1))})` : '-';
       document.getElementById('s1pCm2').textContent = fitted ? (fitParams.C_m2 * 1e6).toFixed(1) + 'μF' : '-';
       document.getElementById('s1pLdut').textContent = fitted ? (fitParams.L_dut * 1e12).toFixed(1) + 'pH' : '-';
       const sb = document.getElementById('s1SaveBtn');
@@ -2993,6 +3216,21 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
         ? '.tran 0 3u 0 1n 완료!'
         : '대기 중 (Run 클릭 시 파형 표시)';
       drawSceneLtspicePlot(lt);
+    } else if (sc.domId === 'scene-multipower') {
+      const tabVdd = document.getElementById('mpDemoTabVdd');
+      const tabVddq = document.getElementById('mpDemoTabVddq');
+      const tabSum = document.getElementById('mpDemoTabSum');
+      const c1 = document.getElementById('mpDemoCard1');
+      const c2 = document.getElementById('mpDemoCard2');
+      const c3 = document.getElementById('mpDemoCard3');
+      const phase = lt < 3.6 ? 1 : (lt < 7.4 ? 2 : (lt < 10.8 ? 3 : 4));
+      if (tabVdd) tabVdd.style.opacity = phase === 2 ? '0.6' : '1';
+      if (tabVddq) tabVddq.style.opacity = phase === 1 ? '0.65' : '1';
+      if (tabSum) tabSum.style.borderStyle = phase >= 3 ? 'solid' : 'dashed';
+      if (c1) c1.style.borderColor = phase === 1 ? '#38bdf8' : '#1e293b';
+      if (c2) c2.style.borderColor = phase === 2 ? '#4ade80' : '#1e293b';
+      if (c3) c3.style.borderColor = phase === 4 ? '#fbbf24' : '#1e293b';
+      drawSceneMultiPowerPlot(lt);
     }
   }
 
@@ -3102,7 +3340,7 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
   };
 
   window.setCompTab = function (tab) {
-    ['eqn', 'lts', 'cir', 'tbl'].forEach(k => {
+    ['eqn', 'lts', 'cir', 'tbl', 'mp'].forEach(k => {
       document.getElementById('ctab-' + k).classList.toggle('active', k === tab);
       document.getElementById('cpane-' + k).classList.toggle('active', k === tab);
     });
@@ -3140,6 +3378,17 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
   };
   window.copyNetlist = function (btn) {
     copyText(liveNetlist, btn);
+  };
+  window.copyMpNetlist = function (btn) {
+    copyText(liveMpBundle, btn);
+  };
+  window.downloadMpNetlist = function () {
+    const blob = new Blob([liveMpBundle], { type: 'text/plain;charset=ascii' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'pdn_model_b_all_wrapped.lib';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
   window.downloadCir = function () {
     const blob = new Blob([liveNetlist], { type: 'text/plain;charset=ascii' });
@@ -3184,13 +3433,22 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
   });
   tl.addEventListener('mouseleave', () => { tlHover.style.display = 'none'; });
 
-  // Live Mouse Hover on Scene 5 ADS DDS Plot
+  // Live Mouse Hover on Scene 5 ADS DDS Plot & Scene 11 Multi-Power Plot
   const c5 = document.getElementById('canvasScene5');
   c5.addEventListener('mousemove', (e) => {
     const r = c5.getBoundingClientRect();
     ddsHover = { inside: true, x: e.clientX - r.left, y: e.clientY - r.top };
   });
   c5.addEventListener('mouseleave', () => { ddsHover.inside = false; });
+
+  const cMp = document.getElementById('canvasSceneMultiPower');
+  if (cMp) {
+    cMp.addEventListener('mousemove', (e) => {
+      const r = cMp.getBoundingClientRect();
+      mpHover = { inside: true, x: e.clientX - r.left, y: e.clientY - r.top };
+    });
+    cMp.addEventListener('mouseleave', () => { mpHover.inside = false; });
+  }
 
   // Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {

@@ -110,18 +110,24 @@
   <header>
     <div>
       <h1>⚡ PDN 정밀 RLC 모델러 (모델 B: Π형 다단 래더 모델)</h1>
-      <p>보드 물리 토폴로지 반영: VRM ➔ 탄탈 뱅크 ➔ Power Plane(L<sub>plane</sub>) ➔ MLCC 뱅크 ➔ 소켓/비아(L<sub>dut</sub>) ➔ DUT Die</p>
+      <p>보드 물리 토폴로지 반영: VRM ➔ 저주파 벌크 뱅크 ➔ Power Plane(L<sub>plane</sub>) ➔ 중·고주파 디캡 뱅크 1·2 ➔ 소켓/비아(L<sub>dut</sub>) ➔ DUT Die</p>
     </div>
     <div class="btn-row">
       <button class="btn-sm" id="btn_reset_defaults" onclick="resetDefaults()">↺ 기본값 복원</button>
     </div>
   </header>
 
+  <div id="mpBar" class="mp-bar"></div>
+  <div id="mpSummaryView" class="mp-summary-view"></div>
+
   <div class="main-grid">
     <!-- 좌측 컬럼: 계측 입력 패널 -->
     <div class="col">
       <div class="card">
-        <h2>1. IR Drop 실측값 (Current Sink 조건 DC 저항 도출)</h2>
+        <h2>
+          <span>1. IR Drop 실측값 (Current Sink 조건 DC 저항 도출)</span>
+          <span id="mpActiveRailTag" class="mp-rail-tag"></span>
+        </h2>
         <div class="input-desc">S-parameter 시뮬레이션 인가 부하 전류와 전압 강하량으로부터 전체 루프 DC 저항 R<sub>total</sub> (= R<sub>dc</sub> + R<sub>plane</sub>)을 직산합니다.</div>
         <div class="input-grid-2">
           <div class="input-group">
@@ -134,6 +140,7 @@
           </div>
         </div>
         <div class="guide-box" id="rdc_calc_box" style="border-color:rgba(74, 222, 128, 0.35);">계산 대기 중...</div>
+        <div id="mpRdcHint" class="mp-rdc-hint"></div>
         <div class="input-group" style="margin-top:7px; margin-bottom:0;">
           <label style="color:var(--accent);">VRM 포트 임피던스 기준 조건 (Z<sub>22</sub> 정의)</label>
           <div style="display:flex; gap:6px; align-items:center;">
@@ -158,7 +165,7 @@
         <h2>2. S-parameter 임피던스 입력 (마커 / 곡선 가져오기)</h2>
         <div class="curve-box">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:5px;">
-            <b style="color:var(--accent);">📂 Touchstone (.s2p/.s1p) 또는 CSV 전체 곡선 가져오기</b>
+            <b style="color:var(--accent);">📂 Touchstone (.s1p ~ .sNp 다포트 지원) 또는 CSV 곡선 가져오기</b>
             <div class="btn-row">
               <select id="curve_port_select" title="2-port Touchstone 추출 방식">
                 <option value="two_port">★ 2-Port 전체 Z22+Z11+Z21 (DC-DC+PCB 권장)</option>
@@ -175,19 +182,20 @@
             <button type="button" class="curve-mode-btn" id="btn_mode_paste" onclick="setCurveInputMode('paste')">📋 메모장 텍스트 붙여넣기</button>
           </div>
           <div id="curve_file_panel" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <input type="file" id="curve_file_input" accept=".s2p,.s1p,.csv,.txt" style="font-size:10.5px; color:var(--text-muted); flex:1;">
+            <input type="file" id="curve_file_input" accept=".s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p,.s9p,.s10p,.s12p,.s16p,.s20p,.s32p,.snp,.ts,.csv,.txt" style="font-size:10.5px; color:var(--text-muted); flex:1;">
           </div>
           <div id="curve_paste_panel" class="curve-paste-panel">
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:5px;">
               <span style="font-size:10px; color:var(--text-muted);">데이터 형식:</span>
               <select id="curve_paste_format" title="붙여넣은 텍스트 데이터 형식">
-                <option value="auto" selected>자동 감지 (Touchstone #헤더 / CSV)</option>
+                <option value="auto" selected>자동 감지 (Touchstone 1~32포트 / CSV)</option>
+                <option value="snp">Touchstone 다포트 (.sNp 자동 포트 감지)</option>
                 <option value="s2p">Touchstone 2-Port (.s2p)</option>
                 <option value="s1p">Touchstone 1-Port (.s1p)</option>
                 <option value="csv">CSV 임피던스 (.csv)</option>
               </select>
             </div>
-            <textarea id="curve_paste_input" class="curve-paste-textarea" placeholder="메모장에서 Touchstone(.s2p/.s1p) 또는 CSV 전체 내용을 복사(Ctrl+C)하여 여기에 붙여넣기(Ctrl+V) 하세요.&#10;예) # HZ S RI R 50&#10;    10.0  -0.998  0.001  ..."></textarea>
+            <textarea id="curve_paste_input" class="curve-paste-textarea" placeholder="메모장에서 Touchstone(.s1p ~ .sNp 다포트 포함) 또는 CSV 전체 내용을 복사(Ctrl+C)하여 여기에 붙여넣기(Ctrl+V) 하세요.&#10;예) # HZ S RI R 50&#10;    10.0  -0.998  0.001  ..."></textarea>
             <div class="curve-paste-actions">
               <button type="button" class="btn-sm" onclick="applyPastedCurveText()" style="border-color:var(--accent); color:var(--accent);">📥 붙여넣기 적용</button>
               <button type="button" class="btn-sm" onclick="clearPasteInput()">✕ 입력 지우기</button>
@@ -196,6 +204,7 @@
           </div>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:5px;">
             <button class="btn-sm" id="btn_fit_curve" onclick="runCurveFit(true)" style="display:none; border-color:var(--green); color:var(--green);">📈 LM 복소 피팅 실행</button>
+            <button class="btn-sm" id="btn_split_2p" onclick="splitTwoPortToMultiPower()" style="display:none; border-color:var(--accent); color:var(--accent);">⚡ 2개 독립 파워 탭으로 분리</button>
           </div>
           <div id="curve_band_row" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:5px; font-size:10px; color:var(--text-muted);">
             <span>피팅 대역:</span>
@@ -218,12 +227,14 @@
           </table>
         </details>
 
-        <div class="input-desc" style="margin-top:8px;">S-parameter 시뮬레이션 커브에서 추출한 각 핵심 거동 지점의 주파수(f)와 임피던스 크기(|Z|)를 입력합니다. (단위 예: <code>5k</code>, <code>2.5MHz</code>, <code>1meg</code>, <code>10mΩ</code>)</div>
+        <details class="marker-fold" id="marker_inputs_details" open>
+        <summary><span>📌 수동 7점 마커 입력 (곡선 파일 미사용 시)</span><span style="font-size:9.5px; color:var(--text-muted);">클릭하여 접기/펼치기</span></summary>
+        <div class="input-desc" style="margin-top:4px;">S-parameter 시뮬레이션 커브에서 추출한 각 핵심 거동 지점의 주파수(f)와 임피던스 크기(|Z|)를 입력합니다. (단위 예: <code>5k</code>, <code>2.5MHz</code>, <code>1meg</code>, <code>10mΩ</code>)</div>
 
-        <!-- 마커 1: 저주파 용량성 하강 (탄탈 C_bulk) -->
+        <!-- 마커 1: 저주파 용량성 하강 (저주파 벌크 C_bulk) -->
         <div class="input-group" style="background:rgba(56, 189, 248, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(56, 189, 248, 0.25);">
-          <label style="color:var(--accent);">① 저주파 용량성 하강 마커 (C<sub>bulk</sub>: 탄탈 뱅크 용량)</label>
-          <div class="input-desc">10Hz~100Hz 구간 마커 (벌크 커패시터 대용량 검증 지점)</div>
+          <label style="color:var(--accent);">① 저주파 용량성 하강 마커 (C<sub>bulk</sub>: 저주파 벌크 용량)</label>
+          <div class="input-desc">10Hz~100Hz 구간 마커 (탄탈·폴리머·대용량 MLCC 등 저주파 벌크 용량 지점)</div>
           <div class="input-grid-2">
             <div>
               <div class="input-desc">주파수 (f<sub>cap</sub>)</div>
@@ -236,9 +247,9 @@
           </div>
         </div>
 
-        <!-- 마커 2: 탄탈 선반 ESR -->
+        <!-- 마커 2: 저주파 벌크 선반 ESR -->
         <div class="input-group" style="background:rgba(251, 191, 36, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(251, 191, 36, 0.25); margin-top:6px;">
-          <label style="color:var(--yellow);">② 탄탈 ESR 선반(Shelf) 마커 (R<sub>bulk</sub>: 저·중주파 플랫 바닥)</label>
+          <label style="color:var(--yellow);">② 벌크 ESR 선반(Shelf) 마커 (R<sub>bulk</sub>: 저·중주파 플랫 바닥)</label>
           <div class="input-desc">1k~10kHz 사이 수평으로 평탄해지는 저항성 바닥 지점 마커 (R<sub>bulk</sub> ≈ |Z<sub>sh</sub>|)</div>
           <div class="input-grid-2">
             <div>
@@ -254,7 +265,7 @@
 
         <!-- 마커 3: 1차 주공진 최저 바닥 -->
         <div class="input-group" style="background:rgba(56, 189, 248, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(56, 189, 248, 0.25); margin-top:6px;">
-          <label style="color:var(--accent);">③ 1차 주공진 최저점 &amp; 하강 슬로프 (Valley 1: 대용량 MLCC 뱅크)</label>
+          <label style="color:var(--accent);">③ 1차 주공진 최저점 &amp; 하강 슬로프 (Valley 1: 중주파 디캡 뱅크 1)</label>
           <div class="input-desc">선반 끝~바닥 사이 슬로프(f<sub>s1</sub>, |Z<sub>s1</sub>|) 및 1차 주공진 최저 임피던스 바닥(f<sub>v1</sub>, |Z<sub>v1</sub>|)</div>
           <div class="input-grid-2" style="margin-bottom:4px;">
             <div>
@@ -280,7 +291,7 @@
 
         <!-- 마커 4: 반공진 피크 및 2차 공진 -->
         <div class="input-group" style="background:rgba(192, 132, 252, 0.04); padding:6px 8px; border-radius:5px; border:1px solid rgba(192, 132, 252, 0.25); margin-top:6px;">
-          <label style="color:var(--purple);">④ 반공진 피크 &amp; 2차 공진 바닥 (Peak &amp; Valley 2: 소형 MLCC 군)</label>
+          <label style="color:var(--purple);">④ 반공진 피크 &amp; 2차 공진 바닥 (Peak &amp; Valley 2: 고주파 디캡 뱅크 2)</label>
           <div class="input-desc">1차 바닥 후 솟아오른 피크(f<sub>pk</sub>, |Z<sub>pk</sub>|) 및 고주파 측 두 번째 공진 바닥(f<sub>v2</sub>, |Z<sub>v2</sub>|)</div>
           <div class="input-grid-2" style="margin-bottom:4px;">
             <div>
@@ -319,8 +330,9 @@
             </div>
           </div>
         </div>
+        </details>
 
-        <button class="btn" onclick="calculateAll(true)">🚀 Π형 래더 모델 정밀 피팅 및 갱신</button>
+        <button class="btn" onclick="handlePrimaryFitClick()">🚀 Π형 래더 모델 정밀 피팅 및 갱신</button>
         <div class="toast" id="calcToast">피팅 대기 중...</div>
       </div>
 
@@ -329,6 +341,13 @@
         <h2>
           <span>5. LTspice / SPICE Π형 래더 서브회로 Netlist</span>
           <div class="btn-row">
+            <div id="mpNetlistModeWrap" style="display:none; align-items:center; gap:4px;">
+              <select id="mpNetlistExportMode" class="unit-select" style="font-size:10px; padding:2px 5px;" title="멀티-파워 넷리스트 내보내기 범위">
+                <option value="single" selected>현재 파워만 (개별)</option>
+                <option value="bundle">전체 파워 합본 (.subckt 모음)</option>
+                <option value="bundle_wrapper">전체 합본 + 통합 래퍼</option>
+              </select>
+            </div>
             <button class="btn-sm" id="btn_copy_net" onclick="copyNetlist()">📋 복사</button>
             <button class="btn-sm" id="btn_save_net" onclick="downloadNetlist()">💾 .cir 저장</button>
           </div>
@@ -340,23 +359,27 @@
     <!-- 우측 컬럼: 결과값 + 회로도 + 시뮬레이터 -->
     <div class="col">
       <div class="card">
-        <h2>3. 산출된 Π형 래더 PDN 등가 소자 파라미터</h2>
+        <h2>
+          <span>3. 산출된 Π형 래더 PDN 등가 소자 파라미터</span>
+          <span style="font-size:10px; font-weight:400; color:var(--text-muted);">※ 디캡 1·2는 특정 용량 제약 없는 범용 RLC 뱅크 (SRF 순 자동 정렬)</span>
+        </h2>
         <div class="warn-banner" id="identWarningBox" style="display:none;"></div>
+        <div id="mpXtalkBanner" class="mp-xtalk-banner"></div>
         <div class="result-grid">
           <div class="result-box" style="border-color:var(--green);"><div class="label">전체 DC 저항</div><div class="val" id="res_Rtotal" style="color:var(--green);">-</div><div class="sub">R_total (mΩ)</div><div class="id-badge"></div></div>
           <div class="result-box" style="border-color:var(--green);"><div class="label">VRM 직렬 R_dc</div><div class="val" id="res_Rdc" style="color:var(--green);">-</div><div class="sub">R_total - R_pl (mΩ)</div><div class="id-badge"></div></div>
           <div class="result-box" id="box_Lvrm" style="border-color:var(--green); display:none;"><div class="label">VRM 출력 L</div><div class="val" id="res_Lvrm" style="color:var(--green);">-</div><div class="sub">L_vrm (nH)</div><div class="id-badge"></div></div>
-          <div class="result-box"><div class="label">벌크 탄탈 C</div><div class="val" id="res_Cbulk">-</div><div class="sub">C_bulk (μF)</div><div class="id-badge" id="badge_C_bulk"></div></div>
-          <div class="result-box"><div class="label">탄탈 선반 ESR</div><div class="val" id="res_Rbulk">-</div><div class="sub">R_bulk (mΩ)</div><div class="id-badge" id="badge_R_bulk"></div></div>
-          <div class="result-box"><div class="label">탄탈 기생 ESL</div><div class="val" id="res_Lbulk">-</div><div class="sub">L_bulk (nH)</div><div class="id-badge" id="badge_L_bulk"></div></div>
+          <div class="result-box"><div class="label">저주파 벌크 C</div><div class="val" id="res_Cbulk">-</div><div class="sub" id="sub_Cbulk">C_bulk (μF)</div><div class="id-badge" id="badge_C_bulk"></div></div>
+          <div class="result-box"><div class="label">벌크 ESR</div><div class="val" id="res_Rbulk">-</div><div class="sub">R_bulk (mΩ)</div><div class="id-badge" id="badge_R_bulk"></div></div>
+          <div class="result-box"><div class="label">벌크 ESL</div><div class="val" id="res_Lbulk">-</div><div class="sub">L_bulk (nH)</div><div class="id-badge" id="badge_L_bulk"></div></div>
           <div class="result-box" style="border-color:var(--yellow);"><div class="label">평면 저항 R</div><div class="val" id="res_Rplane" style="color:var(--yellow);">-</div><div class="sub">R_plane (mΩ)</div><div class="id-badge" id="badge_R_plane"></div></div>
           <div class="result-box" style="border-color:var(--yellow);"><div class="label">평면 인덕턴스 L</div><div class="val" id="res_Lplane" style="color:var(--yellow);">-</div><div class="sub">L_plane (pH)</div><div class="id-badge" id="badge_L_plane"></div></div>
-          <div class="result-box" style="border-color:var(--accent);"><div class="label">33uF군 MLCC C</div><div class="val" id="res_Cm1" style="color:var(--accent);">-</div><div class="sub">C_m1 (μF)</div><div class="id-badge" id="badge_C_m1"></div></div>
-          <div class="result-box" style="border-color:var(--accent);"><div class="label">33uF군 실장 L</div><div class="val" id="res_Lm1" style="color:var(--accent);">-</div><div class="sub">L_m1 (pH)</div><div class="id-badge" id="badge_L_m1"></div></div>
-          <div class="result-box" style="border-color:var(--accent);"><div class="label">33uF군 최저 R</div><div class="val" id="res_Rm1" style="color:var(--accent);">-</div><div class="sub">R_m1 (mΩ)</div><div class="id-badge" id="badge_R_m1"></div></div>
-          <div class="result-box" style="border-color:var(--purple);"><div class="label">10u/1u MLCC C</div><div class="val" id="res_Cm2" style="color:var(--purple);">-</div><div class="sub">C_m2 (μF)</div><div class="id-badge" id="badge_C_m2"></div></div>
-          <div class="result-box" style="border-color:var(--purple);"><div class="label">10u/1u 실장 L</div><div class="val" id="res_Lm2" style="color:var(--purple);">-</div><div class="sub">L_m2 (pH)</div><div class="id-badge" id="badge_L_m2"></div></div>
-          <div class="result-box" style="border-color:var(--purple);"><div class="label">10u/1u 최저 R</div><div class="val" id="res_Rm2" style="color:var(--purple);">-</div><div class="sub">R_m2 (mΩ)</div><div class="id-badge" id="badge_R_m2"></div></div>
+          <div class="result-box" style="border-color:var(--accent);"><div class="label">중주파 디캡 1 C</div><div class="val" id="res_Cm1" style="color:var(--accent);">-</div><div class="sub" id="sub_Cm1">C_m1 (μF)</div><div class="id-badge" id="badge_C_m1"></div></div>
+          <div class="result-box" style="border-color:var(--accent);"><div class="label">디캡 1 실장 L</div><div class="val" id="res_Lm1" style="color:var(--accent);">-</div><div class="sub">L_m1 (pH)</div><div class="id-badge" id="badge_L_m1"></div></div>
+          <div class="result-box" style="border-color:var(--accent);"><div class="label">디캡 1 최저 R</div><div class="val" id="res_Rm1" style="color:var(--accent);">-</div><div class="sub">R_m1 (mΩ)</div><div class="id-badge" id="badge_R_m1"></div></div>
+          <div class="result-box" style="border-color:var(--purple);"><div class="label">고주파 디캡 2 C</div><div class="val" id="res_Cm2" style="color:var(--purple);">-</div><div class="sub" id="sub_Cm2">C_m2 (μF)</div><div class="id-badge" id="badge_C_m2"></div></div>
+          <div class="result-box" style="border-color:var(--purple);"><div class="label">디캡 2 실장 L</div><div class="val" id="res_Lm2" style="color:var(--purple);">-</div><div class="sub">L_m2 (pH)</div><div class="id-badge" id="badge_L_m2"></div></div>
+          <div class="result-box" style="border-color:var(--purple);"><div class="label">디캡 2 최저 R</div><div class="val" id="res_Rm2" style="color:var(--purple);">-</div><div class="sub">R_m2 (mΩ)</div><div class="id-badge" id="badge_R_m2"></div></div>
           <div class="result-box" style="border-color:var(--orange); grid-column: span 2;"><div class="label">소켓/비아 루프 L</div><div class="val" id="res_Ldut" style="color:var(--orange);">-</div><div class="sub">L_dut (pH)</div><div class="id-badge" id="badge_L_dut"></div></div>
         </div>
 
@@ -375,7 +398,7 @@
             <circle cx="105" cy="26" r="2.5" fill="#fbbf24"/>
             <text x="105" y="16" fill="#fbbf24" font-size="7" text-anchor="middle">Node_Bulk</text>
 
-            <!-- Shunt: Bulk Tantalum Bank -->
+            <!-- Shunt: Low-Freq Bulk Decap Bank -->
             <line x1="105" y1="26" x2="105" y2="38" stroke="#f8fafc" stroke-width="1.8"/>
             <rect x="88" y="38" width="34" height="11" fill="#151f32" stroke="#fbbf24" stroke-width="1.2"/>
             <text x="105" y="46" fill="#fbbf24" font-size="6" text-anchor="middle" id="svg_Rbulk">R_bulk</text>
@@ -399,7 +422,7 @@
             <circle cx="250" cy="26" r="2.5" fill="#38bdf8"/>
             <text x="250" y="16" fill="#38bdf8" font-size="7" text-anchor="middle">Node_MLCC</text>
 
-            <!-- MLCC Branch 1: 33uF -->
+            <!-- Decap Branch 1: Mid-Freq -->
             <line x1="250" y1="26" x2="250" y2="38" stroke="#f8fafc" stroke-width="1.8"/>
             <rect x="233" y="38" width="34" height="11" fill="#151f32" stroke="#38bdf8" stroke-width="1.2"/>
             <text x="250" y="46" fill="#38bdf8" font-size="6" text-anchor="middle" id="svg_Rm1">R_m1</text>
@@ -412,7 +435,7 @@
             <text x="250" y="80" fill="#38bdf8" font-size="6" text-anchor="middle" id="svg_Lm1">L_m1</text>
             <line x1="250" y1="83" x2="250" y2="125" stroke="#f8fafc" stroke-width="1.8"/>
 
-            <!-- MLCC Branch 2: 10u/1u -->
+            <!-- Decap Branch 2: High-Freq -->
             <line x1="250" y1="26" x2="330" y2="26" stroke="#f8fafc" stroke-width="1.8"/>
             <circle cx="330" cy="26" r="2.5" fill="#c084fc"/>
             <line x1="330" y1="26" x2="330" y2="38" stroke="#f8fafc" stroke-width="1.8"/>
@@ -520,10 +543,10 @@
           </div>
         </div>
 
-        <!-- 마커 오차율 분석 테이블 -->
+        <!-- 정합 오차 분석 테이블 -->
         <div id="marker_table_container" style="margin-top:8px;">
           <table class="marker-table" id="markerEvalTable">
-            <thead>
+            <thead id="markerEvalThead">
               <tr><th>구분 / 마커 지점</th><th>주파수 (f)</th><th>계측 임피던스</th><th>모델 계산값</th><th>정합 오차율</th></tr>
             </thead>
             <tbody></tbody>
@@ -535,12 +558,15 @@
 </div>
 
 <script src="pdn_core.js"></script>
+<script src="pdn_multipower_ui.js"></script>
 <script>
 const {
   PARAM_ORDER_B, parseSmartValue, parseSmartValueDetailed,
   zModelB, zMag, fitMarkers, fitCurveLM, analyzeIdentifiability,
-  parseTouchstone, parseCsvImpedance, getDefaultBounds,
-  simulateTransientB, netlistB, formatFreq, formatOhm
+  parseTouchstone, parseTouchstoneMultiPort, detectPowerRails, extractRailCurve,
+  parseCsvImpedance, getDefaultBounds,
+  simulateTransientB, netlistB, netlistMultiRail, formatFreq, formatOhm,
+  calcSrfHz, interpolateCurveMag, extractCurveCheckpoints
 } = PDNCore;
 
 function getSafeParsed(id, defaultVal, kind = 'generic', allowZero = false) {
@@ -583,6 +609,8 @@ let currentTab = 'z22';
 let transientCache = { key: null, sim: null };
 let fitDebounceTimer = null;
 let importedCurve = null; // { filename, rawText, isTouchstone, points, hasComplex }
+let mpCtrl = null; // 멀티-파워 공용 컨트롤러
+let pending2PortSplit = null; // 2포트 독립 레일 분리 제안 데이터
 
 function saveInputsToStorage() {
   try {
@@ -614,6 +642,17 @@ function loadInputsFromStorage() {
 }
 
 function resetDefaults() {
+  if (mpCtrl && mpCtrl.state.active) mpCtrl.clearMultiPort(true);
+  pending2PortSplit = null;
+  importedCurve = null;
+  const clearBtn = document.getElementById('btn_clear_curve');
+  const fitBtn = document.getElementById('btn_fit_curve');
+  const splitBtn = document.getElementById('btn_split_2p');
+  if (clearBtn) clearBtn.style.display = 'none';
+  if (fitBtn) fitBtn.style.display = 'none';
+  if (splitBtn) splitBtn.style.display = 'none';
+  if (mpCtrl) mpCtrl.setMarkerFold(true);
+  setSafeText('curve_status', '현재 모드: 마커 7점 피팅');
   try {
     if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEY);
   } catch (_e) {}
@@ -667,7 +706,7 @@ function downloadNetlist() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'pdn_model_b.cir';
+  a.download = (mpCtrl && mpCtrl.state.active) ? mpCtrl.getNetlistFilename() : 'pdn_model_b.cir';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -690,8 +729,33 @@ function syncIsink(source) {
   }
   disp.innerText = val.toFixed(1) + ' A';
   transientCache.key = null;
+  if (mpCtrl && mpCtrl.state.active) mpCtrl.onActiveFormChanged('sim_isink_input', val.toFixed(1));
   saveInputsToStorage();
   if (currentTab === 'tran') drawPlot();
+}
+
+function updatePlotHeader() {
+  const plotHelp = document.getElementById('plotHelpText');
+  const plotLegend = document.getElementById('plotLegend');
+  const isCurve = Boolean(importedCurve && importedCurve.points && importedCurve.points.length > 1);
+  if (!plotHelp || !plotLegend) return;
+  if (currentTab === 'z22') {
+    plotHelp.innerText = isCurve
+      ? '💡 불러온 측정 곡선(주황 점선)과 Π형 래더 모델 곡선(하늘색 실선)의 전 대역 정합도를 비교합니다. (호버 시 실시간 오차 표시)'
+      : '💡 Π형 래더 모델(L_plane, L_dut 분리형)의 수동 7점 마커 정합도를 확인합니다.';
+    plotLegend.innerHTML = isCurve
+      ? `<span style="color:#38bdf8;">― Π형 래더 모델 곡선</span>
+         <span style="color:#fb923c;">┄ 측정 곡선 (Touchstone/CSV)</span>`
+      : `<span style="color:#38bdf8;">― Π형 래더 모델 곡선</span>
+         <span style="color:#f87171;">● 수동 입력 마커 (7점)</span>`;
+  } else {
+    const isink = parseFloat(document.getElementById('sim_isink_slider').value) || 10.0;
+    const targetMv = P.R_total ? (isink * P.R_total * 1e3).toFixed(1) : '-';
+    plotHelp.innerText = `💡 부하 스텝(${isink.toFixed(1)} A) 인가 시 L_dut–C_die 링잉 및 DC 목표(${targetMv} mV) 과도 응답을 확인합니다.`;
+    plotLegend.innerHTML = `
+      <span style="color:#38bdf8;">― V_DUT Die 전압 (V)</span>
+      <span style="color:#4ade80;">― I_sink 부하 전류 (A)</span>`;
+  }
 }
 
 function setSimTab(tab) {
@@ -702,30 +766,17 @@ function setSimTab(tab) {
   const tranControls = document.getElementById('tran_controls');
   const tranMetrics = document.getElementById('tran_metrics');
   const markerTable = document.getElementById('marker_table_container');
-  const plotHelp = document.getElementById('plotHelpText');
-  const plotLegend = document.getElementById('plotLegend');
 
   if (tab === 'z22') {
     tranControls.style.display = 'none';
     tranMetrics.style.display = 'none';
     markerTable.style.display = 'block';
-    plotHelp.innerText = importedCurve
-      ? '💡 불러온 측정 곡선(회색)과 Π형 래더 모델 곡선(하늘색)의 전 대역 정합도를 확인합니다.'
-      : '💡 Π형 래더 모델(L_plane, L_dut 분리형)의 마커 정합도를 확인합니다.';
-    plotLegend.innerHTML = (importedCurve ? '<span style="color:#94a3b8;">― 측정 곡선 (Touchstone/CSV)</span>' : '') + `
-      <span style="color:#38bdf8;">― Π형 래더 모델 곡선</span>
-      <span style="color:#f87171;">● S-파라미터 측정 마커</span>`;
   } else {
     tranControls.style.display = 'block';
     tranMetrics.style.display = 'grid';
     markerTable.style.display = 'none';
-    const isink = parseFloat(document.getElementById('sim_isink_slider').value) || 10.0;
-    const targetMv = P.R_total ? (isink * P.R_total * 1e3).toFixed(1) : '-';
-    plotHelp.innerText = `💡 부하 스텝(${isink.toFixed(1)} A) 인가 시 L_dut–C_die 링잉 및 DC 목표(${targetMv} mV) 과도 응답을 확인합니다.`;
-    plotLegend.innerHTML = `
-      <span style="color:#38bdf8;">― V_DUT Die 전압 (V)</span>
-      <span style="color:#4ade80;">― I_sink 부하 전류 (A)</span>`;
   }
+  updatePlotHeader();
   drawPlot();
 }
 
@@ -850,6 +901,14 @@ function applyFittedResult(params, bestP, targets, isink_dc, vdrop_mv, R_total, 
   setSafeText('res_Rm2', (R_m2 * 1e3).toFixed(2));
   setSafeText('res_Ldut', (L_dut * 1e12).toFixed(1));
 
+  // 각 디커플링 뱅크의 자체 공진 주파수(SRF) 동적 표시
+  const srfBulk = calcSrfHz(C_bulk, L_bulk);
+  const srfM1 = calcSrfHz(C_m1, L_m1);
+  const srfM2 = calcSrfHz(C_m2, L_m2);
+  setSafeText('sub_Cbulk', `C_bulk (μF) · SRF ${formatFreq(srfBulk)}`);
+  setSafeText('sub_Cm1', `C_m1 (μF) · SRF ${formatFreq(srfM1)}`);
+  setSafeText('sub_Cm2', `C_m2 (μF) · SRF ${formatFreq(srfM2)}`);
+
   setSafeSvg('svg_Rdc', (R_dc_series * 1e3).toFixed(2) + 'mΩ');
   setSafeSvg('svg_Rbulk', (R_bulk * 1e3).toFixed(2) + 'mΩ');
   setSafeSvg('svg_Cbulk', (C_bulk * 1e6).toFixed(0) + 'μF');
@@ -866,24 +925,52 @@ function applyFittedResult(params, bestP, targets, isink_dc, vdrop_mv, R_total, 
 
   renderIdentifiability(idInfo, fitMeta.mode, fitMeta.mode === 'curve' ? fitMeta.nPoints : targets.length, fixedMask);
 
+  const isCurveMode = Boolean(importedCurve && importedCurve.points && importedCurve.points.length > 1);
+  const tableHead = document.getElementById('markerEvalThead');
   const tableBody = document.querySelector('#markerEvalTable tbody');
   if (tableBody) {
     tableBody.innerHTML = '';
-    targets.forEach(tgt => {
-      let modelZ = evaluateZ(tgt.f);
-      let errPct = Math.abs((modelZ - tgt.z) / tgt.z) * 100;
-      let tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td style="font-weight:600; color:#cbd5e1;">${tgt.name}</td>
-        <td><code>${formatFreq(tgt.f)}</code></td>
-        <td style="color:#f87171;">${formatOhm(tgt.z)}</td>
-        <td style="color:#38bdf8;">${formatOhm(modelZ)}</td>
-        <td style="color:${errPct < 1 ? '#4ade80' : (errPct < 5 ? '#fbbf24' : '#f87171')}; font-weight:bold;">${errPct.toFixed(2)}%</td>
-      `;
-      tableBody.appendChild(tr);
-    });
+    if (isCurveMode) {
+      if (tableHead) {
+        tableHead.innerHTML = '<tr><th>측정 곡선 대표 지점</th><th>주파수 (f)</th><th>측정 |Z| (파일)</th><th>모델 |Z|</th><th>정합 오차 (dB / %)</th></tr>';
+      }
+      const ckpts = extractCurveCheckpoints(importedCurve.points, params);
+      ckpts.forEach(pt => {
+        const modelZ = evaluateZ(pt.f);
+        const errDb = 20 * Math.log10(Math.max(1e-15, modelZ) / Math.max(1e-15, pt.z));
+        const absDb = Math.abs(errDb);
+        const errPct = Math.abs((modelZ - pt.z) / Math.max(1e-15, pt.z)) * 100;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="font-weight:600; color:#cbd5e1;">${pt.name}</td>
+          <td><code>${formatFreq(pt.f)}</code></td>
+          <td style="color:#fb923c;">${formatOhm(pt.z)}</td>
+          <td style="color:#38bdf8;">${formatOhm(modelZ)}</td>
+          <td style="color:${absDb < 0.5 ? '#4ade80' : (absDb < 2.0 ? '#fbbf24' : '#f87171')}; font-weight:bold;">${errDb >= 0 ? '+' : ''}${errDb.toFixed(2)} dB (${errPct.toFixed(1)}%)</td>
+        `;
+        tableBody.appendChild(tr);
+      });
+    } else {
+      if (tableHead) {
+        tableHead.innerHTML = '<tr><th>구분 / 수동 마커 지점</th><th>주파수 (f)</th><th>입력 임피던스</th><th>모델 계산값</th><th>정합 오차율</th></tr>';
+      }
+      targets.forEach(tgt => {
+        let modelZ = evaluateZ(tgt.f);
+        let errPct = Math.abs((modelZ - tgt.z) / tgt.z) * 100;
+        let tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="font-weight:600; color:#cbd5e1;">${tgt.name}</td>
+          <td><code>${formatFreq(tgt.f)}</code></td>
+          <td style="color:#f87171;">${formatOhm(tgt.z)}</td>
+          <td style="color:#38bdf8;">${formatOhm(modelZ)}</td>
+          <td style="color:${errPct < 1 ? '#4ade80' : (errPct < 5 ? '#fbbf24' : '#f87171')}; font-weight:bold;">${errPct.toFixed(2)}%</td>
+        `;
+        tableBody.appendChild(tr);
+      });
+    }
   }
 
+  updatePlotHeader();
   refreshNetlistOutput();
   drawPlot();
 }
@@ -925,7 +1012,44 @@ function setCurveInputMode(mode) {
 }
 
 function applyLoadedCurveText(filename, text) {
-  const res = parseLoadedCurveText(filename, String(text || ''));
+  const rawStr = String(text || '');
+  const lower = (filename || '').toLowerCase();
+  const forceCsv = /\.csv$/i.test(lower);
+  const extMatch = /\.s(\d+)p$/i.exec(lower);
+  const isTouchstone = !forceCsv && (Boolean(extMatch) || /\.snp$/i.test(lower) || /\.ts$/i.test(lower) || /^\s*#/m.test(rawStr) || /^\s*\[version\]/im.test(rawStr));
+
+  // 다포트 Touchstone 선검사 (3포트 이상은 자동으로 멀티-파워 모드 진입)
+  if (isTouchstone) {
+    const portsHint = extMatch ? parseInt(extMatch[1], 10) : 0;
+    const mpParsed = parseTouchstoneMultiPort(rawStr, { ports: portsHint });
+    if (mpParsed && mpParsed.ports >= 3 && mpParsed.points.length >= 1) {
+      pending2PortSplit = null;
+      const splitBtn = document.getElementById('btn_split_2p');
+      if (splitBtn) splitBtn.style.display = 'none';
+      const clearBtn = document.getElementById('btn_clear_curve');
+      const fitBtn = document.getElementById('btn_fit_curve');
+      if (clearBtn) clearBtn.style.display = 'inline-block';
+      if (fitBtn) fitBtn.style.display = 'inline-block';
+      mpCtrl.loadMultiPortText(filename, rawStr, mpParsed);
+      return true;
+    }
+    // 2포트 파일이지만 독립된 1포트 파워 2개로 감지되면 분리 제안 버튼 표시
+    if (mpParsed && mpParsed.ports === 2 && mpParsed.points.length >= 3) {
+      const det2 = detectPowerRails(mpParsed);
+      pending2PortSplit = det2.rails.length >= 2 ? { filename, text: rawStr, parsed: mpParsed } : null;
+    } else {
+      pending2PortSplit = null;
+    }
+  } else {
+    pending2PortSplit = null;
+  }
+
+  // 기존 1~2포트 또는 CSV 단일 곡선 경로
+  if (mpCtrl && mpCtrl.state.active) mpCtrl.clearMultiPort(true);
+  const splitBtn = document.getElementById('btn_split_2p');
+  if (splitBtn) splitBtn.style.display = pending2PortSplit ? 'inline-block' : 'none';
+
+  const res = parseLoadedCurveText(filename, rawStr);
   if (!res.points || res.points.length < 3) {
     setSafeText('curve_status', '❌ 유효한 임피던스 데이터 포인트를 찾을 수 없습니다. (형식 또는 헤더를 확인하세요)');
     return false;
@@ -935,9 +1059,19 @@ function applyLoadedCurveText(filename, text) {
   const fitBtn = document.getElementById('btn_fit_curve');
   if (clearBtn) clearBtn.style.display = 'inline-block';
   if (fitBtn) fitBtn.style.display = 'inline-block';
+  if (mpCtrl) mpCtrl.setMarkerFold(false);
   setSimTab(currentTab);
   runCurveFit(true);
   return true;
+}
+
+function splitTwoPortToMultiPower() {
+  if (!pending2PortSplit || !mpCtrl) return;
+  const { filename, text, parsed } = pending2PortSplit;
+  pending2PortSplit = null;
+  const splitBtn = document.getElementById('btn_split_2p');
+  if (splitBtn) splitBtn.style.display = 'none';
+  mpCtrl.loadMultiPortText(filename, text, parsed);
 }
 
 function handleCurveFile(file) {
@@ -954,11 +1088,12 @@ function applyPastedCurveText() {
   const fmtSel = document.getElementById('curve_paste_format');
   const raw = ta ? ta.value.trim() : '';
   if (!raw) {
-    setSafeText('curve_status', '❌ 붙여넣은 내용이 없습니다. 메모장에서 Touchstone(.s2p/.s1p) 또는 CSV 데이터를 복사해 붙여넣어 주세요.');
+    setSafeText('curve_status', '❌ 붙여넣은 내용이 없습니다. 메모장에서 Touchstone(.s1p ~ .sNp) 또는 CSV 데이터를 복사해 붙여넣어 주세요.');
     return;
   }
   const fmt = fmtSel ? fmtSel.value : 'auto';
   const nameMap = {
+    snp: '메모장_붙여넣기.snp',
     s2p: '메모장_붙여넣기.s2p',
     s1p: '메모장_붙여넣기.s1p',
     csv: '메모장_붙여넣기.csv',
@@ -975,16 +1110,37 @@ function clearPasteInput() {
 }
 
 function clearImportedCurve() {
+  if (mpCtrl && mpCtrl.state.active) mpCtrl.clearMultiPort(true);
+  pending2PortSplit = null;
   importedCurve = null;
   const fileEl = document.getElementById('curve_file_input');
   if (fileEl) fileEl.value = '';
   const clearBtn = document.getElementById('btn_clear_curve');
   const fitBtn = document.getElementById('btn_fit_curve');
+  const splitBtn = document.getElementById('btn_split_2p');
   if (clearBtn) clearBtn.style.display = 'none';
   if (fitBtn) fitBtn.style.display = 'none';
+  if (splitBtn) splitBtn.style.display = 'none';
+  if (mpCtrl) mpCtrl.setMarkerFold(true);
   setSafeText('curve_status', '현재 모드: 마커 7점 피팅');
   setSimTab(currentTab);
   calculateAll(false);
+}
+
+function handlePrimaryFitClick() {
+  if (mpCtrl && mpCtrl.state.active) {
+    const rail = mpCtrl.getActiveRail();
+    if (rail) {
+      mpCtrl.saveActiveFormToRail();
+      mpCtrl.fitSingleRail(rail, true);
+      return;
+    }
+  }
+  if (importedCurve && importedCurve.points && importedCurve.points.length >= 3) {
+    runCurveFit(true);
+  } else {
+    calculateAll(true);
+  }
 }
 
 function readCurrentTargetsAndDc() {
@@ -1002,28 +1158,41 @@ function readCurrentTargetsAndDc() {
     `<b>직산 전체 DC 저항</b>: R<sub>total</sub> = ΔV<sub>drop</sub> / I<sub>sink</sub> = ${vdrop_mv.toFixed(1)} mV / ${isink_dc.toFixed(1)} A = <b>${(R_total * 1e3).toFixed(2)} mΩ</b> (R<sub>dc</sub> + R<sub>plane</sub> 보존, VRM 포트: ${vrmPort === 'short' ? '단락' + lvrmTxt : '개방 Z<sub>22</sub>'})`;
 
   const targets = [
-    { f: getSafeParsed('f_cap', 100, 'freq'), z: getSafeParsed('z_cap', 0.16, 'ohm'), name: '저주파 하강 마커 (탄탈 C)' },
-    { f: getSafeParsed('f_sh', 5e3, 'freq'), z: getSafeParsed('z_sh', 0.01, 'ohm'), name: '탄탈 선반 ESR (플랫 바닥)' },
-    { f: getSafeParsed('f_s1', 100e3, 'freq'), z: getSafeParsed('z_s1', 0.002, 'ohm'), name: '1차 슬로프 마커 (MLCC1 역산)' },
-    { f: getSafeParsed('f_v1', 680e3, 'freq'), z: getSafeParsed('z_v1', 0.001, 'ohm'), name: '1차 최저 바닥 (Valley 1)' },
+    { f: getSafeParsed('f_cap', 100, 'freq'), z: getSafeParsed('z_cap', 0.16, 'ohm'), name: '저주파 하강 마커 (벌크 C)' },
+    { f: getSafeParsed('f_sh', 5e3, 'freq'), z: getSafeParsed('z_sh', 0.01, 'ohm'), name: '벌크 선반 ESR (플랫 바닥)' },
+    { f: getSafeParsed('f_s1', 100e3, 'freq'), z: getSafeParsed('z_s1', 0.002, 'ohm'), name: '1차 슬로프 마커 (디캡 1 역산)' },
+    { f: getSafeParsed('f_v1', 680e3, 'freq'), z: getSafeParsed('z_v1', 0.001, 'ohm'), name: '1차 최저 바닥 (디캡 1 SRF)' },
     { f: getSafeParsed('f_pk', 2.5e6, 'freq'), z: getSafeParsed('z_pk', 0.0025, 'ohm'), name: '반공진 피크 (Peak)' },
-    { f: getSafeParsed('f_v2', 5.5e6, 'freq'), z: getSafeParsed('z_v2', 0.002, 'ohm'), name: '2차 최저 바닥 (Valley 2)' },
+    { f: getSafeParsed('f_v2', 5.5e6, 'freq'), z: getSafeParsed('z_v2', 0.002, 'ohm'), name: '2차 최저 바닥 (디캡 2 SRF)' },
     { f: getSafeParsed('f_hf', 100e6, 'freq'), z: getSafeParsed('z_hf', 0.05, 'ohm'), name: '초고주파 수렴 (L_dut 도출)' }
   ];
   return { isink_dc, vdrop_mv, R_total, vrmPort, Lvrm, targets };
 }
 
-function readCurveFitBand() {
+function readCurveFitBand(dataPoints) {
   const minEl = document.getElementById('lm_fmin');
   const maxEl = document.getElementById('lm_fmax');
   const rawMin = minEl ? minEl.value.trim() : '';
   const rawMax = maxEl ? maxEl.value.trim() : '';
+  let autoMax = 1e9;
+  if (dataPoints && dataPoints.length > 0) {
+    const hi = dataPoints[dataPoints.length - 1].f;
+    if (isFinite(hi) && hi > autoMax) autoMax = hi;
+  }
   const fMin = rawMin ? parseSmartValue(rawMin, 10, 'freq', false) : 10;
-  const fMax = rawMax ? parseSmartValue(rawMax, 1e9, 'freq', false) : 1e9;
+  const fMax = rawMax ? parseSmartValue(rawMax, autoMax, 'freq', false) : autoMax;
   return { fMin: Math.min(fMin, fMax), fMax: Math.max(fMin, fMax), hasCustom: Boolean(rawMin || rawMax) };
 }
 
 function runCurveFit(showToast = false) {
+  if (mpCtrl && mpCtrl.state.active) {
+    const rail = mpCtrl.getActiveRail();
+    if (rail) {
+      mpCtrl.saveActiveFormToRail();
+      mpCtrl.fitSingleRail(rail, showToast);
+      return;
+    }
+  }
   if (!importedCurve || !importedCurve.points.length) {
     calculateAll(showToast);
     return;
@@ -1035,7 +1204,7 @@ function runCurveFit(showToast = false) {
   const wPhase = getSafeParsed('lm_wphase', 0.5, 'generic', true);
   const fitLvrmEl = document.getElementById('lm_fit_lvrm');
   const fitLvrm = Boolean(vrmPort === 'short' && fitLvrmEl && fitLvrmEl.checked);
-  const band = readCurveFitBand();
+  const band = readCurveFitBand(importedCurve.points);
 
   const twoPort = Boolean(importedCurve.twoPort);
   const effVrmPort = twoPort ? 'open' : vrmPort;
@@ -1114,6 +1283,10 @@ function calculateAll(showToast = false) {
 }
 
 function refreshNetlistOutput() {
+  if (mpCtrl && mpCtrl.state.active) {
+    setSafeText('netlistOutput', mpCtrl.getNetlistText());
+    return;
+  }
   if (P.R_total === undefined) return;
   const Cdie = getSafeParsed('sim_cdie', 100e-9, 'generic', false);
   const netlist = netlistB(P, { isinkDc: P.isinkDc, vdropMv: P.vdropMv, Cdie });
@@ -1182,15 +1355,21 @@ function drawPlot() {
 }
 
 function drawZPlot(ctx, W, H) {
-  const logF_min = 1.0, logF_max = 9.0;
+  let logF_min = 1.0, logF_max = 9.0;
   let logZ_min = -3.5, logZ_max = 0.5;
   if (importedCurve && importedCurve.points && importedCurve.points.length > 0) {
-    let minZ = Infinity, maxZ = 0;
+    let minZ = Infinity, maxZ = 0, minF = Infinity, maxF = 0;
     for (const pt of importedCurve.points) {
-      if (pt.f >= 10 && pt.f <= 1e9 && pt.mag > 0) {
+      if (pt.f > 0 && pt.mag > 0) {
+        if (pt.f < minF) minF = pt.f;
+        if (pt.f > maxF) maxF = pt.f;
         if (pt.mag < minZ) minZ = pt.mag;
         if (pt.mag > maxZ) maxZ = pt.mag;
       }
+    }
+    if (isFinite(minF) && maxF > 0) {
+      logF_min = Math.min(logF_min, Math.floor(Math.log10(Math.max(1, minF))));
+      logF_max = Math.max(logF_max, Math.ceil(Math.log10(maxF)));
     }
     if (isFinite(minZ) && maxZ > 0) {
       logZ_min = Math.min(logZ_min, Math.floor(Math.log10(minZ) - 0.25));
@@ -1203,7 +1382,7 @@ function drawZPlot(ctx, W, H) {
   const plotH = H - topPad - bottomPad;
 
   function getX(f) {
-    let logF = Math.log10(Math.max(10, f));
+    let logF = Math.log10(Math.max(1, f));
     return leftPad + (logF - logF_min) / (logF_max - logF_min) * plotW;
   }
   function getY(z) {
@@ -1217,26 +1396,44 @@ function drawZPlot(ctx, W, H) {
     return Math.pow(10, logF);
   }
 
-  // 핵심 영역 하이라이트 (현재 마커 주파수 기준 ±0.5 decade 동적 계산)
+  const isCurveMode = Boolean(importedCurve && importedCurve.points && importedCurve.points.length > 1);
+
+  // 핵심 영역 하이라이트 (곡선 모드: 추출된 SRF 기반 / 수동 모드: 마커 주파수 기반)
   const halfDec = Math.SQRT10;
-  const t = P.targets || [];
-  const fCap = t[0] ? t[0].f : 100;
-  const fSh = t[1] ? t[1].f : 5e3;
-  const fV1 = t[3] ? t[3].f : 680e3;
-  const fPk = t[4] ? t[4].f : 2.5e6;
-  const fV2 = t[5] ? t[5].f : 5.5e6;
-  const fHf = t[6] ? t[6].f : 100e6;
-  const regions = [
-    { start: Math.max(10, fCap / halfDec), end: fCap * halfDec, label: '탄탈 C_bulk', col: 'rgba(56, 189, 248, 0.05)' },
-    { start: fSh / halfDec, end: fSh * halfDec, label: '탄탈 ESR 선반', col: 'rgba(251, 191, 36, 0.07)' },
-    { start: fV1 / halfDec, end: fV1 * halfDec, label: 'MLCC1 최저점', col: 'rgba(56, 189, 248, 0.07)' },
-    { start: Math.min(fPk, fV2) / halfDec, end: Math.max(fPk, fV2) * halfDec, label: '반공진 & 2차 바닥', col: 'rgba(192, 132, 252, 0.07)' },
-    { start: fHf / halfDec, end: Math.min(1e9, fHf * halfDec), label: 'L_dut 고주파 상승', col: 'rgba(251, 146, 60, 0.06)' }
-  ];
+  const fAxisMin = Math.pow(10, logF_min);
+  const fAxisMax = Math.pow(10, logF_max);
+  let regions;
+  if (isCurveMode && P.C_bulk && P.L_bulk && P.C_m1 && P.L_m1 && P.C_m2 && P.L_m2) {
+    const fSrfBulk = calcSrfHz(P.C_bulk, P.L_bulk);
+    const fSrf1 = calcSrfHz(P.C_m1, P.L_m1);
+    const fSrf2 = calcSrfHz(P.C_m2, P.L_m2);
+    regions = [
+      { start: Math.max(fAxisMin, fSrfBulk / 4), end: fSrfBulk * 1.6, label: '저주파 벌크', col: 'rgba(251, 191, 36, 0.06)' },
+      { start: fSrf1 / halfDec, end: fSrf1 * halfDec, label: '중주파 디캡 1 (SRF)', col: 'rgba(56, 189, 248, 0.07)' },
+      { start: fSrf2 / halfDec, end: fSrf2 * halfDec, label: '고주파 디캡 2 (SRF)', col: 'rgba(192, 132, 252, 0.07)' },
+      { start: Math.max(fSrf2 * 2, fAxisMax / 15), end: fAxisMax, label: 'L_dut 고주파 상승', col: 'rgba(251, 146, 60, 0.06)' }
+    ].filter(reg => isFinite(reg.start) && isFinite(reg.end) && reg.end > fAxisMin && reg.start < fAxisMax);
+  } else {
+    const t = P.targets || [];
+    const fCap = t[0] ? t[0].f : 100;
+    const fSh = t[1] ? t[1].f : 5e3;
+    const fV1 = t[3] ? t[3].f : 680e3;
+    const fPk = t[4] ? t[4].f : 2.5e6;
+    const fV2 = t[5] ? t[5].f : 5.5e6;
+    const fHf = t[6] ? t[6].f : 100e6;
+    regions = [
+      { start: Math.max(10, fCap / halfDec), end: fCap * halfDec, label: '저주파 벌크', col: 'rgba(56, 189, 248, 0.05)' },
+      { start: fSh / halfDec, end: fSh * halfDec, label: '벌크 ESR 선반', col: 'rgba(251, 191, 36, 0.07)' },
+      { start: fV1 / halfDec, end: fV1 * halfDec, label: '디캡 1 최저점', col: 'rgba(56, 189, 248, 0.07)' },
+      { start: Math.min(fPk, fV2) / halfDec, end: Math.max(fPk, fV2) * halfDec, label: '반공진 & 디캡 2', col: 'rgba(192, 132, 252, 0.07)' },
+      { start: fHf / halfDec, end: Math.min(fAxisMax, fHf * halfDec), label: 'L_dut 고주파 상승', col: 'rgba(251, 146, 60, 0.06)' }
+    ];
+  }
 
   for (let reg of regions) {
     let x1 = Math.max(leftPad, getX(reg.start));
     let x2 = Math.min(leftPad + plotW, getX(reg.end));
+    if (x2 - x1 < 4) continue;
     ctx.fillStyle = reg.col;
     ctx.fillRect(x1, topPad, x2 - x1, plotH);
     ctx.fillStyle = '#94a3b8';
@@ -1250,7 +1447,7 @@ function drawZPlot(ctx, W, H) {
   ctx.fillStyle = '#64748b';
   ctx.font = '9px monospace';
 
-  for (let exp = 1; exp <= 9; exp++) {
+  for (let exp = Math.floor(logF_min); exp <= Math.ceil(logF_max); exp++) {
     let x = getX(Math.pow(10, exp));
     ctx.beginPath();
     ctx.moveTo(x, topPad);
@@ -1283,37 +1480,23 @@ function drawZPlot(ctx, W, H) {
 
   if (!P.evaluateZ) return;
 
-  // 불러온 측정 곡선 (회색 선) 및 피팅 대역 표시
-  if (importedCurve && importedCurve.points && importedCurve.points.length > 1) {
-    if (P.fitBand) {
-      const bx1 = Math.max(leftPad, getX(P.fitBand.fMin));
-      const bx2 = Math.min(leftPad + plotW, getX(P.fitBand.fMax));
-      ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.moveTo(bx1, topPad); ctx.lineTo(bx1, topPad + plotH);
-      ctx.moveTo(bx2, topPad); ctx.lineTo(bx2, topPad + plotH);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 1.7;
+  // 피팅 대역 경계선 표시 (사용자 대역 지정 시)
+  if (isCurveMode && P.fitBand) {
+    const bx1 = Math.max(leftPad, getX(P.fitBand.fMin));
+    const bx2 = Math.min(leftPad + plotW, getX(P.fitBand.fMax));
+    ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    let started = false;
-    for (const pt of importedCurve.points) {
-      if (pt.f < 10 || pt.f > 1e9) continue;
-      const px = getX(pt.f);
-      const py = getY(pt.mag);
-      if (!started) { ctx.moveTo(px, py); started = true; }
-      else ctx.lineTo(px, py);
-    }
+    ctx.moveTo(bx1, topPad); ctx.lineTo(bx1, topPad + plotH);
+    ctx.moveTo(bx2, topPad); ctx.lineTo(bx2, topPad + plotH);
     ctx.stroke();
+    ctx.setLineDash([]);
   }
 
-  // Π형 래더 모델 곡선
+  // 1. Π형 래더 모델 곡선 (하늘색 실선)
   ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   let first = true;
   for (let px = leftPad; px <= leftPad + plotW; px += 2) {
@@ -1325,11 +1508,30 @@ function drawZPlot(ctx, W, H) {
   }
   ctx.stroke();
 
-  // 입력된 S-파라미터 마커 포인트들
+  // 2. 불러온 측정 곡선 (선명한 주황 점선 — 모델 실선 위에 오버레이하여 완벽 정합 시에도 겹침 확인 가능)
+  if (isCurveMode) {
+    ctx.save();
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 2.1;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    let started = false;
+    for (const pt of importedCurve.points) {
+      if (pt.f < fAxisMin || pt.f > fAxisMax || pt.mag <= 0) continue;
+      const px = getX(pt.f);
+      const py = getY(pt.mag);
+      if (!started) { ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. 수동 입력 마커 빨간 점 (수동 7점 마커 모드일 때만 표시 — 곡선 파일 모드에서는 숨김)
   let hoveredTarget = null;
   let minDistance = 14;
 
-  if (P.targets) {
+  if (!isCurveMode && P.targets) {
     for (let pt of P.targets) {
       let px = getX(pt.f);
       let py = getY(pt.z);
@@ -1351,6 +1553,7 @@ function drawZPlot(ctx, W, H) {
     let curF = getFreqFromX(mouseState.x);
     let curModelZ = P.evaluateZ(curF);
     let curModelY = getY(curModelZ);
+    let curMeasZ = isCurveMode ? interpolateCurveMag(importedCurve.points, curF) : null;
 
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
     ctx.setLineDash([3, 3]);
@@ -1367,17 +1570,41 @@ function drawZPlot(ctx, W, H) {
     ctx.arc(mouseState.x, curModelY, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
-    let lines = hoveredTarget ? [
-      `📌 ${hoveredTarget.name}`,
-      `주파수: ${formatFreq(hoveredTarget.f)}`,
-      `계측 임피던스: ${formatOhm(hoveredTarget.z)}`,
-      `Π형 모델 계산값: ${formatOhm(P.evaluateZ(hoveredTarget.f))}`,
-      `정합 오차율: ${(Math.abs(P.evaluateZ(hoveredTarget.f) - hoveredTarget.z) / hoveredTarget.z * 100).toFixed(2)}%`
-    ] : [
-      `주파수 (f): ${formatFreq(curF)}`,
-      `Π형 모델 |Z|: ${formatOhm(curModelZ)}`
-    ];
-    let borderCol = hoveredTarget ? '#f87171' : '#38bdf8';
+    if (curMeasZ !== null && isFinite(curMeasZ)) {
+      const curMeasY = getY(curMeasZ);
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(mouseState.x, curMeasY, 4.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    let lines;
+    let borderCol = '#38bdf8';
+    if (hoveredTarget) {
+      lines = [
+        `📌 ${hoveredTarget.name}`,
+        `주파수: ${formatFreq(hoveredTarget.f)}`,
+        `입력 임피던스: ${formatOhm(hoveredTarget.z)}`,
+        `Π형 모델 계산값: ${formatOhm(P.evaluateZ(hoveredTarget.f))}`,
+        `정합 오차율: ${(Math.abs(P.evaluateZ(hoveredTarget.f) - hoveredTarget.z) / hoveredTarget.z * 100).toFixed(2)}%`
+      ];
+      borderCol = '#f87171';
+    } else if (curMeasZ !== null && isFinite(curMeasZ)) {
+      const errDb = 20 * Math.log10(Math.max(1e-15, curModelZ) / Math.max(1e-15, curMeasZ));
+      const errPct = Math.abs((curModelZ - curMeasZ) / Math.max(1e-15, curMeasZ)) * 100;
+      lines = [
+        `주파수 (f): ${formatFreq(curF)}`,
+        `측정 |Z| (파일): ${formatOhm(curMeasZ)}`,
+        `Π형 모델 |Z|: ${formatOhm(curModelZ)}`,
+        `정합 오차: ${errDb >= 0 ? '+' : ''}${errDb.toFixed(2)} dB (${errPct.toFixed(1)}%)`
+      ];
+      borderCol = '#fb923c';
+    } else {
+      lines = [
+        `주파수 (f): ${formatFreq(curF)}`,
+        `Π형 모델 |Z|: ${formatOhm(curModelZ)}`
+      ];
+    }
     renderTooltip(ctx, lines, borderCol, leftPad, plotW, topPad);
   }
 }
@@ -1551,6 +1778,16 @@ window.addEventListener('DOMContentLoaded', () => {
   const portSelect = document.getElementById('curve_port_select');
   if (portSelect) {
     portSelect.addEventListener('change', () => {
+      if (mpCtrl && mpCtrl.state.active) {
+        const rail = mpCtrl.getActiveRail();
+        if (rail && rail.mode === '2port') {
+          rail.portExtractMode = portSelect.value;
+          rail.fitResult = null;
+          mpCtrl.refreshRailExtraction(rail);
+          mpCtrl.fitSingleRail(rail, false);
+        }
+        return;
+      }
       if (importedCurve && importedCurve.isTouchstone) {
         importedCurve = parseLoadedCurveText(importedCurve.filename, importedCurve.rawText);
         runCurveFit(false);
@@ -1560,8 +1797,9 @@ window.addEventListener('DOMContentLoaded', () => {
   const vrmSelect = document.getElementById('vrm_port_cond');
   if (vrmSelect) {
     vrmSelect.addEventListener('change', () => {
+      if (mpCtrl && mpCtrl.state.active) mpCtrl.onActiveFormChanged('vrm_port_cond', vrmSelect.value);
       saveInputsToStorage();
-      if (importedCurve) runCurveFit(false);
+      if (importedCurve || (mpCtrl && mpCtrl.state.active)) runCurveFit(false);
       else calculateAll(false);
     });
   }
@@ -1569,28 +1807,267 @@ window.addEventListener('DOMContentLoaded', () => {
     const cb = document.getElementById(cbId);
     if (cb) {
       cb.addEventListener('change', () => {
-        if (importedCurve) runCurveFit(false);
+        if (mpCtrl && mpCtrl.state.active) mpCtrl.onActiveFormChanged(cbId, cb.checked);
+        if (importedCurve || (mpCtrl && mpCtrl.state.active)) runCurveFit(false);
       });
     }
   }
-  for (const bandId of ['lm_fmin', 'lm_fmax']) {
+  for (const bandId of ['lm_fmin', 'lm_fmax', 'lm_wphase']) {
     const el = document.getElementById(bandId);
     if (el) {
       el.addEventListener('input', () => {
+        if (mpCtrl && mpCtrl.state.active) mpCtrl.onActiveFormChanged(bandId, el.value);
         saveInputsToStorage();
-        if (importedCurve) {
+        if (importedCurve || (mpCtrl && mpCtrl.state.active)) {
           clearTimeout(fitDebounceTimer);
           fitDebounceTimer = setTimeout(() => { runCurveFit(false); }, 200);
         }
       });
       el.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && importedCurve) {
+        if (e.key === 'Enter' && (importedCurve || (mpCtrl && mpCtrl.state.active))) {
           clearTimeout(fitDebounceTimer);
           runCurveFit(true);
         }
       });
     }
   }
+
+  let activeBoundsModified = false;
+  const boundsTbody = document.getElementById('boundsTableBody');
+  if (boundsTbody) {
+    boundsTbody.addEventListener('input', () => { activeBoundsModified = true; });
+    boundsTbody.addEventListener('change', () => { activeBoundsModified = true; });
+  }
+
+  const mpNetSel = document.getElementById('mpNetlistExportMode');
+  if (mpNetSel) {
+    mpNetSel.addEventListener('change', () => {
+      if (mpCtrl) mpCtrl.setNetlistExportMode(mpNetSel.value);
+      refreshNetlistOutput();
+    });
+  }
+
+  // 멀티-파워 공용 컨트롤러 초기화 (모델 B)
+  mpCtrl = PDNMultiPower.createController({
+    modelName: 'B',
+    core: PDNCore,
+    getDefaultInputs: () => ({
+      in_isink: DEFAULT_VALUES.in_isink || '10.0',
+      in_vdrop: DEFAULT_VALUES.in_vdrop || '56.9',
+      sim_vdc: DEFAULT_VALUES.sim_vdc || '1.2',
+      sim_trise: DEFAULT_VALUES.sim_trise || '5',
+      sim_cdie: DEFAULT_VALUES.sim_cdie || '100n',
+    }),
+    captureFormState: () => {
+      const rTotal = (getSafeParsed('in_vdrop', 56.9, 'generic', true) * 1e-3) / Math.max(0.001, getSafeParsed('in_isink', 10.0, 'generic', false));
+      const bf = activeBoundsModified ? readBoundsAndFixed(rTotal) : { bounds: null, fixedMask: null };
+      return {
+        in_isink: document.getElementById('in_isink').value,
+        in_vdrop: document.getElementById('in_vdrop').value,
+        vrm_port_cond: document.getElementById('vrm_port_cond').value,
+        in_lvrm: document.getElementById('in_lvrm').value,
+        lm_fit_lvrm: Boolean(document.getElementById('lm_fit_lvrm').checked),
+        lm_fmin: document.getElementById('lm_fmin').value,
+        lm_fmax: document.getElementById('lm_fmax').value,
+        lm_use_phase: Boolean(document.getElementById('lm_use_phase').checked),
+        lm_wphase: document.getElementById('lm_wphase').value,
+        sim_vdc: document.getElementById('sim_vdc').value,
+        sim_trise: document.getElementById('sim_trise').value,
+        sim_cdie: document.getElementById('sim_cdie').value,
+        sim_isink: document.getElementById('sim_isink_input').value,
+        portExtractMode: document.getElementById('curve_port_select').value,
+        bounds: bf.bounds,
+        fixedMask: bf.fixedMask,
+      };
+    },
+    applyFormState: (inp, rail) => {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+      setVal('in_isink', inp.in_isink);
+      setVal('in_vdrop', inp.in_vdrop);
+      setVal('vrm_port_cond', inp.vrm_port_cond);
+      setVal('in_lvrm', inp.in_lvrm);
+      setVal('lm_fmin', inp.lm_fmin);
+      setVal('lm_fmax', inp.lm_fmax);
+      setVal('lm_wphase', inp.lm_wphase);
+      setVal('sim_vdc', inp.sim_vdc);
+      setVal('sim_trise', inp.sim_trise);
+      setVal('sim_cdie', inp.sim_cdie);
+      const fitLv = document.getElementById('lm_fit_lvrm'); if (fitLv) fitLv.checked = Boolean(inp.lm_fit_lvrm);
+      const usePh = document.getElementById('lm_use_phase'); if (usePh) usePh.checked = inp.lm_use_phase !== false;
+      const portSel = document.getElementById('curve_port_select');
+      if (portSel && rail) {
+        portSel.value = rail.mode === '1port' ? 'z11' : (rail.portExtractMode || 'two_port');
+      }
+      const sVal = Math.max(0.1, Math.min(25, parseFloat(inp.sim_isink) || 10.0));
+      const sl = document.getElementById('sim_isink_slider');
+      const si = document.getElementById('sim_isink_input');
+      const sd = document.getElementById('isink_disp');
+      if (sl) sl.value = sVal;
+      if (si) si.value = sVal.toFixed(1);
+      if (sd) sd.innerText = sVal.toFixed(1) + ' A';
+      const rTotCur = (parseSmartValue(inp.in_vdrop, 56.9, 'generic', true) * 1e-3) / Math.max(0.001, parseSmartValue(inp.in_isink, 10.0, 'generic', false));
+      const defs = getDefaultBounds('B', rTotCur);
+      activeBoundsModified = Boolean(inp.bounds || inp.fixedMask);
+      for (const b of defs) {
+        const loEl = document.getElementById('lo_' + b.name);
+        const hiEl = document.getElementById('hi_' + b.name);
+        const fxEl = document.getElementById('fix_' + b.name);
+        if (loEl) loEl.value = (inp.bounds && inp.bounds[b.name]) ? inp.bounds[b.name].lo.toExponential(1) : b.lo.toExponential(1);
+        if (hiEl) hiEl.value = (inp.bounds && inp.bounds[b.name]) ? inp.bounds[b.name].hi.toExponential(1) : b.hi.toExponential(1);
+        if (fxEl) fxEl.checked = Boolean(inp.fixedMask && inp.fixedMask[b.name]);
+      }
+      readCurrentTargetsAndDc();
+    },
+    syncTransientIsink: (valStr) => {
+      const v = Math.max(0.1, Math.min(25, parseFloat(valStr) || 10.0));
+      const sl = document.getElementById('sim_isink_slider');
+      const si = document.getElementById('sim_isink_input');
+      const sd = document.getElementById('isink_disp');
+      if (sl) sl.value = v;
+      if (si) si.value = v.toFixed(1);
+      if (sd) sd.innerText = v.toFixed(1) + ' A';
+      transientCache.key = null;
+    },
+    onBatchInputForActiveRail: (field) => {
+      if (field === 'sim_vdc') {
+        transientCache.key = null;
+        if (currentTab === 'tran') drawPlot();
+      } else {
+        readCurrentTargetsAndDc();
+        clearTimeout(fitDebounceTimer);
+        fitDebounceTimer = setTimeout(() => {
+          const r = mpCtrl.getActiveRail();
+          if (r) mpCtrl.fitSingleRail(r, false);
+        }, 200);
+      }
+    },
+    setRailCurveOnly: (rail) => {
+      const ex = rail.extracted;
+      importedCurve = ex && ex.points.length ? {
+        filename: `${mpCtrl.state.filename} [${rail.name}]`,
+        rawText: mpCtrl.state.rawText,
+        isTouchstone: true,
+        portMode: ex.portExtractMode,
+        twoPort: ex.twoPortJoint,
+        points: ex.points,
+        hasComplex: true,
+        meta: `${rail.name} (${mpCtrl.formatPortPair(rail)}, ${rail.termination})`,
+      } : null;
+      setSafeText('curve_status', ex && ex.points.length < 3
+        ? `⚠️ [${rail.name}] 유효 주파수 점이 ${ex.points.length}개뿐이어서 피팅할 수 없습니다(최소 3점 필요).`
+        : `⚡ [${rail.name}] 곡선 준비됨 (${ex ? ex.points.length : 0}pts)`);
+      updatePlotHeader();
+      drawPlot();
+    },
+    runFitForRail: (rail, showToast) => {
+      const ex = rail.extracted;
+      const isink_dc = parseSmartValue(rail.inputs.in_isink, 10.0, 'generic', false);
+      const vdrop_mv = parseSmartValue(rail.inputs.in_vdrop, 56.9, 'generic', true);
+      const R_total = (vdrop_mv * 1e-3) / Math.max(0.001, isink_dc);
+      const vrmPort = rail.inputs.vrm_port_cond || 'open';
+      const Lvrm = vrmPort === 'short' ? parseSmartValue(rail.inputs.in_lvrm, 0, 'generic', true) : 0;
+      const fitLvrm = Boolean(vrmPort === 'short' && rail.inputs.lm_fit_lvrm);
+      const usePhase = rail.inputs.lm_use_phase !== false;
+      const wPhase = parseSmartValue(rail.inputs.lm_wphase, 0.5, 'generic', true);
+      const autoMax = Math.max(1e9, ex.points[ex.points.length - 1].f);
+      const fMin = rail.inputs.lm_fmin ? parseSmartValue(rail.inputs.lm_fmin, 10, 'freq', false) : 10;
+      const fMax = rail.inputs.lm_fmax ? parseSmartValue(rail.inputs.lm_fmax, autoMax, 'freq', false) : autoMax;
+      const band = { fMin: Math.min(fMin, fMax), fMax: Math.max(fMin, fMax), hasCustom: Boolean(rail.inputs.lm_fmin || rail.inputs.lm_fmax) };
+      const twoPort = Boolean(ex.twoPortJoint);
+      const effVrmPort = twoPort ? 'open' : vrmPort;
+      const fit = fitCurveLM('B', ex.points, null, {
+        R_total, vrmPort: effVrmPort, Lvrm, fitLvrm: twoPort ? false : fitLvrm, twoPort,
+        bounds: rail.inputs.bounds || undefined,
+        fixedMask: rail.inputs.fixedMask || undefined,
+        usePhase, wPhase,
+        fMin: band.fMin, fMax: band.fMax, nResample: 150, nStarts: 8, maxIter: 200,
+      });
+      const usedLvrm = fit.Lvrm || 0;
+      const R_dc_series = R_total > 0 ? Math.max(0, R_total - fit.params.R_plane) : 0;
+      const record = {
+        params: fit.params,
+        paramArray: fit.paramArray,
+        R_total,
+        R_dc_series,
+        Rdc: R_dc_series,
+        isinkDc: isink_dc,
+        vdropMv: vdrop_mv,
+        vrmPort: effVrmPort,
+        Lvrm: usedLvrm,
+        twoPort: fit.twoPort,
+        rmsDb: fit.rmsDb,
+        maxDb: fit.maxDb,
+        rmsDbZ11: fit.rmsDbZ11,
+        rmsDbZ21: fit.rmsDbZ21,
+        nPoints: fit.resampledCurve.length,
+        elapsedMs: fit.elapsedMs,
+        identifiability: fit.identifiability,
+        fitBand: band.hasCustom ? band : null,
+        fixedMask: rail.inputs.fixedMask || null,
+        evaluateZ: (f) => zMag(zModelB(f, fit.paramArray, { vrmPort: effVrmPort, RdcSeries: R_dc_series, Lvrm: usedLvrm })),
+      };
+      rail.fitResult = record;
+      if (mpCtrl.getActiveRail() === rail) {
+        if (!twoPort && fitLvrm && usedLvrm > 0) {
+          rail.inputs.in_lvrm = (usedLvrm * 1e9).toFixed(2) + 'n';
+          const lvEl = document.getElementById('in_lvrm');
+          if (lvEl) lvEl.value = rail.inputs.in_lvrm;
+        }
+        mpCtrl.cfg_restoreRailView(rail, showToast);
+      }
+      return record;
+    },
+    restoreFittedRail: (rail) => {
+      mpCtrl.cfg_restoreRailView(rail, false);
+    },
+    onExitMultiPort: () => {
+      importedCurve = null;
+      const clearBtn = document.getElementById('btn_clear_curve');
+      const fitBtn = document.getElementById('btn_fit_curve');
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (fitBtn) fitBtn.style.display = 'none';
+      setSafeText('curve_status', '현재 모드: 마커 7점 피팅');
+      setSimTab(currentTab);
+      calculateAll(false);
+    },
+  });
+
+  // 활성 레일 피팅 결과를 우측 패널·그래프·Netlist에 반영
+  mpCtrl.cfg_restoreRailView = function (rail, showToast) {
+    const f = rail.fitResult;
+    const ex = rail.extracted;
+    if (!f || !ex) return;
+    importedCurve = {
+      filename: `${mpCtrl.state.filename} [${rail.name}]`,
+      rawText: mpCtrl.state.rawText,
+      isTouchstone: true,
+      portMode: ex.portExtractMode,
+      twoPort: ex.twoPortJoint,
+      points: ex.points,
+      hasComplex: true,
+      meta: `${rail.name} (${mpCtrl.formatPortPair(rail)}, ${rail.termination})`,
+    };
+    const { targets } = readCurrentTargetsAndDc();
+    const bandTxt = f.fitBand ? ` [${formatFreq(f.fitBand.fMin)}~${formatFreq(f.fitBand.fMax)}]` : '';
+    const rmsSummary = f.twoPort
+      ? `2-Port LM RMS — Z22: ${f.rmsDb.toFixed(3)} dB, Z11: ${f.rmsDbZ11.toFixed(3)} dB, Z21: ${(f.rmsDbZ21 || 0).toFixed(3)} dB`
+      : `LM 피팅 RMS: ${f.rmsDb.toFixed(3)} dB, 최대: ${f.maxDb.toFixed(3)} dB`;
+    setSafeText('curve_status', `✅ [${rail.name}] ${mpCtrl.formatPortPair(rail)} (${rail.termination}, ${ex.points.length}pts)${bandTxt} | ${rmsSummary} (${f.elapsedMs} ms)`);
+    applyFittedResult(f.params, f.paramArray, targets, f.isinkDc, f.vdropMv, f.R_total, f.vrmPort, f.Lvrm, f.identifiability, {
+      mode: 'curve', twoPort: f.twoPort, nPoints: f.nPoints, rmsDb: f.rmsDb, maxDb: f.maxDb, maxErrPct: 0, fitBand: f.fitBand,
+    }, f.fixedMask);
+    if (showToast) {
+      const toast = document.getElementById('calcToast');
+      if (toast) {
+        toast.classList.remove('warn', 'err');
+        if (f.rmsDb >= 2.0) toast.classList.add('err');
+        else if (f.rmsDb >= 0.5) toast.classList.add('warn');
+        toast.innerText = `✅ [${rail.name}] 피팅 완료! RMS ${f.rmsDb.toFixed(3)} dB`;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 2200);
+      }
+    }
+  };
 
   const canvas = document.getElementById('mainPlot');
   if (canvas) {
@@ -1615,23 +2092,26 @@ window.addEventListener('DOMContentLoaded', () => {
     if (FIT_INPUT_IDS.has(id)) {
       const isDcOrVrm = (id === 'in_isink' || id === 'in_vdrop' || id === 'in_lvrm');
       input.addEventListener('input', () => {
+        if (mpCtrl && mpCtrl.state.active && isDcOrVrm) mpCtrl.onActiveFormChanged(id, input.value);
         saveInputsToStorage();
         clearTimeout(fitDebounceTimer);
         fitDebounceTimer = setTimeout(() => {
-          if (isDcOrVrm && importedCurve) runCurveFit(false);
+          if (isDcOrVrm && (importedCurve || (mpCtrl && mpCtrl.state.active))) runCurveFit(false);
           else calculateAll(false);
         }, 150);
       });
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           clearTimeout(fitDebounceTimer);
+          if (mpCtrl && mpCtrl.state.active && isDcOrVrm) mpCtrl.onActiveFormChanged(id, input.value);
           saveInputsToStorage();
-          if (isDcOrVrm && importedCurve) runCurveFit(true);
+          if (isDcOrVrm && (importedCurve || (mpCtrl && mpCtrl.state.active))) runCurveFit(true);
           else calculateAll(true);
         }
       });
     } else if (TRAN_INPUT_IDS.has(id) && id !== 'sim_isink_slider' && id !== 'sim_isink_input') {
       input.addEventListener('input', () => {
+        if (mpCtrl && mpCtrl.state.active) mpCtrl.onActiveFormChanged(id, input.value);
         transientCache.key = null;
         saveInputsToStorage();
         if (id === 'sim_cdie') refreshNetlistOutput();

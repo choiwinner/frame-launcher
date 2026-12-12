@@ -53,7 +53,7 @@ python main.py
 | 순서 | 앱 | 카테고리 | 개발자 | 핵심 기능 | 상태 |
 |---|---|---|---|---|---|
 | 1 | 🔧 **소켓 접촉 시뮬레이터** | 시뮬레이션 | `ji0816.choi` | Latch(Dial)·HeatSink 모드, 초기 2D 단면도 ↔ Three.js 3D 전환, 좌측 하단 Rubber Socket 압축량 고정 HUD | ✅ Ready |
-| 2 | ⚡ **PDN RLC 등가 모델러** | 시뮬레이션 | `ji0816.choi` | 모델 B(Π 다단 래더)·모델 A(병렬 3-Branch)·ADS Z(2,2) 데모 통합 탭, Touchstone/CSV 파일 첨부 및 **메모장 텍스트 붙여넣기** 지원 | ✅ Ready |
+| 2 | ⚡ **PDN RLC 등가 모델러** | 시뮬레이션 | `ji0816.choi` | 모델 B(Π 다단 래더)·모델 A(병렬 3-Branch)·ADS Z(2,2) 데모 통합 탭, **다포트(`.s4p`~`.sNp`) 멀티-파워 자동 인식·파워별 탭/요약 모델링**, 범용 벌크·디캡 1/2 `SRF` 자동 정렬, 곡선 모드 측정 점선 오버레이·대표 지점 오차표, 파일 첨부 및 **메모장 텍스트 붙여넣기** 지원 | ✅ Ready |
 | 3 | 📦 **자원 관리 현황판** | 도구 | `ji0816.choi` | C56F Lab실(선반 #1~4·캐비닛 #1~4)·C-Line 2F Shop(T5833 `SITE #1~#8` 32슬롯) 3D 디지털 트윈, 자율 로봇 애니메이션, 관리자 인증(`test1!`)·자동 잠금, 로컬 이미지 폴더 연동 | ✅ Ready |
 | 4 | 🎓 **ADS Study Lab · SI/PI 학습** | 학습 | `jw89.choi` | SI·PI·EMI 이론, 실습실 7개(스택업·채널 EYE·크로스토크·반사·PDN Vdroop·EMI·S-파라미터→RLC 변환), ADS식 회로도 연습장, 퀴즈. Touchstone 파일 첨부 및 **텍스트 붙여넣기** 지원, 외부 링크는 주소 복사로 대체(폐쇄망판) | ✅ Ready |
 | 5~8 | 📊 대시보드 / ✏️ 코드 에디터 / 🖼️ 이미지 갤러리 / 🔗 API 테스터 | 분석·개발·도구 | - | 확장용 템플릿 슬롯 | 🚧 Placeholder |
@@ -77,6 +77,7 @@ python main.py
 |---|---|
 | [HTML 페이지 추가 가이드](docs/HTML_PAGE_GUIDE.md) | 단일 HTML 파일 및 폴더형 페이지 빠른 추가, 다크 테마 스타터 템플릿, `apps.json` 필드 및 `author` 규칙 |
 | [자원 관리 현황판 관리자 매뉴얼](docs/RESOURCE_MANAGER_ADMIN_GUIDE.md) | 관리자 인증/자동 잠금/비밀번호 변경, 로컬 `images/` 폴더 이미지 등록, 새 품목(`256Para` 등)·신규 분류 추가, T5833 `SITE #1~#8` 구성, 데이터 백업 |
+| [PDN RLC 등가 모델러 사용 가이드](apps/pdn-pi-ladder-modeler/README.md) | 모델 B/A 범용 3-뱅크 RLC 구조(`SRF` 자동 정렬), 곡선 모드 측정 점선·대표 지점 오차표 해석, 다포트(`.s4p`~`.sNp`) 멀티-파워 탭 모델링 및 [검증 예제 안내](apps/pdn-pi-ladder-modeler/examples/README.md) |
 | [폐쇄망 배포 및 추가 가이드](docs/OFFLINE_DEPLOYMENT_GUIDE.md) | 외부망 `wheelhouse` 반입 준비, 폐쇄망 오프라인 설치, 사내망 포트 개방, 외부 CDN 0건 자동 점검, 라이선스 현황 |
 | [앱 통합 가이드](docs/APP_INTEGRATION_GUIDE.md) | Tkinter/PyQt 웹 변환, Node.js, Streamlit, FastAPI 마이크로서비스 통합 방법 |
 
@@ -124,7 +125,7 @@ frame-launcher/
 │   └── js/                           # api.js, app.js, card-renderer.js, pagination.js
 ├── apps/                             # 등록된 웹 앱 디렉토리 (/apps/* 서빙)
 │   ├── socket-simulator/             # 소켓 접촉 시뮬레이터 (2D/3D, vendor/three/)
-│   ├── pdn-pi-ladder-modeler/        # PDN RLC 등가 모델러 (모델 A·B·데모 탭)
+│   ├── pdn-pi-ladder-modeler/        # PDN RLC 등가 모델러 (모델 A·B·데모 탭, 멀티-파워 UI, examples/)
 │   ├── resource-manager/             # 자원 관리 현황판 (3D 디지털 트윈, images/, vendor/three/)
 │   ├── ads-study-lab/                # ADS Study Lab (SI/PI 학습 · 실습실 · 회로도 연습장, 빌드 결과물)
 │   └── sample-*                      # 확장용 Placeholder 앱

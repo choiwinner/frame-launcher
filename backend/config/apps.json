@@ -19,7 +19,7 @@
         {
             "id": "pdn-pi-ladder-modeler",
             "title": "PDN RLC 등가 모델러",
-            "description": "S-Parameter & DC IR Drop 기반 PDN RLC 등가 모델링 툴킷. 모델 A(병렬)·모델 B(Π 다단 래더)·ADS Z(2,2) 데모 및 메모장 텍스트 붙여넣기를 지원합니다.",
+            "description": "S-Parameter & DC IR Drop 기반 PDN RLC 등가 모델링 툴킷. 모델 B(Π 다단 래더)·모델 A(병렬)·ADS Z(2,2) 데모, 다포트(.s4p~.sNp) 멀티-파워 자동 인식·개별 탭 모델링 및 텍스트 붙여넣기를 지원합니다.",
             "author": "ji0816.choi",
             "icon": "⚡",
             "category": "시뮬레이션",

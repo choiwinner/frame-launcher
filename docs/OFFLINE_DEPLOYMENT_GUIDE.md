@@ -75,6 +75,7 @@ frame-launcher/
 │   ├── resource-manager/
 │   │   ├── images/          ← 부품 이미지 로컬 폴더
 │   │   └── vendor/three/    ← Three.js 로컬 내장 완료 (MIT LICENSE 포함)
+│   ├── ads-study-lab/       ← 외부 의존성 0건 (웹폰트 없음, 외부 링크는 주소 복사로 대체)
 │   └── ...
 └── docs/
 ```
@@ -153,7 +154,7 @@ python main.py
 
 기본적인 HTML 페이지 추가 절차는 [HTML 페이지 추가 가이드](HTML_PAGE_GUIDE.md)와 동일합니다. (`apps/` 배치 → `backend/config/apps.json` 등록 → 새로고침, **서버 재시작 불필요**)
 
-폐쇄망에서 새 HTML 페이지를 만들 때는 아래 **3가지 규칙**만 지켜 주세요.
+폐쇄망에서 새 HTML 페이지를 만들 때는 아래 **4가지 규칙**만 지켜 주세요.
 
 ### 규칙 1: 외부 웹폰트 CDN 링크 넣지 않기
 
@@ -235,9 +236,23 @@ apps/
     "size": "medium",
     "color_accent": "#38bdf8",
     "preview_image": null,
-    "order": 7
+    "order": 9
 }
 ```
+
+### 규칙 4: 참고용 외부 사이트 링크도 `https://`로 걸지 않기
+
+`<a href="https://...">` 같은 일반 링크는 페이지를 열 때 요청을 보내지는 않지만, 폐쇄망에서는 눌러도 열리지 않고 [5장 점검 명령어](#5-외부-cdn-잔여-여부-자동-점검-방법)에도 그대로 잡힙니다. 참고 자료처럼 주소를 알려 주고 싶을 때는 `https://`를 뺀 주소를 글로 남기거나, 누르면 주소가 복사되게 만드세요.
+
+```html
+<!-- ❌ 점검에 걸리고, 폐쇄망에서는 열리지 않음 -->
+<a href="https://github.com/scikit-rf/scikit-rf" target="_blank">scikit-rf</a>
+
+<!-- ✅ 주소만 남기고 누르면 복사 (apps/ads-study-lab/ 의 참고 자료 화면 방식) -->
+<span class="xref" data-addr="github.com/scikit-rf/scikit-rf" title="누르면 주소를 복사합니다">scikit-rf</span>
+```
+
+> **복사 기능 주의**: `navigator.clipboard`는 `localhost`나 `https` 같은 보안 연결에서만 동작합니다. 사내 다른 PC에서 `http://<서버PC_IP>:8000`으로 접속하면 쓸 수 없으므로 `document.execCommand('copy')` 방식을 함께 넣어 두세요. (예: `apps/ads-study-lab/app.js` 맨 끝)
 
 ---
 
@@ -265,6 +280,7 @@ Select-String -Path (Get-ChildItem -Path frontend, apps, backend -Recurse -File 
 | Uvicorn / Starlette | BSD-3-Clause | 상업적 이용·수정·배포 가능 |
 | Three.js (`vendor/three/`) | MIT | `apps/socket-simulator/vendor/three/LICENSE`, `apps/resource-manager/vendor/three/LICENSE` 포함 |
 | PDN RLC 등가 모델러 (`apps/pdn-pi-ladder-modeler/`) | Proprietary (사내 전용) | 회사 내부 업무·연구·설계 목적 사용 가능 (외부 공개 배포 금지, 원본 `LICENSE` 포함) |
+| ADS Study Lab (`apps/ads-study-lab/`) | 자체 작성 (`jw89.choi`) | 외부 라이브러리 · 웹폰트 미포함 (외부 의존성 0건) |
 
 > 새 오픈소스 JS 라이브러리를 `vendor/`에 추가할 때도 해당 라이브러리의 라이선스(MIT, Apache-2.0, BSD 등)를 확인하고 `LICENSE` 파일을 함께 보관하는 것을 권장합니다.
 

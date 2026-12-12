@@ -63,8 +63,11 @@ python main.py
 ## 새 HTML 페이지 / 앱 추가 방법
 
 1. `apps/` 디렉토리에 단일 `.html` 파일 또는 새 폴더(`index.html` 포함) 배치
-2. `backend/config/apps.json`에 새 항목 추가 (`author` 개발자 ID 포함 가능)
+2. `backend/config/apps.json`에 새 항목 추가 (`author` 개발자 ID 포함 가능, `order`는 마지막 번호 다음부터)
 3. 브라우저 새로고침 (**서버 재시작 불필요**)
+4. [폐쇄망 점검 명령어](docs/OFFLINE_DEPLOYMENT_GUIDE.md#5-외부-cdn-잔여-여부-자동-점검-방법)로 외부 URL 0건 확인 (웹폰트 · CDN뿐 아니라 참고용 `https://` 링크도 잡힙니다)
+
+> 다른 저장소에서 빌드한 결과물 폴더를 넣는 경우(예: `apps/ads-study-lab/`)는 [HTML 페이지 추가 가이드의 방법 C](docs/HTML_PAGE_GUIDE.md#방법-c-다른-곳에서-빌드한-페이지-넣기-예-ads-study-lab)를 참고하세요.
 
 ---
 

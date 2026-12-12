@@ -46,7 +46,7 @@ frame-launcher/
     "size": "medium",
     "color_accent": "#38bdf8",
     "preview_image": null,
-    "order": 7
+    "order": 9
 }
 ```
 
@@ -87,11 +87,25 @@ frame-launcher/
     "size": "medium",
     "color_accent": "#6366f1",
     "preview_image": "/apps/my-report/preview.png",
-    "order": 8
+    "order": 10
 }
 ```
 
 > **핵심 포인트**: 폴더형일 때는 `"path"`를 `"/apps/폴더명/"` 형태로 작성하면 해당 폴더 안의 `index.html`이 자동으로 열립니다.
+
+> **`order` 번호**: 지금은 1~8번을 쓰고 있습니다(실행 가능 앱 1~4, 템플릿 슬롯 5~8). 새 카드는 `apps.json`의 마지막 번호 다음부터 붙이세요.
+
+---
+
+## 방법 C: 다른 곳에서 빌드한 페이지 넣기 (예: `ads-study-lab`)
+
+원본 소스와 빌드 스크립트를 별도 저장소에서 관리하고, 런처에는 **빌드 결과물 폴더만** 넣는 방식입니다. (`apps/ads-study-lab/`이 이 방식입니다. 원본에서 `node build.js` → `dist-launcher/ads-study-lab/` 생성)
+
+1. 처음 한 번: 결과물 폴더를 `apps/<앱 id>/`로 복사하고, `apps.json`에 카드 항목을 추가합니다.
+2. 업데이트할 때: `apps/<앱 id>/` 폴더를 **지운 뒤** 새 결과물로 통째로 다시 복사합니다. (이전 빌드 파일이 남지 않게) `apps.json`은 설명을 바꿀 때만 고칩니다.
+3. [폐쇄망 점검 명령어](OFFLINE_DEPLOYMENT_GUIDE.md#5-외부-cdn-잔여-여부-자동-점검-방법)로 외부 URL 0건을 확인합니다.
+
+> 빌드 결과물의 CSS · JS · 이미지 경로는 반드시 `./style.css`, `./img/...`처럼 상대 경로로 나오게 만드세요. 캐시 무효화용 쿼리(`./app.js?v=...`)는 붙어 있어도 괜찮습니다.
 
 ---
 
@@ -249,6 +263,7 @@ Frame Launcher의 다크 테마와 잘 어울리는 기본 HTML 템플릿입니�
 - **폰트**: 별도 외부 웹폰트 링크 없이 OS 기본 시스템 폰트(`Segoe UI`, `Malgun Gothic`, `sans-serif`)를 사용하세요.
 - **외부 JS/CSS 라이브러리**(예: Three.js, Chart.js 등): 앱 폴더 내부에 `vendor/` 폴더를 만들어 `.js`/`.css` 파일과 `LICENSE`를 직접 저장하고 상대 경로(`./vendor/...`)로 불러오세요. (실제 예시: `apps/socket-simulator/vendor/three/`)
 - **브라우저 파일 첨부가 차단된 사내 PC 대응**: 데이터 입력이 필요한 앱이라면 `<input type="file">` 외에 **메모장 텍스트 복사·붙여넣기**(`apps/pdn-pi-ladder-modeler/` 참고) 또는 **서버 로컬 폴더 스캔**(`apps/resource-manager/images/` 참고) 방식을 함께 제공하면 편리합니다.
+- **참고용 외부 사이트 링크**: `<a href="https://...">` 링크도 폐쇄망 점검에 잡히고 사내망에서는 열리지 않습니다. `https://`를 뺀 주소를 글로 남기거나, 누르면 주소가 복사되게 만드세요. (`apps/ads-study-lab/`의 참고 자료 화면 참고, 자세한 내용은 [폐쇄망 가이드 규칙 4](OFFLINE_DEPLOYMENT_GUIDE.md#규칙-4-참고용-외부-사이트-링크도-https로-걸지-않기))
 - 폐쇄망 환경 전체 설치·반입 및 오프라인 라이브러리 추가 절차는 [폐쇄망 배포 및 추가 가이드](OFFLINE_DEPLOYMENT_GUIDE.md)를 참고하세요.
 
 ### 4. 한 페이지 카드 개수 변경하기

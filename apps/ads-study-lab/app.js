@@ -6449,7 +6449,7 @@
   }
 
   const RLCFIT = {
-    parseTouchstone, writeTouchstone, toNet, netZ, qa, secShare, branchList, branchData, fit, fitGen, compare, mkTargets, polish, passivity, compensate, modelStats, modelY, secY, secNeg, canon,
+    parseTouchstone, writeTouchstone, toNet, netZ, qa, secShare, branchList, branchData, fit, fitGen, compare, mkTargets, polish, passivity, compensate, modelStats, modelY, secY, secNeg, canon, chainOf,
     netlist, parseNetlist, portY, verifyNetlist, verifyNetlistGen, testbench, droop, droopGen, tranModel, tranSched, modelCurves, prune, tidy, cinv, num,
     _: { qr, lstsq, nnls, lsi, lsiB, eigReal, symMinEig, symMinVec, cinv, fft, vf, cholSolve, enforce },
   };
@@ -6457,11 +6457,267 @@
   else root.RLCFIT = RLCFIT;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* ADS Study Lab — 실습실 7의 회로 그림 (SVG 글을 만든다. DOM 을 쓰지 않아 Node 에서도 돈다)
+ *   icon(key)                 예제 단추에 넣는 작은 그림
+ *   ladder(text, o)           예제의 정답 회로(.subckt 글)를 사다리 꼴로 그린다.   o: { num, fmt, tags: { 소자 이름: 이름표 } }
+ *   model(groups, o)          변환한 등가회로 전체(포트 1 ~ 2개).                 o: { fmt, all }
+ *   map(groups, names, sel)   포트가 3개 이상일 때의 가지 지도(가지마다 상자 하나)
+ *   branch(group, o)          가지 하나에 병렬로 달린 묶음들
+ *   shapes()                  설명용 그림 둘: π형(가지가 포트에만 달림)과 사다리형(안쪽 노드가 있음)
+ * groups: [{ a, b(기준이면 -1), an, bn, secs: [{ idx, cls('' | 'neg' | 'comp'), blocks }] }] — blocks 는 RLCFIT.chainOf 의 꼴.
+ * 그림 속 값은 크기(절댓값)만 적고, 음(−)의 묶음은 줄기 전체를 다른 선으로 그린다. */
+(function () {
+  'use strict';
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const q = (v) => Math.round(v * 10) / 10;
+  // 치수: 세로 줄기의 소자 하나 46, 가로 줄기의 소자 하나 58, 세로 줄기 한 칸 78(값 글자 자리 포함), 병렬 쌍이 든 칸은 22 더
+  const VB = 46, HB = 58, COLW = 78, PAIRW = 22;
+  // 소자 기호(가로 방향, 가운데가 원점, 길이 36). 회로도 연습장의 기호와 같은 꼴
+  const D = {
+    R: 'M-18 0H-10.8L-9 -4.5 -5.4 4.5 -1.8 -4.5 1.8 4.5 5.4 -4.5 9 4.5 10.8 0H18',
+    L: 'M-18 0H-10.8a2.7 2.7 0 0 1 5.4 0a2.7 2.7 0 0 1 5.4 0a2.7 2.7 0 0 1 5.4 0a2.7 2.7 0 0 1 5.4 0H18',
+    C: 'M-18 0H-2.5M2.5 0H18M-2.5 -7.2V7.2M2.5 -7.2V7.2',
+  };
+  const UNIT = { R: 'Ω', L: 'H', C: 'F' };
+  const sym = (k, x, y, vert) => `<path class="w" d="${D[k]}" transform="translate(${q(x)} ${q(y)})${vert ? ' rotate(90)' : ''}"/>`;
+  const wire = (d) => `<path class="w" d="${d}"/>`;
+  const dot = (x, y) => `<circle class="dot" cx="${q(x)}" cy="${q(y)}" r="2.6"/>`;
+  const txt = (x, y, s, cls) => `<text${cls ? ` class="${cls}"` : ''} x="${q(x)}" y="${q(y)}">${esc(s)}</text>`;
+  const at = (inner, x, y) => `<g transform="translate(${q(x)} ${q(y)})">${inner}</g>`;
+  // 단자: 포트는 동그라미, 기준(REF)은 알약 꼴
+  const term = (x, y, name) => (name === 'REF'
+    ? `<rect class="pt" x="${q(x - 17)}" y="${q(y - 9)}" width="34" height="18" rx="9"/>`
+    : `<circle class="pt" cx="${q(x)}" cy="${q(y)}" r="11"/>`) + txt(x, y, name, 'pn m');
+  const svg = (W, H, body, label, minW) => `<svg class="sfig" viewBox="0 0 ${Math.ceil(W)} ${Math.ceil(H)}" style="min-width:${minW || Math.ceil(W)}px;max-width:${Math.round(W * 1.15)}px" role="img" aria-label="${esc(label)}">${body}</svg>`;
+
+  /* ---------- 묶음 하나 = 소자 줄기 ---------- */
+  // chainOf 의 블록 → [{ k, v }] (둘이면 병렬 쌍)
+  const norm = (b) => (b[0] === 0 ? [{ k: 'R', v: b[1] }] : b[0] === 1 ? [{ k: 'L', v: b[1] }] : b[0] === 2 ? [{ k: 'C', v: b[1] }] : b[0] === 3 ? [{ k: 'C', v: b[1] }, { k: 'R', v: b[2] }] : [{ k: 'R', v: b[1] }, { k: 'L', v: b[2] }]);
+  // 직렬로만 이어진 줄기는 캡을 맨 앞에 그린다(예제 그림의 C ─ ESR ─ ESL 과 같은 차례. 직렬이라 차례는 동작과 무관하다)
+  const prep = (sec) => {
+    let bl = sec.blocks.map(norm); const pair = bl.some((b) => b.length > 1);
+    if (!pair) bl = bl.filter((b) => b[0].k === 'C').concat(bl.filter((b) => b[0].k !== 'C'));
+    return { idx: sec.idx, cls: sec.cls || '', bl, pair };
+  };
+  // 많으면 앞의 (cap − 1)개만 그리고 나머지는 "외 N묶음" 상자 하나로
+  const cut = (secs, cap) => (secs.length > cap ? { list: secs.slice(0, cap - 1).map(prep), more: secs.length - (cap - 1) } : { list: secs.map(prep), more: 0 });
+  const maxBl = (lists) => Math.max(1, ...lists.map((l) => Math.max(0, ...l.list.map((s) => s.bl.length))));
+  const ixText = (sec) => '#' + sec.idx + (sec.cls === 'neg' ? ' (−)' : '');
+  const grp = (sec, inner) => `<g class="sec${sec.cls ? ' ' + sec.cls : ''}">${inner}</g>`;
+
+  // 세로 줄기: (cx, y0) 에서 (cx, y1) 까지. 값은 오른쪽에 적는다
+  function vchain(sec, cx, y0, y1, fmt) {
+    const lab = (e) => fmt(Math.abs(e.v), UNIT[e.k]);
+    let s = '', y = y0;
+    for (const b of sec.bl) {
+      const yc = y + VB / 2;
+      if (b.length === 1) s += wire(`M${q(cx)} ${q(y)}V${q(yc - 18)}M${q(cx)} ${q(yc + 18)}V${q(y + VB)}`) + sym(b[0].k, cx, yc, 1) + txt(cx + 12, yc, lab(b[0]));
+      else {
+        const xa = cx - 11, xb = cx + 11;
+        s += wire(`M${q(cx)} ${q(y)}V${q(yc - 18)}M${q(xa)} ${q(yc - 18)}H${q(xb)}M${q(xa)} ${q(yc + 18)}H${q(xb)}M${q(cx)} ${q(yc + 18)}V${q(y + VB)}`)
+          + sym(b[0].k, xa, yc, 1) + sym(b[1].k, xb, yc, 1) + txt(cx + 23, yc - 7, lab(b[0])) + txt(cx + 23, yc + 7, lab(b[1]));
+      }
+      y += VB;
+    }
+    if (y < y1) s += wire(`M${q(cx)} ${q(y)}V${q(y1)}`);
+    if (sec.idx) s += txt(cx + 5, y1 - 8, ixText(sec), 'ix');
+    return grp(sec, s);
+  }
+  // 가로 줄기: (x0, y) 에서 (x1, y) 까지. 값은 위에(병렬 쌍의 아래 소자는 아래에) 적는다
+  function hchain(sec, x0, x1, y, fmt) {
+    const lab = (e) => fmt(Math.abs(e.v), UNIT[e.k]);
+    let s = wire(`M${q(x0)} ${q(y)}H${q(x0 + 8)}`), x = x0 + 8;
+    for (const b of sec.bl) {
+      const xc = x + HB / 2;
+      if (b.length === 1) s += wire(`M${q(x)} ${q(y)}H${q(xc - 18)}M${q(xc + 18)} ${q(y)}H${q(x + HB)}`) + sym(b[0].k, xc, y, 0) + txt(xc, y - 15, lab(b[0]), 'm');
+      else {
+        const ya = y - 11, yb = y + 11;
+        s += wire(`M${q(x)} ${q(y)}H${q(xc - 18)}M${q(xc - 18)} ${q(ya)}V${q(yb)}M${q(xc + 18)} ${q(ya)}V${q(yb)}M${q(xc + 18)} ${q(y)}H${q(x + HB)}`)
+          + sym(b[0].k, xc, ya, 0) + sym(b[1].k, xc, yb, 0) + txt(xc, ya - 15, lab(b[0]), 'm') + txt(xc, yb + 15, lab(b[1]), 'm');
+      }
+      x += HB;
+    }
+    if (x < x1) s += wire(`M${q(x)} ${q(y)}H${q(x1)}`);
+    if (sec.idx) s += txt(x1 - 5, y - 9, ixText(sec), 'ix e');
+    return grp(sec, s);
+  }
+  // 세로 줄기 여럿(기준으로 내려가는 가지). 왼쪽 위가 원점, 높이 h. 반환 xs = 줄기의 x 자리
+  function vbank(list, more, h, fmt) {
+    let s = '', x = 0; const xs = [];
+    for (const sec of list) { const cx = x + (sec.pair ? 21 : 10); s += vchain(sec, cx, 0, h, fmt); xs.push(cx); x += sec.pair ? COLW + PAIRW : COLW; }
+    if (more) {
+      const cx = x + 26;
+      s += wire(`M${cx} 0V12M${cx} ${q(h - 12)}V${q(h)}`) + `<rect class="more" x="${cx - 24}" y="12" width="48" height="${q(h - 24)}" rx="4"/>` + txt(cx, h / 2 - 8, '외', 'm mo') + txt(cx, h / 2 + 8, more + '묶음', 'm mo');
+      xs.push(cx); x += 60;
+    }
+    return { svg: s, w: x, xs };
+  }
+  // 가로 줄기 여럿(두 단자를 잇는 가지). 왼쪽 버스의 맨 아래가 원점이고 위로 쌓는다. top = 맨 위 y(음수), low = 원점 아래로 차지하는 높이
+  function hbank(list, more, fmt) {
+    const nb = Math.max(1, ...list.map((s) => s.bl.length)), w = 8 + nb * HB + 44, ys = [];
+    let s = '', y = 0, up = 0;
+    list.forEach((sec, r) => { if (r) y -= up + (sec.pair ? 35 : 9); s += hchain(sec, 0, w, y, fmt); up = sec.pair ? 35 : 24; ys.push(y); });
+    if (more) {
+      if (list.length) y -= up + 16;
+      s += wire(`M0 ${y}H14M${w - 14} ${y}H${w}`) + `<rect class="more" x="14" y="${y - 11}" width="${w - 28}" height="22" rx="4"/>` + txt(w / 2, y, '외 ' + more + '묶음', 'm mo');
+      up = 16; ys.push(y);
+    }
+    const yEnd = ys.length ? ys[ys.length - 1] : 0;
+    if (yEnd < 0) { s += wire(`M0 0V${yEnd}M${w} 0V${yEnd}`); ys.slice(0, -1).forEach((yy) => { s += dot(0, yy) + dot(w, yy); }); }
+    return { svg: s, w, top: y - up, low: list.length && list[0].pair ? 37 : 14, empty: !ys.length };
+  }
+
+  /* ---------- 변환한 등가회로: 포트 1 ~ 2개 ---------- */
+  function model(groups, o) {
+    const fmt = o.fmt, capV = o.all ? 24 : 6, capH = o.all ? 16 : 5;
+    const sh = groups.filter((g) => g.b < 0), se = groups.find((g) => g.b >= 0) || null;
+    const c1 = cut(sh[0].secs, capV), c2 = se && sh[1] ? cut(sh[1].secs, capV) : null, cs = se ? cut(se.secs, capH) : null;
+    const hV = maxBl(c2 ? [c1, c2] : [c1]) * VB + 22, hb = cs ? hbank(cs.list, cs.more, fmt) : null;
+    const yRail = Math.max(30, hb ? 26 - hb.top : 0), yRef = yRail + hV, P1 = 26;
+    const tag = (g, x) => txt(x, yRef + 18, `${g.an} ─ ${g.bn} · ${g.secs.length}묶음`, 'tag m');
+    const mid = (x0, b) => (b.xs.length ? x0 + (b.xs[0] + b.xs[b.xs.length - 1]) / 2 : x0);
+    let s = '', x = 43, refEnd = 43, W;
+    const b1 = vbank(c1.list, c1.more, hV, fmt), x1 = x;
+    s += at(b1.svg, x1, yRail);
+    if (b1.xs.length) { s += tag(sh[0], mid(x1, b1)); refEnd = x1 + b1.xs[b1.xs.length - 1]; }
+    const end1 = b1.xs.length ? x1 + b1.xs[b1.xs.length - 1] : P1 + 11;
+    x += b1.w;
+    if (se) {
+      const xL = x + 6, xR = xL + hb.w;
+      s += wire(`M${P1 + 11} ${yRail}H${xL}`) + b1.xs.map((cx) => dot(x1 + cx, yRail)).join('');
+      s += hb.empty ? txt((xL + xR) / 2, yRail, '가지 없음', 'm mo') : at(hb.svg, xL, yRail) + txt((xL + xR) / 2, yRail + hb.top - 9, `${se.an} ─ ${se.bn} · ${se.secs.length}묶음`, 'tag m');
+      const b2 = vbank(c2.list, c2.more, hV, fmt), x2 = xR + 16, last2 = b2.xs.length ? x2 + b2.xs[b2.xs.length - 1] : xR, P2 = last2 + 34;
+      s += at(b2.svg, x2, yRail) + wire(`M${xR} ${yRail}H${P2 - 11}`) + b2.xs.map((cx) => dot(x2 + cx, yRail)).join('') + term(P2, yRail, se.bn);
+      if (b2.xs.length) { s += tag(sh[1], mid(x2, b2)); s += b1.xs.map((cx) => dot(x1 + cx, yRef)).join('') + b2.xs.slice(0, -1).map((cx) => dot(x2 + cx, yRef)).join(''); refEnd = last2; }
+      else s += b1.xs.slice(0, -1).map((cx) => dot(x1 + cx, yRef)).join('');
+      W = Math.max(x2 + b2.w, P2 + 14) + 8;
+    } else {
+      s += wire(`M${P1 + 11} ${yRail}H${end1}`) + b1.xs.slice(0, -1).map((cx) => dot(x1 + cx, yRail) + dot(x1 + cx, yRef)).join('');
+      W = x + 8;
+    }
+    s += wire(`M43 ${yRef}H${refEnd}`) + term(P1, yRail, sh[0].an) + term(P1, yRef, 'REF');
+    const moreN = c1.more + (c2 ? c2.more : 0) + (cs ? cs.more : 0);
+    return { svg: svg(W, yRef + 32, s, '변환한 등가회로: ' + groups.map((g) => `${g.an} 과 ${g.bn} 사이에 묶음 ${g.secs.length}개`).join(', ')), more: moreN };
+  }
+
+  /* ---------- 포트가 3개 이상일 때: 가지 지도 + 가지 하나 ---------- */
+  function map(groups, names, sel) {
+    const PW = 92, RH = 30, BW = 60, BH = 18, xs = names.map((_, i) => 70 + i * PW), pairs = [], rows = [];
+    groups.forEach((g, k) => { if (g.b >= 0 && g.secs.length) pairs.push({ g, k }); });
+    pairs.sort((p, r) => (p.g.b - p.g.a) - (r.g.b - r.g.a) || p.g.a - r.g.a);
+    // 짧은 가지부터 포트에 가까운 줄에 놓는다. 같은 줄에서는 구간이 겹치지 않게
+    pairs.forEach((p) => { let r = 0; while (rows[r] && rows[r].some((iv) => p.g.a < iv[1] && iv[0] < p.g.b)) r++; (rows[r] = rows[r] || []).push([p.g.a, p.g.b]); p.row = r; });
+    const yPort = 22 + rows.length * RH, yBox = yPort + 40, yRef = yBox + 38, topOf = xs.map(() => yPort);
+    const box = (x, y, g, k) => `<g class="bx${k === sel ? ' sel' : ''}" data-br="${k}"><title>${esc(g.an + ' ─ ' + g.bn)} · 누르면 아래에 이 가지를 그립니다</title><rect x="${q(x - BW / 2)}" y="${q(y - BH / 2)}" width="${BW}" height="${BH}" rx="4"/>${txt(x, y, g.secs.length + '묶음', 'm')}</g>`;
+    let s = '', boxes = '', refEnd = 43;
+    pairs.forEach((p) => {
+      const y = yPort - 24 - p.row * RH, xa = xs[p.g.a], xb = xs[p.g.b];
+      s += wire(`M${xa} ${y}H${xb}`) + dot(xa, y) + dot(xb, y); boxes += box((xa + xb) / 2, y, p.g, p.k);
+      topOf[p.g.a] = Math.min(topOf[p.g.a], y); topOf[p.g.b] = Math.min(topOf[p.g.b], y);
+    });
+    xs.forEach((x, i) => { if (topOf[i] < yPort) s += wire(`M${x} ${yPort - 11}V${topOf[i]}`); });
+    groups.forEach((g, k) => { if (g.b < 0 && g.secs.length) { const x = xs[g.a]; s += wire(`M${x} ${yPort + 11}V${yRef}`); boxes += box(x, yBox, g, k); if (x > refEnd) refEnd = x; } });
+    groups.forEach((g) => { if (g.b < 0 && g.secs.length && xs[g.a] < refEnd) s += dot(xs[g.a], yRef); });
+    s += wire(`M43 ${yRef}H${refEnd}`) + boxes + names.map((nm, i) => term(xs[i], yPort, nm)).join('') + term(26, yRef, 'REF');
+    return { svg: svg(xs[xs.length - 1] + 50, yRef + 20, s, '가지 지도: 포트 ' + names.length + '개, 가지마다 병렬 묶음의 수') };
+  }
+  function branch(g, o) {
+    const c = cut(g.secs, o.all ? 24 : 8), hb = hbank(c.list, c.more, o.fmt), y0 = 14 - hb.top, xL = 51, xR = xL + hb.w, rw = g.b < 0 ? 17 : 11, bx = xR + 14 + rw;
+    const s = wire(`M37 ${y0}H${xL}M${xR} ${y0}H${bx - rw}`) + at(hb.svg, xL, y0) + term(26, y0, g.an) + term(bx, y0, g.bn);
+    return { svg: svg(bx + rw + 12, y0 + hb.low + 6, s, `${g.an} 과 ${g.bn} 사이 가지: 묶음 ${g.secs.length}개`), more: c.more };
+  }
+
+  /* ---------- 예제의 정답 회로: 레일 위에 직렬 소자, 레일에서 기준으로 내려가는 캡 ---------- */
+  function ladder(text, o) {
+    const fmt = o.fmt, num = o.num, tags = o.tags || {}, els = [];
+    let pins = [];
+    for (const ln of String(text).split('\n')) {
+      const t = ln.trim().split(/\s+/); if (!t[0]) continue;
+      if (/^\.subckt$/i.test(t[0])) { pins = t.slice(2); continue; }
+      const k = t[0].charAt(0).toUpperCase(); if (!D[k] || t.length < 4) continue;
+      const e = { name: t[0], k, a: t[1], b: t[2], v: num(t[3]) };
+      t.slice(4).forEach((p) => { const m = /^(Rser|Lser)=(.+)$/i.exec(p); if (m) e[m[1].toLowerCase()] = num(m[2]); });
+      els.push(e);
+    }
+    const ref = pins[pins.length - 1], ports = pins.slice(0, -1);
+    const ser = els.filter((e) => e.a !== ref && e.b !== ref), shu = els.filter((e) => (e.a === ref) !== (e.b === ref));
+    // 소자 하나 → 줄기: 캡은 C ─ ESR ─ ESL, 인덕터는 L ─ R
+    const one = (k, v) => [{ k, v }];
+    const bl = (e) => (e.k === 'C' ? [one('C', e.v)].concat(e.rser ? [one('R', e.rser)] : [], e.lser ? [one('L', e.lser)] : []) : e.k === 'L' ? [one('L', e.v)].concat(e.rser ? [one('R', e.rser)] : []) : [one('R', e.v)]);
+    // 레일 위 노드의 차례: 첫 포트에서 직렬 소자를 따라간다
+    const order = [ports[0]], link = [];
+    for (;;) {
+      const cur = order[order.length - 1], e = ser.find((d) => link.indexOf(d) < 0 && (d.a === cur || d.b === cur) && order.indexOf(d.a === cur ? d.b : d.a) < 0);
+      if (!e) break; link.push(e); order.push(e.a === cur ? e.b : e.a);
+    }
+    const hV = Math.max(1, ...shu.map((e) => bl(e).length)) * VB + 22, sTag = link.some((e) => tags[e.name]), cTag = shu.some((e) => tags[e.name]);
+    const yRail = sTag ? 56 : 40, yRef = yRail + hV;
+    let s = '', x = 53, from = 37, refEnd = 43, xa = 37;
+    order.forEach((nd, i) => {
+      const list = shu.filter((e) => e.a === nd || e.b === nd), last = i === order.length - 1, isPort = ports.indexOf(nd) >= 0, first = x;
+      xa = list.length ? x + (list.length - 1) * COLW : x;
+      s += wire(`M${from} ${yRail}H${xa}`);
+      list.forEach((e, j) => {
+        const cx = first + j * COLW, end = last && j === list.length - 1 && !(isPort && i > 0);
+        s += vchain({ bl: bl(e), cls: '' }, cx, yRail, yRef, fmt);
+        if (!(j === 0 && !isPort) && !end) s += dot(cx, yRail);
+        if (!(last && j === list.length - 1)) s += dot(cx, yRef);
+        refEnd = cx;
+      });
+      if (!isPort) s += `<path class="inode" d="M${first} ${yRail - 5.5}l5.5 5.5 -5.5 5.5 -5.5 -5.5z"/>` + txt(first, yRail - 17, nd, 'nn m');
+      // 같은 이름표가 이어진 칸은 하나로 묶어 가운데에 적는다
+      for (let j = 0; j < list.length;) { let k = j; while (k + 1 < list.length && tags[list[k + 1].name] === tags[list[j].name]) k++; if (tags[list[j].name]) s += txt(first + (j + k) / 2 * COLW, yRef + 18, tags[list[j].name], 'tag m'); j = k + 1; }
+      if (!last) {
+        const e = link[i], b = bl(e), xs0 = xa + 6, xe = xs0 + 8 + b.length * HB;
+        s += wire(`M${xa} ${yRail}H${xs0}`) + hchain({ bl: b, cls: '' }, xs0, xe, yRail, fmt);
+        if (tags[e.name]) s += txt((xs0 + 8 + xe) / 2, yRail - 34, tags[e.name], 'tag m');
+        from = xe; x = xe + 6;
+      }
+    });
+    const lastNd = order[order.length - 1], twoPort = order.length > 1 && ports.indexOf(lastNd) >= 0;
+    if (twoPort) s += wire(`M${xa} ${yRail}H${xa + 23}`) + term(xa + 34, yRail, lastNd);
+    s += wire(`M43 ${yRef}H${refEnd}`) + term(26, yRail, ports[0]) + term(26, yRef, 'REF');
+    return svg(xa + 76, yRef + (cTag ? 32 : 14), s, o.label || '예제 회로');
+  }
+
+  /* ---------- 설명용: π형과 사다리형을 나란히 ---------- */
+  function shapes() {
+    const yR = 44, yG = 140;
+    const box = (x, y, w) => `<rect class="bk" x="${x - w / 2}" y="${y - 11}" width="${w}" height="22" rx="4"/>` + txt(x, y, '가지', 'm bt');
+    const a = wire(`M37 ${yR}H118M182 ${yR}H263M72 ${yR}V81M72 103V${yG}M228 ${yR}V81M228 103V${yG}M43 ${yG}H228`)
+      + box(150, yR, 64) + box(72, 92, 54) + box(228, 92, 54) + dot(72, yR) + dot(228, yR) + dot(72, yG)
+      + term(26, yR, 'P1') + term(274, yR, 'P2') + term(26, yG, 'REF')
+      + txt(150, 166, 'π형 — 가지가 전부 포트에 달린다', 'tag m') + txt(150, 183, '가지 하나 = R · L · C 묶음 여러 개(병렬)', 'sub m');
+    const xs = [46, 112, 198, 274];
+    let b = wire(`M37 ${yR}H61M97 ${yR}H137M173 ${yR}H218M254 ${yR}H283M43 ${yG}H274`) + [79, 155, 236].map((x) => sym('L', x, yR, 0)).join('');
+    xs.forEach((x, i) => { b += wire(`M${x} ${yR}V74M${x} 110V${yG}`) + sym('C', x, 92, 1) + (i < 3 ? dot(x, yG) : '') + (i === 0 || i === 3 ? dot(x, yR) : `<path class="inode" d="M${x} ${yR - 5.5}l5.5 5.5 -5.5 5.5 -5.5 -5.5z"/>` + txt(x, yR - 17, 'N' + i, 'nn m')); });
+    b += term(26, yR, 'P1') + term(294, yR, 'P2') + term(26, yG, 'REF')
+      + txt(160, 166, '사다리형 — 캡이 안쪽 노드(N1 · N2)에도 달린다', 'tag m') + txt(160, 183, '안쪽 노드는 포트가 아니라서 밖에서 잴 수 없다', 'sub m');
+    return svg(300, 194, a, 'π형: 포트와 기준 사이의 가지 둘과 두 포트를 잇는 가지 하나', 250) + svg(320, 194, b, '사다리형: 포트 사이에 안쪽 노드 N1, N2 가 있고 노드마다 캡이 달린다', 266);
+  }
+
+  /* ---------- 예제 단추의 작은 그림 ---------- */
+  const cap = (x) => `M${x} 5V10.5M${x - 3.5} 10.5H${x + 3.5}M${x - 3.5} 13.5H${x + 3.5}M${x} 13.5V19`;
+  const ICON = {
+    pi: { d: 'M3 5H45M3 19H45' + cap(10) + cap(38), f: [[19, 10]], p: [3, 45] },
+    ladder: { d: 'M3 5H45M3 19H45' + cap(8) + cap(19) + cap(29) + cap(40), f: [[11.5, 4], [22, 4], [32.5, 4]], p: [3, 45] },
+    one: { d: 'M3 5H40V8M40 16V19M3 19H40' + cap(12) + cap(24) + 'M36 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0', f: [[15, 6], [27, 6]], p: [3] },
+  };
+  function icon(key) {
+    const c = ICON[key]; if (!c) return '';
+    return `<svg class="exico" viewBox="0 0 48 22" aria-hidden="true"><path d="${c.d}"/>${c.f.map((r) => `<rect class="f" x="${r[0]}" y="2.5" width="${r[1]}" height="5" rx="1"/>`).join('')}${c.p.map((x) => `<circle class="f" cx="${x}" cy="5" r="2.4"/>`).join('')}</svg>`;
+  }
+
+  const S2FIG = { icon, ladder, model, map, branch, shapes };
+  if (typeof window !== 'undefined') window.S2FIG = S2FIG;
+  if (typeof module !== 'undefined' && module.exports) module.exports = S2FIG;
+})();
+
 /* ADS Study Lab — 실습실 7: S-파라미터 → RLC 등가회로 변환 (LTspice 용)
  * 계산은 전부 rlcfit.js(RLCFIT)가 한다. 여기는 화면만 다룬다: 불러오기 → 점검 → 변환 → 결과 → Vdroop 비교 → 내보내기. */
 (function () {
   'use strict';
-  const R = window.RLCFIT, P = window.PLOT;
+  const R = window.RLCFIT, P = window.PLOT, F = window.S2FIG;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -6482,6 +6738,8 @@
     return v.toExponential(2) + ' ' + unit;
   }
   const pct = (v, d) => (isFinite(v) ? (v * 100 < 1e-4 ? '< 0.0001' : P.trim(v * 100, d || 3)) : '–');
+  const figFmt = (v, u) => engU(v, u, 3);   // 회로 그림 속 소자 값
+  const wideCheck = (w) => { if (w) w.classList.toggle('wide', w.scrollWidth > w.clientWidth + 1); };   // 그림이 상자보다 넓으면 "옆으로 밀어 보세요" 안내를 켠다
   const logspace = (a, b, n) => Array.from({ length: n }, (_, i) => a * Math.pow(b / a, i / (n - 1)));
 
   /* ---------- 내장 예제: 정답을 아는 PDN 회로에서 S-파라미터를 만들어 쓴다 ---------- */
@@ -6490,16 +6748,22 @@
       name: 'A · π형 2포트', file: 'example_A_pi.s2p', vrm: 0, load: 1, mode: 'rl',
       note: '포트 1 = 전원(VRM) 쪽의 벌크 캡, 포트 2 = 칩 쪽의 디커플링 캡, 그 사이는 플레인 · 비아의 인덕턴스 250 pH. 캡이 전부 포트에 바로 달려 있어 양수 R · L · C 만으로 정확히 맞는 구조입니다.',
       txt: '.subckt PDN_PI P1 P2 REF\nC1 P1 REF 940u Rser=2m Lser=1.25n\nC2 P1 REF 100u Rser=2m Lser=1.2n\nL1 P1 P2 250p Rser=0.6m\nC3 P2 REF 88u Rser=0.75m Lser=0.11n\nC4 P2 REF 10u Rser=1.2m Lser=30p\nC5 P2 REF 3n Rser=20m\n.ends\n',
+      tags: { C1: '전원 쪽 벌크 캡', C2: '전원 쪽 벌크 캡', L1: '플레인 · 비아', C3: '칩 쪽 디커플링 캡', C4: '칩 쪽 디커플링 캡', C5: '칩 쪽 디커플링 캡' },
+      see: '양쪽 포트에서 내려가는 캡 다리와 그 위를 잇는 가로 막대(인덕턴스)가 π 글자를 닮아 π형이라고 부릅니다. 캡이 전부 <b>포트에 바로</b> 달려 있습니다.',
     },
     ladder: {
       name: 'B · 사다리형 2포트', file: 'example_B_ladder.s2p', vrm: 0, load: 1, mode: 'rl',
       note: '캡이 포트가 아니라 포트 사이의 중간 지점들에 달린 구조(플레인 위에 캡이 흩어진 보드와 비슷). 포트끼리만 잇는 π형 가지에 양수 소자만 써서는 6 % 안팎에서 멈춥니다. 자동 모드가 부호 허용 묶음으로 넘어가는 예입니다.',
       txt: '.subckt PDN_LADDER P1 P2 REF\nC1 P1 REF 940u Rser=2.5m Lser=1.5n\nL1 P1 N1 120p Rser=0.4m\nC2 N1 REF 220u Rser=0.6m Lser=0.15n\nL2 N1 N2 60p Rser=0.25m\nC3 N2 REF 20u Rser=0.8m Lser=40p\nL3 N2 P2 25p Rser=0.15m\nC4 P2 REF 2.2n Rser=30m\nC5 P2 REF 4.7u Rser=2m Lser=60p\n.ends\n',
+      tags: { C1: '벌크 캡', L1: '플레인', C2: '중간 지점 캡', L2: '플레인', C3: '중간 지점 캡', L3: '플레인', C4: '칩 쪽 캡', C5: '칩 쪽 캡' },
+      see: '캡 두 개가 포트가 아닌 <b>안쪽 노드(마름모 N1 · N2)</b>에 달려 있습니다. 가로 막대(인덕턴스)와 세로 다리(캡)가 번갈아 이어져 사다리 꼴입니다. 안쪽 노드는 밖에서 직접 잴 수 없어서, 변환한 회로는 이 그림과 다른 꼴로 나옵니다 — 4단계의 회로도와 견줘 보세요.',
     },
     one: {
       name: 'C · 1포트 (칩에서 본 PDN)', file: 'example_C_1port.s1p', vrm: 0, load: 0, mode: 'none',
       note: '전원 공급기의 출력 임피던스까지 들어 있는 1포트 데이터(칩 자리에서 본 전체 PDN). 전원을 따로 달지 않고 전압의 변화분만 봅니다.',
       txt: '.subckt PDN_1P P1 REF\nC1 P1 REF 30n Rser=15m\nL1 P1 N1 35p Rser=0.5m\nC2 N1 REF 4.7u Rser=3m Lser=90p\nL2 N1 N2 80p Rser=0.4m\nC3 N2 REF 100u Rser=1.2m Lser=0.25n\nL3 N2 N3 0.6n Rser=0.5m\nC4 N3 REF 1000u Rser=6m Lser=2n\nL4 N3 REF 60n Rser=1.5m\n.ends\n',
+      tags: { C1: '칩 쪽 캡', C2: '디커플링 캡', C3: '디커플링 캡', C4: '벌크 캡', L4: '전원 출력' },
+      see: '포트가 칩 자리 하나뿐입니다. 캡들이 안쪽 노드(마름모)에 달린 사다리 꼴이고, 맨 끝의 L ─ R 이 전원 공급기의 출력 임피던스입니다.',
     },
   };
   function exampleText(key, digits) {
@@ -6541,11 +6805,12 @@
       <section class="panel rstep" id="rs-data"><h2><b class="stepno">1</b>데이터 불러오기</h2>
         <div class="rrow"><label class="ghost filebtn">파일 선택<input type="file" class="sr" id="rd-file" accept=".s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p,.y1p,.y2p,.z1p,.z2p,.snp,.ts,.txt,text/plain"></label>
           <button type="button" class="ghost" id="rd-pastebtn">붙여넣기</button>
-          <span class="rsep">예제</span>${Object.keys(EX).map((k) => `<button type="button" class="exchip" data-ex="${k}"><b>${EX[k].name.charAt(0)}</b>${esc(EX[k].name.slice(4))}</button>`).join('')}
+          <span class="rsep">예제</span>${Object.keys(EX).map((k) => `<button type="button" class="exchip" data-ex="${k}"><b>${EX[k].name.charAt(0)}</b>${F.icon(k)}${esc(EX[k].name.slice(4))}</button>`).join('')}
           <label class="rinl">예제 자릿수 <select id="rd-digits"><option value="12">12자리 (깨끗함)</option><option value="8">8자리</option><option value="6" selected>6자리 (흔한 내보내기)</option></select></label></div>
         <div id="rd-paste" hidden><textarea class="snptext" id="rd-text" rows="6" spellcheck="false" aria-label="Touchstone 내용" placeholder="# Hz S RI R 50&#10;100  -0.9999 1.2e-5  …"></textarea>
           <div class="rrow"><label class="rinl">포트 수 <select id="rd-pn"><option value="0">자동</option>${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}">${n}</option>`).join('')}</select></label><button type="button" class="ghost" id="rd-apply">붙여넣은 내용 적용</button></div></div>
         <p class="cap" id="rd-info">파일은 이 브라우저 안에서만 읽고 어디에도 올리지 않습니다. Touchstone 1.x · 2.0 의 S · Y · Z 파라미터(RI · MA · DB), 8포트까지 읽습니다.</p>
+        <div class="card exfig" id="rd-exfig" hidden><h3 id="rd-exh"></h3><div class="sfigwrap" id="rd-exsvg"></div><p class="cap" id="rd-excap"></p></div>
         <div id="rd-ports" hidden></div>
         <p class="status err" id="rd-err" role="status"></p>
       </section>
@@ -6581,6 +6846,10 @@
             <canvas class="plot tall" id="rr-e" role="img" aria-label="주파수별 맞춤 오차"></canvas>
             <p class="cap">각 주파수에서 Y · Z 모든 성분 가운데 가장 큰 상대 오차입니다. 데이터의 자릿수 한계(반올림 오차)보다 작은 차이는 오차로 세지 않습니다.</p></div>
         </div>
+        <div class="card"><h3>변환한 등가회로 — 회로도</h3>
+          <div class="rrow" id="rr-schctl" hidden><label class="rinl" id="rr-schbrw">그릴 가지 <select id="rr-schbr"></select></label><label class="rinl schk" id="rr-schallw"><input type="checkbox" id="rr-schall">묶음 더 많이 그리기</label></div>
+          <div class="sfigwrap" id="rr-sch"></div>
+          <p class="cap" id="rr-schcap">변환을 실행하면 회로도가 여기에 나옵니다.</p></div>
         <div class="card"><h3>소자 목록</h3><p class="cap" id="rr-sum"></p><div class="tablewrap"><table class="data" id="rr-tab"></table></div></div>
       </section>
 
@@ -6633,7 +6902,9 @@
         <li><b>자릿수 한계.</b> 50 Ω 기준 S-파라미터를 유효숫자 6자리로 내보내면 단락에 가까운 곳(S ≈ −1)에서 임피던스 분해능이 50 Ω × 0.5×10⁻⁶ ÷ 2 = 12.5 µΩ 입니다. 1 mΩ 짜리 PDN 이면 그것만으로 1 % 남짓입니다.</li>
         <li><b>직류 저항을 따로 챙기지 않습니다.</b> 최종 정착 전압은 직류 저항 × ΔI 인데(2.6 mΩ × 10 A = 26 mV), 데이터의 최저 주파수 아래는 정보가 없고 반올림만으로도 직류 저항이 0.5 % 쯤 흔들립니다. 그래서 3단계에 직류 저항을 직접 넣는 칸을 두었습니다.</li>
         <li><b>수동성.</b> 맞춘 회로가 어느 주파수에서 음(−)의 저항처럼 보이면 과도 해석에서 울림이 커지거나 발산합니다. 이 도구는 모든 주파수에서 Re Y 의 고유값이 0 이상인지 확인하고, 아니면 고칩니다.</li></ol></section>
-      <section class="panel"><h2>이 도구가 하는 일</h2><ol class="plain">
+      <section class="panel"><h2>이 도구가 하는 일</h2>
+        <div class="sfigwrap pair">${F.shapes()}</div>
+        <p class="cap">π형이 이 도구가 만드는 꼴이고, 사다리형이 실제 보드에 가까운 꼴입니다. 포트에서 잰 숫자만으로는 안쪽 노드를 알 수 없어서, 이 도구는 포트에서 볼 때 같은 동작을 하는 π형 회로를 찾습니다.</p><ol class="plain">
         <li>S → Y 로 바꾸고, 포트와 기준 사이 · 포트와 포트 사이의 가지(π형)로 나눕니다.</li>
         <li>모든 가지가 같은 극점을 쓰도록 벡터 피팅으로 극점을 찾습니다. 극점 수는 오차를 보면서 자동으로 올립니다. 점 간격보다 뾰족한 공진은 만들지 않습니다.</li>
         <li>극점 하나하나를 R · L · C 묶음(직렬 R ─ L ─ C 등 7가지 꼴)으로 바꿉니다. 먼저 양수 값만 허용해서 풀고, 그것으로 목표에 못 미칠 때만 부호를 허용합니다.</li>
@@ -6687,6 +6958,13 @@
   function renderData() {
     const ts = S.ts, f = ts.f, ex = EX[S.ex];
     $('#rd-info').innerHTML = `<b>${esc(ts.name || '붙여넣은 데이터')}</b> · ${ts.n}포트 · ${f.length}점 · ${engU(f[0], 'Hz')} ~ ${engU(f[f.length - 1], 'Hz')} · ${ts.type}-파라미터 (${esc(ts.fmt)}) · 기준 ${P.trim(ts.z0[0], 4)} Ω · Touchstone ${ts.version >= 2 ? '2.0' : '1.x'}` + (ex ? `<br>${ex.note}` : '');
+    const fig = $('#rd-exfig');
+    if (ex) {
+      $('#rd-exh').textContent = `예제 ${ex.name} — 이 예제의 실제 회로`;
+      $('#rd-exsvg').innerHTML = F.ladder(ex.txt, { num: parseEng, fmt: figFmt, tags: ex.tags, label: '예제 ' + ex.name + ' 의 회로' });
+      $('#rd-excap').innerHTML = `${ex.see} 동그라미는 포트, REF 는 기준(접지)입니다. 이 회로로 S-파라미터를 만들었고, 아래 단계는 그 숫자만 보고 회로를 되찾습니다.`;
+    } else $('#rd-exsvg').innerHTML = '';
+    fig.hidden = !ex; wideCheck($('#rd-exsvg'));
     const box = $('#rd-ports'), prevDrop = gv('rd-drop') || 'open', prevZy = $('#rd-zy') ? $('#rd-zy').value : (ts.zyNorm ? '1' : '0');
     let h = '';
     if (ts.n > 1) {
@@ -6793,7 +7071,7 @@
   function clearResults() {
     ['rr-tiles', 'rv-tiles', 'rr-tab'].forEach((id) => { $('#' + id).innerHTML = ''; });
     ['rr-warn', 'rv-warn'].forEach((id) => { $('#' + id).hidden = true; });
-    $('#rr-sum').textContent = '변환을 실행하면 결과가 여기에 나옵니다.'; $('#rx-text').value = ''; $('#rx-ver').textContent = ''; S.netText = ''; verSeq++;
+    $('#rr-sum').textContent = '변환을 실행하면 결과가 여기에 나옵니다.'; $('#rr-sch').innerHTML = ''; $('#rr-schcap').textContent = '변환을 실행하면 회로도가 여기에 나옵니다.'; $('#rr-schctl').hidden = true; $('#rx-text').value = ''; $('#rx-ver').textContent = ''; S.netText = ''; verSeq++;
     ['rr-z', 'rr-e', 'rv-p', 'rv-z'].forEach((id) => { const cv = $('#' + id); cv._cfg = null; const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); });
     $('#rf-log').hidden = true; status('rf-st', ''); status('rv-st', ''); status('rx-st', '');
   }
@@ -6827,7 +7105,7 @@
     if (!ft.passive.ok) W.unshift(['', '<b>수동성 검사를 통과하지 못했습니다.</b> 이 모델은 과도 해석에서 불안정할 수 있습니다. 대역을 좁히거나 “양수 R · L · C 만”으로 다시 실행하세요.']);
     if (!W.length) W.push(['ok', `<b>목표 안에 들어왔습니다.</b> 평균 오차 ${pct(ft.err.rms)} %, 수동성 통과.` + (ft.alt.pos && ft.alt.signed ? ` (${alt(ft.alt.pos, '양수만')} · ${alt(ft.alt.signed, '부호 허용')})` : '')]);
     warnList($('#rr-warn'), W);
-    drawZ(); drawErr(); renderTable();
+    drawZ(); drawErr(); renderSch(true); renderTable();
   }
   function drawZ() {
     const ft = S.fit, net = S.net; if (!ft) return;
@@ -6851,19 +7129,57 @@
     const x = Array.from(ft.fAll), y = Array.from(ft.err.ef, (v) => Math.max(v * 100, 1e-6)), tolP = S.fitOpt.tol * 100;
     P.draw($('#rr-e'), { series: [{ x, y, color: '--s2', width: 1.4, label: '오차' }], xLog: true, yLog: true, yMin: Math.min(1e-4, tolP / 100), yMax: Math.max(10, tolP * 10, Math.max.apply(null, y) * 2), xLabel: '주파수 (Hz)', yLabel: '오차 (%)', xUnit: 'Hz', yUnit: ' %', fmtX: (v) => P.eng(v), fmtY: (v) => P.trim(v, 2), hLines: [{ y: tolP, color: '--warn', label: '목표 ' + P.trim(tolP, 3) + ' %' }] });
   }
+  /* 변환한 회로의 회로도. 가지(포트 ─ 기준, 포트 ─ 포트)마다 묶음이 병렬로 달린다. 번호는 소자 목록의 줄 번호와 같다(같은 차례로 센다). */
+  function schGroups() {
+    const secs = S.fit.model.sections; let idx = 0;
+    return R.branchList(S.net.n).map((br) => ({
+      a: br[0], b: br[1], an: portName(br[0]), bn: br[1] < 0 ? 'REF' : portName(br[1]),
+      secs: secs.filter((s) => s.a === br[0] && s.b === br[1]).map((s) => ({ idx: ++idx, cls: R.secNeg(s) ? 'neg' : s.comp ? 'comp' : '', blocks: R.chainOf(s) })),
+    }));
+  }
+  function renderSch(fresh) {
+    const ft = S.fit, box = $('#rr-sch'); if (!ft) return;
+    const n = S.net.n, groups = schGroups(), all = !!gv('rr-schall'), sel = $('#rr-schbr'), secs = ft.model.sections;
+    let h, more;
+    if (n <= 2) { const r = F.model(groups, { fmt: figFmt, all }); h = r.svg; more = r.more; }
+    else {
+      if (fresh) {
+        sel.innerHTML = groups.map((g, k) => (g.secs.length ? `<option value="${k}">${g.an} ─ ${g.bn} · ${g.secs.length}묶음</option>` : '')).join('');
+        const lp = +gv('rv-lp') || 0, want = groups.findIndex((g) => g.a === lp && g.b < 0 && g.secs.length);
+        if (want >= 0) sel.value = String(want);
+      }
+      const k = groups[+sel.value] && sel.value !== '' ? +sel.value : groups.findIndex((g) => g.secs.length), r = F.branch(groups[k], { fmt: figFmt, all });
+      h = F.map(groups, Array.from({ length: n }, (_, i) => portName(i)), k).svg + r.svg; more = r.more;
+      S.schBr = k; if (!fresh) renderTable();
+    }
+    if (n <= 2) S.schBr = -1;
+    box.innerHTML = h; wideCheck(box);
+    $('#rr-schbrw').hidden = n <= 2; $('#rr-schallw').hidden = !(more || all); $('#rr-schctl').hidden = n <= 2 && !(more || all);
+    const leg = (cls) => `<svg class="sleg ${cls}" viewBox="0 0 26 8" aria-hidden="true"><path d="M1 4H25"/></svg>`;
+    $('#rr-schcap').innerHTML = (n <= 2
+      ? '포트(동그라미)에서 기준(REF)으로 내려가는 가지' + (n === 2 ? '와 두 포트를 잇는 가지가 있습니다' : '가 하나 있습니다') + '. '
+      : '위 그림은 가지 지도입니다 — 포트마다 기준(REF)으로 내려가는 가지와 포트끼리 잇는 가지가 있고, 상자 안의 숫자가 그 가지에 달린 묶음 수입니다. 상자를 누르거나 “그릴 가지”를 고르면 그 가지를 아래에 그립니다. ')
+      + '가지 하나에는 묶음 여러 개가 병렬로 달리고, 묶음 하나는 R · L · C 가 이어진 줄기 하나입니다. <b>#번호는 아래 소자 목록의 줄 번호</b>입니다.'
+      + (more ? ` 묶음이 많아 가지마다 앞쪽 몇 개만 그렸습니다(“외 N묶음”). “묶음 더 많이 그리기”를 켜면 가지마다 20개 안팎까지 그립니다.` : '')
+      + (secs.some((s) => R.secNeg(s)) ? ` ${leg('neg')} 점선은 음(−)의 묶음으로, 넷리스트에는 같은 동작을 하는 양수 R · C 와 전압 제어 전류원(G)으로 들어갑니다(그림의 값은 크기만 적었습니다).` : '')
+      + (secs.some((s) => s.comp) ? ` ${leg('comp')} 색이 다른 실선은 수동성을 맞추려고 덧붙인 메움 가지입니다.` : '')
+      + ' LTspice 줄여 쓰기 형식의 넷리스트에서는 R ─ L ─ C 직렬 줄기 하나가 캐패시터 한 줄(<code>Rser</code> · <code>Lser</code>)이 됩니다.';
+  }
   function renderTable() {
     const ft = S.fit, net = S.net, secs = ft.model.sections, MAXROW = 48;
     const brs = R.branchList(net.n), cnt = brs.map((br) => secs.filter((s) => s.a === br[0] && s.b === br[1]).length);
+    const only = net.n > 2 && S.schBr >= 0 ? S.schBr : -1;   // 포트가 3개 이상이면 회로도에서 고른 가지만 보여 준다(번호는 전체에서 센 그대로)
     const bname = (br) => portName(br[0]) + ' ─ ' + (br[1] < 0 ? 'REF' : portName(br[1]));
-    $('#rr-sum').innerHTML = brs.map((br, k) => (cnt[k] ? `<b>${bname(br)}</b> ${cnt[k]}묶음` : '')).filter(Boolean).join(' · ') + '. 한 줄이 가지 하나에 병렬로 달리는 묶음 하나입니다. 공진 주파수는 R ─ L ─ C 직렬 묶음의 1 ÷ (2π√(LC)) 입니다.';
-    let h = '<tr><th>가지</th><th>꼴</th><th>R</th><th>L</th><th>C</th><th>공진</th><th>비고</th></tr>', rows = 0;
-    brs.forEach((br) => secs.filter((s) => s.a === br[0] && s.b === br[1]).forEach((s) => {
-      if (++rows > MAXROW) return;
+    $('#rr-sum').innerHTML = brs.map((br, k) => (cnt[k] ? `<b>${bname(br)}</b> ${cnt[k]}묶음` : '')).filter(Boolean).join(' · ') + '. 한 줄이 가지 하나에 병렬로 달리는 묶음 하나입니다. 공진 주파수는 R ─ L ─ C 직렬 묶음의 1 ÷ (2π√(LC)) 입니다.' + (only >= 0 ? ` 포트가 3개 이상이라 목록에는 위 회로도에서 고른 가지(<b>${bname(brs[only])}</b>)만 보여 줍니다.` : '');
+    let h = '<tr><th>#</th><th>가지</th><th>꼴</th><th>R</th><th>L</th><th>C</th><th>공진</th><th>비고</th></tr>', rows = 0, shown = 0;
+    brs.forEach((br, k) => secs.filter((s) => s.a === br[0] && s.b === br[1]).forEach((s) => {
+      rows++; if (only >= 0 && k !== only) return;
+      if (++shown > MAXROW) return;
       const neg = R.secNeg(s), a = (v, u) => (v == null ? '–' : engU(Math.abs(v), u, 4));
       const f0 = s.type === 'RLC' || s.type === 'LCR' || s.type === 'CRL' ? engU(1 / (TWO_PI * Math.sqrt(Math.abs(s.L * s.C))), 'Hz', 3) : '–';
-      h += `<tr><td>${bname(br)}</td><td>${TYPE_KO[s.type]}</td><td>${a(s.R, 'Ω')}</td><td>${a(s.L, 'H')}</td><td>${a(s.C, 'F')}</td><td>${f0}</td><td>${neg ? '음(−) 묶음 · G 소스로 구현' : ''}${s.comp ? '수동성 메움 가지' : ''}</td></tr>`;
+      h += `<tr><td>${rows}</td><td>${bname(br)}</td><td>${TYPE_KO[s.type]}</td><td>${a(s.R, 'Ω')}</td><td>${a(s.L, 'H')}</td><td>${a(s.C, 'F')}</td><td>${f0}</td><td>${neg ? '음(−) 묶음 · G 소스로 구현' : ''}${s.comp ? '수동성 메움 가지' : ''}</td></tr>`;
     }));
-    if (rows > MAXROW) h += `<tr><td colspan="7">… 외 ${rows - MAXROW}묶음. 전체는 6단계의 넷리스트에 있습니다.</td></tr>`;
+    if (shown > MAXROW) h += `<tr><td colspan="8">… 외 ${shown - MAXROW}묶음. 전체는 6단계의 넷리스트에 있습니다.</td></tr>`;
     $('#rr-tab').innerHTML = h;
   }
 
@@ -7032,6 +7348,9 @@
     $('#f-s2rlc-d').addEventListener('submit', (e) => { e.preventDefault(); runDroop(); });
     $('#f-s2rlc-d').addEventListener('change', () => { syncDroopForm(); updateHint(); });
     $('#rr-ent').addEventListener('change', drawZ);
+    if (window.ResizeObserver) { const ro = new ResizeObserver((es) => es.forEach((e) => requestAnimationFrame(() => wideCheck(e.target)))); ['#rd-exsvg', '#rr-sch'].forEach((q) => ro.observe($(q))); }
+    ['rr-schbr', 'rr-schall'].forEach((id) => $('#' + id).addEventListener('change', () => renderSch(false)));
+    $('#rr-sch').addEventListener('click', (e) => { const b = e.target.closest ? e.target.closest('[data-br]') : null; if (b) { $('#rr-schbr').value = b.dataset.br; renderSch(false); } });
     ['rx-flavor', 'rx-name', 'rx-tb'].forEach((id) => $('#' + id).addEventListener('change', () => { renderExport(); saveForm(); }));
     $('#rx-copy').addEventListener('click', copyNet);
     $('#rx-save').addEventListener('click', saveNet);

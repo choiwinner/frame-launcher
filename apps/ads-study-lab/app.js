@@ -7456,6 +7456,14 @@
     if (e.key === 'F7' && current === 's2rlc' && window.S2RLC) { e.preventDefault(); window.S2RLC.run(); }
   });
   document.addEventListener('adslab:progress', () => { if (current === 'home') renderHome(); });
+  // 부록의 확인 문제: 고르면 맞음 · 틀림을 칠하고 해설을 편다
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest ? e.target.closest('.apquiz .opts button') : null; if (!b) return;
+    const q = b.closest('.q'); $$('.opts button', q).forEach((x) => { x.classList.remove('ok', 'no'); x.removeAttribute('aria-pressed'); });
+    b.classList.add(b.dataset.ok === '1' ? 'ok' : 'no'); b.setAttribute('aria-pressed', 'true');
+    if (b.dataset.ok !== '1') $('.opts button[data-ok="1"]', q).classList.add('ok');
+    $('.exp', q).hidden = false;
+  });
   window.addEventListener('hashchange', route);
 
   initRoad();

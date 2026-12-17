@@ -9,7 +9,7 @@
   --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
   --r: 6px;
   /* 메뉴 묶음마다 색 하나: 0 로드맵 · 1 이론 · 2 실습실 · 3 ADS · 4 점검 · 5 자료. --on-g 는 그 색 위의 글자, --val 은 회로도 위 소자 값 글자 */
-  --g0: #33443d; --g1: #1f5fbf; --g2: #0b6b55; --g3: #a8521a; --g4: #7a3e9d; --g5: #7a6410; --on-g: #ffffff;
+  --g0: #33443d; --g1: #1f5fbf; --g2: #0b6b55; --g3: #a8521a; --g4: #7a3e9d; --g5: #7a6410; --g6: #a2355a; --on-g: #ffffff;
   --val: #2c3a34;
   --g: var(--accent);
 }
@@ -20,7 +20,7 @@
     --accent: #39c59a; --on-accent: #06231b; --copper: #e39a5f;
     --warn: #ff7b6b; --ok: #54d08f;
     --s1: #6aa8ff; --s2: #ff9b5e; --s3: #4bd3aa; --s4: #d18ae8; --s5: #e3c257;
-    --g0: #c3d0c9; --g1: #7db2ff; --g2: #39c59a; --g3: #f0a468; --g4: #d59bf0; --g5: #e0c45c; --on-g: #08120f; --val: #c6d2cb;
+    --g0: #c3d0c9; --g1: #7db2ff; --g2: #39c59a; --g3: #f0a468; --g4: #d59bf0; --g5: #e0c45c; --g6: #f08fae; --on-g: #08120f; --val: #c6d2cb;
     color-scheme: dark;
   }
 }
@@ -30,7 +30,7 @@
   --accent: #39c59a; --on-accent: #06231b; --copper: #e39a5f;
   --warn: #ff7b6b; --ok: #54d08f;
   --s1: #6aa8ff; --s2: #ff9b5e; --s3: #4bd3aa; --s4: #d18ae8; --s5: #e3c257;
-    --g0: #c3d0c9; --g1: #7db2ff; --g2: #39c59a; --g3: #f0a468; --g4: #d59bf0; --g5: #e0c45c; --on-g: #08120f; --val: #c6d2cb;
+    --g0: #c3d0c9; --g1: #7db2ff; --g2: #39c59a; --g3: #f0a468; --g4: #d59bf0; --g5: #e0c45c; --g6: #f08fae; --on-g: #08120f; --val: #c6d2cb;
   color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -50,7 +50,8 @@ code { font: 0.88em var(--font-mono); background: var(--soft); padding: 1px 5px;
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* 묶음 색 --g: [data-g] 가 붙은 요소와 그 안쪽이 받는다. 화면 안의 바로가기(칩 · 버튼)는 가는 곳의 묶음 색을 받는다. */
 [data-g="start"] { --g: var(--g0); } [data-g="theory"] { --g: var(--g1); } [data-g="lab"] { --g: var(--g2); }
-[data-g="ads"] { --g: var(--g3); } [data-g="check"] { --g: var(--g4); } [data-g="refs"] { --g: var(--g5); }
+[data-g="ads"] { --g: var(--g3); } [data-g="check"] { --g: var(--g4); } [data-g="refs"] { --g: var(--g5); } [data-g="appx"] { --g: var(--g6); }
+a[href^="#ap-"] { --g: var(--g6); }
 a[href="#home"] { --g: var(--g0); }
 a[href="#si"], a[href="#sparam"], a[href="#xtalk"], a[href="#pi"], a[href="#emi"] { --g: var(--g1); }
 a[href^="#lab-"], a[href="#s2rlc"] { --g: var(--g2); }
@@ -648,6 +649,50 @@ svg.sfig { display: block; width: 100%; height: auto; flex: none; }
 .exfig { border-color: color-mix(in srgb, var(--g) 42%, var(--line)); }
 @media (max-width: 1080px) { .rtwo { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .rform { grid-template-columns: minmax(0, 1fr); } .runrow.rrun .run { flex: 1 1 100%; } }
+
+/* ---------- 부록(.apx): 메모리 반도체 공부에서 옮긴 글. tools/appendix.js 가 만든다 ---------- */
+.apx { --c1: var(--s1); --c2: var(--s3); --c3: var(--s2); --c4: var(--s4); --c5: var(--warn); --c6: var(--ok); --ag: var(--muted); }
+.apx sub, .apx sup { font-size: 0.74em; line-height: 0; }
+.lv { display: inline-block; font-size: 0.7rem; font-weight: 700; border-radius: 5px; padding: 1px 7px; margin-right: 8px; vertical-align: 0.2em; white-space: nowrap; }
+.lv.l1 { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--panel)); } .lv.l2 { color: var(--s1); background: color-mix(in srgb, var(--s1) 14%, var(--panel)); }
+.lv.l3 { color: var(--s2); background: color-mix(in srgb, var(--s2) 14%, var(--panel)); } .lv.l4 { color: var(--s4); background: color-mix(in srgb, var(--s4) 14%, var(--panel)); }
+.apx .goals { border: 1px solid color-mix(in srgb, var(--g) 42%, var(--line)); border-radius: var(--r); padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 0.92rem; }
+.apx .aplv { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; } .apx .aplv span:last-child { font-size: 0.78rem; color: var(--muted); }
+.apx .apth { font-size: 0.86rem; color: var(--muted); }
+.apx .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.apx .fact { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; background: var(--soft); min-width: 0; }
+.apx .fact b { font-size: 1.02rem; color: var(--g); line-height: 1.35; overflow-wrap: anywhere; } .apx .fact span { font-size: 0.84rem; font-weight: 600; } .apx .fact small { font-size: 0.76rem; color: var(--muted); }
+.apx .co { --k: var(--c1); border-left: 4px solid var(--k); background: color-mix(in srgb, var(--k) 8%, var(--panel)); border-radius: 0 10px 10px 0; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 0.93rem; }
+.apx .co-h { font-size: 0.76rem; font-weight: 800; color: var(--k); } .apx .co-h b { color: var(--ink); }
+.apx .co.analogy { --k: var(--c2); } .apx .co.warn { --k: var(--c5); } .apx .co.field { --k: var(--c3); } .apx .co.expert { --k: var(--c4); } .apx .co.ask { --k: var(--c6); }
+.apx .co.formula, .apx .co.ex, .apx .co.history { --k: var(--ag); background: var(--soft); }
+.apx .co.formula p { font-family: var(--font-mono); font-size: 0.88rem; overflow-wrap: anywhere; }
+.apx figure.dg { margin: 4px 0; } .apx .dgw { border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px; overflow-x: auto; background: var(--panel); }
+.apx .dgw svg { display: block; width: 100%; height: auto; min-width: 520px; margin: 0 auto; }
+.apx figcaption { font-size: 0.82rem; color: var(--muted); }
+.apx svg text { font-family: var(--font-sans); fill: var(--ink); font-size: 13px; }
+.apx svg .bt { font-weight: 700; } .apx svg .sub { font-weight: 400; font-size: 11.2px; fill: var(--muted); } .apx svg .ts { font-size: 11.2px; fill: var(--muted); } .apx svg .tb { font-weight: 700; } .apx svg .th { font-weight: 800; font-size: 15px; }
+.apx svg .lt { font-size: 11.2px; fill: var(--muted); } .apx svg .zt { font-size: 11.5px; font-weight: 700; fill: var(--muted); }
+.apx svg .lt, .apx svg .ts, .apx svg .t, .apx svg .tb { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+.apx svg .b { stroke-width: 1.4; fill: var(--soft); stroke: var(--ag); } .apx svg .b.w { fill: var(--panel); }
+.apx svg .b.c1 { fill: color-mix(in srgb, var(--c1) 15%, var(--panel)); stroke: var(--c1); } .apx svg .b.c2 { fill: color-mix(in srgb, var(--c2) 15%, var(--panel)); stroke: var(--c2); } .apx svg .b.c3 { fill: color-mix(in srgb, var(--c3) 15%, var(--panel)); stroke: var(--c3); }
+.apx svg .b.c4 { fill: color-mix(in srgb, var(--c4) 15%, var(--panel)); stroke: var(--c4); } .apx svg .b.c5 { fill: color-mix(in srgb, var(--c5) 15%, var(--panel)); stroke: var(--c5); } .apx svg .b.c6 { fill: color-mix(in srgb, var(--c6) 15%, var(--panel)); stroke: var(--c6); }
+.apx svg .zone { fill: none; stroke: var(--line); stroke-width: 1.3; stroke-dasharray: 6 4; }
+.apx svg .ln { fill: none; stroke: var(--muted); stroke-width: 1.5; } .apx svg .ln.dash { stroke-dasharray: 5 4; } .apx svg .ln.thick { stroke-width: 3; }
+.apx svg .ln.c1 { stroke: var(--c1); } .apx svg .ln.c2 { stroke: var(--c2); } .apx svg .ln.c3 { stroke: var(--c3); } .apx svg .ln.c4 { stroke: var(--c4); } .apx svg .ln.c5 { stroke: var(--c5); } .apx svg .ln.c6 { stroke: var(--c6); }
+.apx svg .grid { stroke: var(--line); stroke-width: 1; } .apx svg .ser { fill: none; stroke-width: 2.4; stroke: var(--c1); } .apx svg .dot { fill: var(--c1); stroke: var(--panel); stroke-width: 1.5; }
+.aplab { border: 1px dashed color-mix(in srgb, var(--g) 55%, var(--line)); border-radius: 10px; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 0.9rem; } .aplab p { flex: 1 1 240px; color: var(--muted); }
+.apsum, .aprefs, .apquiz { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.apsum { border-top: 4px solid var(--g); } .apsum h3, .aprefs h3, .apquiz h3 { padding-top: 0; color: var(--g); } .aprefs { font-size: 0.86rem; }
+.apquiz .q { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--line); } .apquiz .q:first-of-type { border-top: 0; padding-top: 0; }
+.apquiz .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; }
+.apquiz .opts button { font: inherit; font-size: 0.9rem; text-align: left; padding: 7px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; word-break: keep-all; overflow-wrap: anywhere; }
+.apquiz .opts button:hover { border-color: var(--g); }
+.apquiz .opts button.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--panel)); } .apquiz .opts button.no { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
+.apquiz .exp { font-size: 0.88rem; color: var(--muted); background: var(--soft); border-radius: 8px; padding: 8px 12px; }
+.appn { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.appn a { flex: 1 1 220px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 13px; text-decoration: none; color: var(--ink); font-weight: 600; font-size: 0.92rem; display: flex; flex-direction: column; } .appn a.nx { text-align: right; }
+.appn a small { color: var(--g); font-weight: 700; font-size: 0.74rem; } .appn a:hover { border-color: var(--g); }
 
 /* Frame Launcher 판: 외부 링크 대신 주소 복사 */
 .xref { color: var(--accent); text-decoration: underline dotted; text-underline-offset: 3px; cursor: copy; }

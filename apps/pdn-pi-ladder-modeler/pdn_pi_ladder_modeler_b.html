@@ -6,6 +6,7 @@
   <title>PDN 정밀 RLC 모델러 (선택지 B: Π형 다단 래더 모델 - L_plane & L_dut 분리형)</title>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0b1120;
       --card-bg: #151f32;
       --card-border: #26354a;
@@ -102,7 +103,73 @@
     .marker-table { width: 100%; border-collapse: collapse; font-size: 10.5px; margin-top: 4px; }
     .marker-table th, .marker-table td { padding: 4px 6px; border: 1px solid var(--card-border); text-align: left; }
     .marker-table th { background: rgba(255,255,255,0.03); color: var(--text-muted); }
+
+    /* 라이트 모드 테마 오버라이드 (고대비 가독성 보장) */
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f1f5f9;
+      --card-bg: #ffffff;
+      --card-border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --green: #15803d;
+      --red: #dc2626;
+      --yellow: #b45309;
+      --purple: #7e22ce;
+      --orange: #c2410c;
+      --teal: #0f766e;
+      --code-bg: #f8fafc;
+    }
+    :root[data-theme="light"] .card { box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); }
+    :root[data-theme="light"] .guide-box { background: #f0f9ff; border-color: #bae6fd; color: #334155; }
+    :root[data-theme="light"] .guide-box code { background: #e0f2fe; color: #0369a1; }
+    :root[data-theme="light"] .btn { color: #ffffff; }
+    :root[data-theme="light"] .tab-btn.active { color: #ffffff; }
+    :root[data-theme="light"] .warn-banner { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+    :root[data-theme="light"] .warn-banner.ok { background: #dcfce7; border-color: #16a34a; color: #166534; }
+    :root[data-theme="light"] .badge-unid { background: #fee2e2; border-color: #ef4444; color: #b91c1c; }
+    :root[data-theme="light"] .badge-fixed { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+    :root[data-theme="light"] .curve-box,
+    :root[data-theme="light"] details.bounds-panel { background: #f8fafc; }
+    :root[data-theme="light"] .curve-mode-btn.active { background: #e0f2fe; color: #0369a1; border-color: #0284c7; }
+    :root[data-theme="light"] .bounds-table th,
+    :root[data-theme="light"] .bounds-table td { border-bottom-color: #e2e8f0; }
+    :root[data-theme="light"] pre { color: #0f172a; background: #f8fafc; }
+    :root[data-theme="light"] .marker-table th { background: #f1f5f9; color: #334155; }
+    :root[data-theme="light"] .toast { background: #dcfce7; color: #15803d; }
+    :root[data-theme="light"] .toast.warn { background: #fef3c7; color: #b45309; }
+    :root[data-theme="light"] .toast.err { background: #fee2e2; color: #b91c1c; }
+    /* 회로 토폴로지 SVG 라이트 모드 색상 보정 */
+    :root[data-theme="light"] .svg-container svg line[stroke="#f8fafc"] { stroke: #1e293b; }
+    :root[data-theme="light"] .svg-container svg line[stroke="#94a3b8"] { stroke: #475569; }
+    :root[data-theme="light"] .svg-container svg rect[fill="#151f32"] { fill: #ffffff; }
+    :root[data-theme="light"] .svg-container svg text[fill="#4ade80"],
+    :root[data-theme="light"] .svg-container svg circle[fill="#4ade80"] { fill: #15803d; }
+    :root[data-theme="light"] .svg-container svg rect[stroke="#4ade80"] { stroke: #15803d; }
+    :root[data-theme="light"] .svg-container svg text[fill="#fbbf24"],
+    :root[data-theme="light"] .svg-container svg circle[fill="#fbbf24"] { fill: #b45309; }
+    :root[data-theme="light"] .svg-container svg rect[stroke="#fbbf24"] { stroke: #b45309; }
+    :root[data-theme="light"] .svg-container svg text[fill="#38bdf8"],
+    :root[data-theme="light"] .svg-container svg circle[fill="#38bdf8"] { fill: #0284c7; }
+    :root[data-theme="light"] .svg-container svg rect[stroke="#38bdf8"] { stroke: #0284c7; }
+    :root[data-theme="light"] .svg-container svg text[fill="#c084fc"],
+    :root[data-theme="light"] .svg-container svg circle[fill="#c084fc"] { fill: #7e22ce; }
+    :root[data-theme="light"] .svg-container svg rect[stroke="#c084fc"] { stroke: #7e22ce; }
+    :root[data-theme="light"] .svg-container svg text[fill="#fb923c"] { fill: #c2410c; }
+    :root[data-theme="light"] .svg-container svg rect[stroke="#fb923c"] { stroke: #c2410c; }
+    :root[data-theme="light"] .svg-container svg text[fill="#94a3b8"] { fill: #475569; }
   </style>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('frame_launcher_theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch (_e) {}
+    })();
+  </script>
 </head>
 <body>
 
@@ -113,6 +180,7 @@
       <p>보드 물리 토폴로지 반영: VRM ➔ 저주파 벌크 뱅크 ➔ Power Plane(L<sub>plane</sub>) ➔ 중·고주파 디캡 뱅크 1·2 ➔ 소켓/비아(L<sub>dut</sub>) ➔ DUT Die</p>
     </div>
     <div class="btn-row">
+      <button class="btn-sm" id="btn_theme_toggle" onclick="togglePdnTheme()" title="다크 / 라이트 모드 전환">☀️ 라이트</button>
       <button class="btn-sm" id="btn_reset_defaults" onclick="resetDefaults()">↺ 기본값 복원</button>
     </div>
   </header>
@@ -502,7 +570,7 @@
             </div>
             <div style="display:flex; gap:8px; align-items:center;">
               <input type="range" id="sim_isink_slider" min="0.1" max="25" step="0.1" value="10.0" style="flex:1; cursor:pointer;" oninput="syncIsink('slider')">
-              <input type="text" id="sim_isink_input" value="10.0" style="width:52px; background:var(--code-bg); border:1px solid var(--card-border); border-radius:4px; color:#fff; padding:2px 4px; font-size:11px; font-family:monospace; text-align:center;" oninput="syncIsink('input')">
+              <input type="text" id="sim_isink_input" value="10.0" style="width:52px; background:var(--code-bg); border:1px solid var(--card-border); border-radius:4px; color:var(--text); padding:2px 4px; font-size:11px; font-family:monospace; text-align:center;" oninput="syncIsink('input')">
             </div>
           </div>
         </div>
@@ -514,8 +582,8 @@
         <div style="display:flex; justify-content:space-between; font-size:10.5px; margin-top:5px; color:var(--text-muted);">
           <span id="plotHelpText">💡 Π형 래더 모델(L_plane, L_dut 분리형)의 마커 정합도를 확인합니다.</span>
           <div style="display:flex; gap:10px;" id="plotLegend">
-            <span style="color:#38bdf8;">― Π형 래더 모델 곡선</span>
-            <span style="color:#f87171;">● S-파라미터 측정 마커</span>
+            <span style="color:var(--accent);">― Π형 래더 모델 곡선</span>
+            <span style="color:var(--red);">● S-파라미터 측정 마커</span>
           </div>
         </div>
 
@@ -558,7 +626,7 @@
 </div>
 
 <script src="pdn_core.js"></script>
-<script src="pdn_multipower_ui.js"></script>
+<script src="pdn_multipower_ui.js?v=2"></script>
 <script>
 const {
   PARAM_ORDER_B, parseSmartValue, parseSmartValueDetailed,
@@ -744,17 +812,17 @@ function updatePlotHeader() {
       ? '💡 불러온 측정 곡선(주황 점선)과 Π형 래더 모델 곡선(하늘색 실선)의 전 대역 정합도를 비교합니다. (호버 시 실시간 오차 표시)'
       : '💡 Π형 래더 모델(L_plane, L_dut 분리형)의 수동 7점 마커 정합도를 확인합니다.';
     plotLegend.innerHTML = isCurve
-      ? `<span style="color:#38bdf8;">― Π형 래더 모델 곡선</span>
-         <span style="color:#fb923c;">┄ 측정 곡선 (Touchstone/CSV)</span>`
-      : `<span style="color:#38bdf8;">― Π형 래더 모델 곡선</span>
-         <span style="color:#f87171;">● 수동 입력 마커 (7점)</span>`;
+      ? `<span style="color:var(--accent);">― Π형 래더 모델 곡선</span>
+         <span style="color:var(--orange);">┄ 측정 곡선 (Touchstone/CSV)</span>`
+      : `<span style="color:var(--accent);">― Π형 래더 모델 곡선</span>
+         <span style="color:var(--red);">● 수동 입력 마커 (7점)</span>`;
   } else {
     const isink = parseFloat(document.getElementById('sim_isink_slider').value) || 10.0;
     const targetMv = P.R_total ? (isink * P.R_total * 1e3).toFixed(1) : '-';
     plotHelp.innerText = `💡 부하 스텝(${isink.toFixed(1)} A) 인가 시 L_dut–C_die 링잉 및 DC 목표(${targetMv} mV) 과도 응답을 확인합니다.`;
     plotLegend.innerHTML = `
-      <span style="color:#38bdf8;">― V_DUT Die 전압 (V)</span>
-      <span style="color:#4ade80;">― I_sink 부하 전류 (A)</span>`;
+      <span style="color:var(--accent);">― V_DUT Die 전압 (V)</span>
+      <span style="color:var(--green);">― I_sink 부하 전류 (A)</span>`;
   }
 }
 
@@ -942,11 +1010,11 @@ function applyFittedResult(params, bestP, targets, isink_dc, vdrop_mv, R_total, 
         const errPct = Math.abs((modelZ - pt.z) / Math.max(1e-15, pt.z)) * 100;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td style="font-weight:600; color:#cbd5e1;">${pt.name}</td>
+          <td style="font-weight:600; color:var(--text);">${pt.name}</td>
           <td><code>${formatFreq(pt.f)}</code></td>
-          <td style="color:#fb923c;">${formatOhm(pt.z)}</td>
-          <td style="color:#38bdf8;">${formatOhm(modelZ)}</td>
-          <td style="color:${absDb < 0.5 ? '#4ade80' : (absDb < 2.0 ? '#fbbf24' : '#f87171')}; font-weight:bold;">${errDb >= 0 ? '+' : ''}${errDb.toFixed(2)} dB (${errPct.toFixed(1)}%)</td>
+          <td style="color:var(--orange);">${formatOhm(pt.z)}</td>
+          <td style="color:var(--accent);">${formatOhm(modelZ)}</td>
+          <td style="color:${absDb < 0.5 ? 'var(--green)' : (absDb < 2.0 ? 'var(--yellow)' : 'var(--red)')}; font-weight:bold;">${errDb >= 0 ? '+' : ''}${errDb.toFixed(2)} dB (${errPct.toFixed(1)}%)</td>
         `;
         tableBody.appendChild(tr);
       });
@@ -959,11 +1027,11 @@ function applyFittedResult(params, bestP, targets, isink_dc, vdrop_mv, R_total, 
         let errPct = Math.abs((modelZ - tgt.z) / tgt.z) * 100;
         let tr = document.createElement('tr');
         tr.innerHTML = `
-          <td style="font-weight:600; color:#cbd5e1;">${tgt.name}</td>
+          <td style="font-weight:600; color:var(--text);">${tgt.name}</td>
           <td><code>${formatFreq(tgt.f)}</code></td>
-          <td style="color:#f87171;">${formatOhm(tgt.z)}</td>
-          <td style="color:#38bdf8;">${formatOhm(modelZ)}</td>
-          <td style="color:${errPct < 1 ? '#4ade80' : (errPct < 5 ? '#fbbf24' : '#f87171')}; font-weight:bold;">${errPct.toFixed(2)}%</td>
+          <td style="color:var(--red);">${formatOhm(tgt.z)}</td>
+          <td style="color:var(--accent);">${formatOhm(modelZ)}</td>
+          <td style="color:${errPct < 1 ? 'var(--green)' : (errPct < 5 ? 'var(--yellow)' : 'var(--red)')}; font-weight:bold;">${errPct.toFixed(2)}%</td>
         `;
         tableBody.appendChild(tr);
       });
@@ -1430,21 +1498,31 @@ function drawZPlot(ctx, W, H) {
     ];
   }
 
+  const isLight = document.documentElement.dataset.theme === 'light';
+  const colGrid = isLight ? '#cbd5e1' : '#26354a';
+  const colTick = isLight ? '#334155' : '#64748b';
+  const colRegLbl = isLight ? '#334155' : '#94a3b8';
+  const colBorder = isLight ? '#94a3b8' : '#475569';
+  const colAccent = isLight ? '#0284c7' : '#38bdf8';
+  const colOrange = isLight ? '#ea580c' : '#fb923c';
+  const colRed = isLight ? '#dc2626' : '#f87171';
+  const colGreen = isLight ? '#15803d' : '#4ade80';
+
   for (let reg of regions) {
     let x1 = Math.max(leftPad, getX(reg.start));
     let x2 = Math.min(leftPad + plotW, getX(reg.end));
     if (x2 - x1 < 4) continue;
     ctx.fillStyle = reg.col;
     ctx.fillRect(x1, topPad, x2 - x1, plotH);
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = colRegLbl;
     ctx.font = '8.5px sans-serif';
     ctx.fillText(reg.label, x1 + 2, topPad + 10);
   }
 
   // 주파수 축 눈금
-  ctx.strokeStyle = '#26354a';
+  ctx.strokeStyle = colGrid;
   ctx.lineWidth = 1;
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = colTick;
   ctx.font = '9px monospace';
 
   for (let exp = Math.floor(logF_min); exp <= Math.ceil(logF_max); exp++) {
@@ -1475,7 +1553,7 @@ function drawZPlot(ctx, W, H) {
     ctx.fillText(text, 6, y + 3);
   }
 
-  ctx.strokeStyle = '#475569';
+  ctx.strokeStyle = colBorder;
   ctx.strokeRect(leftPad, topPad, plotW, plotH);
 
   if (!P.evaluateZ) return;
@@ -1484,7 +1562,7 @@ function drawZPlot(ctx, W, H) {
   if (isCurveMode && P.fitBand) {
     const bx1 = Math.max(leftPad, getX(P.fitBand.fMin));
     const bx2 = Math.min(leftPad + plotW, getX(P.fitBand.fMax));
-    ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+    ctx.strokeStyle = isLight ? 'rgba(21, 128, 61, 0.65)' : 'rgba(74, 222, 128, 0.55)';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
@@ -1495,7 +1573,7 @@ function drawZPlot(ctx, W, H) {
   }
 
   // 1. Π형 래더 모델 곡선 (하늘색 실선)
-  ctx.strokeStyle = '#38bdf8';
+  ctx.strokeStyle = colAccent;
   ctx.lineWidth = 2.6;
   ctx.beginPath();
   let first = true;
@@ -1511,7 +1589,7 @@ function drawZPlot(ctx, W, H) {
   // 2. 불러온 측정 곡선 (선명한 주황 점선 — 모델 실선 위에 오버레이하여 완벽 정합 시에도 겹침 확인 가능)
   if (isCurveMode) {
     ctx.save();
-    ctx.strokeStyle = '#fb923c';
+    ctx.strokeStyle = colOrange;
     ctx.lineWidth = 2.1;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -1538,7 +1616,7 @@ function drawZPlot(ctx, W, H) {
       if (mouseState.inside && Math.hypot(mouseState.x - px, mouseState.y - py) < minDistance) {
         hoveredTarget = pt;
       }
-      ctx.fillStyle = '#f87171';
+      ctx.fillStyle = colRed;
       ctx.beginPath();
       ctx.arc(px, py, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -1555,7 +1633,7 @@ function drawZPlot(ctx, W, H) {
     let curModelY = getY(curModelZ);
     let curMeasZ = isCurveMode ? interpolateCurveMag(importedCurve.points, curF) : null;
 
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+    ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.45)' : 'rgba(148, 163, 184, 0.4)';
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
     ctx.moveTo(mouseState.x, topPad);
@@ -1565,21 +1643,21 @@ function drawZPlot(ctx, W, H) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = colAccent;
     ctx.beginPath();
     ctx.arc(mouseState.x, curModelY, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
     if (curMeasZ !== null && isFinite(curMeasZ)) {
       const curMeasY = getY(curMeasZ);
-      ctx.fillStyle = '#fb923c';
+      ctx.fillStyle = colOrange;
       ctx.beginPath();
       ctx.arc(mouseState.x, curMeasY, 4.0, 0, Math.PI * 2);
       ctx.fill();
     }
 
     let lines;
-    let borderCol = '#38bdf8';
+    let borderCol = colAccent;
     if (hoveredTarget) {
       lines = [
         `📌 ${hoveredTarget.name}`,
@@ -1588,7 +1666,7 @@ function drawZPlot(ctx, W, H) {
         `Π형 모델 계산값: ${formatOhm(P.evaluateZ(hoveredTarget.f))}`,
         `정합 오차율: ${(Math.abs(P.evaluateZ(hoveredTarget.f) - hoveredTarget.z) / hoveredTarget.z * 100).toFixed(2)}%`
       ];
-      borderCol = '#f87171';
+      borderCol = colRed;
     } else if (curMeasZ !== null && isFinite(curMeasZ)) {
       const errDb = 20 * Math.log10(Math.max(1e-15, curModelZ) / Math.max(1e-15, curMeasZ));
       const errPct = Math.abs((curModelZ - curMeasZ) / Math.max(1e-15, curMeasZ)) * 100;
@@ -1598,7 +1676,7 @@ function drawZPlot(ctx, W, H) {
         `Π형 모델 |Z|: ${formatOhm(curModelZ)}`,
         `정합 오차: ${errDb >= 0 ? '+' : ''}${errDb.toFixed(2)} dB (${errPct.toFixed(1)}%)`
       ];
-      borderCol = '#fb923c';
+      borderCol = colOrange;
     } else {
       lines = [
         `주파수 (f): ${formatFreq(curF)}`,
@@ -1612,6 +1690,13 @@ function drawZPlot(ctx, W, H) {
 function drawTransientPlot(ctx, W, H) {
   let sim = runTransientSimulation();
   if (!sim) return;
+
+  const isLight = document.documentElement.dataset.theme === 'light';
+  const colGrid = isLight ? '#cbd5e1' : '#26354a';
+  const colTick = isLight ? '#334155' : '#64748b';
+  const colBorder = isLight ? '#94a3b8' : '#475569';
+  const colAccent = isLight ? '#0284c7' : '#38bdf8';
+  const colGreen = isLight ? '#15803d' : '#4ade80';
 
   const leftPad = 50, rightPad = 48, topPad = 22, bottomPad = 28;
   const plotW = W - leftPad - rightPad;
@@ -1628,9 +1713,9 @@ function drawTransientPlot(ctx, W, H) {
   function getY_V(v) { return (topPad + plotH) - ((v - v_axis_min) / (v_axis_max - v_axis_min)) * plotH; }
   function getY_I(i) { return (topPad + plotH) - (i / i_axis_max) * (plotH * 0.45); }
 
-  ctx.strokeStyle = '#26354a';
+  ctx.strokeStyle = colGrid;
   ctx.lineWidth = 1;
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = colTick;
   ctx.font = '9px monospace';
 
   for (let i = 0; i <= 6; i++) {
@@ -1651,19 +1736,19 @@ function drawTransientPlot(ctx, W, H) {
     ctx.moveTo(leftPad, y);
     ctx.lineTo(leftPad + plotW, y);
     ctx.stroke();
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = colAccent;
     ctx.fillText(v_val.toFixed(3) + ' V', 8, y + 3);
   }
 
-  ctx.fillStyle = '#4ade80';
+  ctx.fillStyle = colGreen;
   ctx.fillText('0 A', leftPad + plotW + 6, topPad + plotH);
   ctx.fillText(Isink.toFixed(1) + ' A', leftPad + plotW + 6, getY_I(Isink) + 3);
 
-  ctx.strokeStyle = '#475569';
+  ctx.strokeStyle = colBorder;
   ctx.strokeRect(leftPad, topPad, plotW, plotH);
 
   // 1. 하단 부하 전류 (녹색)
-  ctx.strokeStyle = '#4ade80';
+  ctx.strokeStyle = colGreen;
   ctx.lineWidth = 1.8;
   ctx.beginPath();
   for (let idx = 0; idx < time.length; idx += 2) {
@@ -1675,7 +1760,7 @@ function drawTransientPlot(ctx, W, H) {
   ctx.stroke();
 
   // 2. DUT Die 전압 (하늘색 실선)
-  ctx.strokeStyle = '#38bdf8';
+  ctx.strokeStyle = colAccent;
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   for (let idx = 0; idx < time.length; idx += 2) {
@@ -1695,7 +1780,7 @@ function drawTransientPlot(ctx, W, H) {
     let curI = iSink[index];
     let curY_V = getY_V(curV);
 
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+    ctx.strokeStyle = isLight ? 'rgba(51, 65, 85, 0.45)' : 'rgba(148, 163, 184, 0.4)';
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
     ctx.moveTo(mouseState.x, topPad);
@@ -1705,7 +1790,7 @@ function drawTransientPlot(ctx, W, H) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = colAccent;
     ctx.beginPath();
     ctx.arc(mouseState.x, curY_V, 4.5, 0, Math.PI * 2);
     ctx.fill();
@@ -1716,11 +1801,12 @@ function drawTransientPlot(ctx, W, H) {
       `📉 V_DUT Die 전압: ${curV.toFixed(4)} V (드룹: ${droop_mv.toFixed(1)} mV)`,
       `🔌 부하 싱크 전류: ${curI.toFixed(2)} A`
     ];
-    renderTooltip(ctx, lines, '#38bdf8', leftPad, plotW, topPad);
+    renderTooltip(ctx, lines, colAccent, leftPad, plotW, topPad);
   }
 }
 
 function renderTooltip(ctx, lines, borderCol, leftPad, plotW, topPad) {
+  const isLight = document.documentElement.dataset.theme === 'light';
   ctx.font = '10px sans-serif';
   let maxW = 0;
   for (let l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);
@@ -1729,7 +1815,7 @@ function renderTooltip(ctx, lines, borderCol, leftPad, plotW, topPad) {
   if (tipX + tipW > leftPad + plotW) tipX = mouseState.x - tipW - 12;
   if (tipY < topPad) tipY = mouseState.y + 12;
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+  ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.96)' : 'rgba(15, 23, 42, 0.95)';
   ctx.strokeStyle = borderCol;
   ctx.lineWidth = 1.3;
   ctx.beginPath();
@@ -1739,10 +1825,46 @@ function renderTooltip(ctx, lines, borderCol, leftPad, plotW, topPad) {
   ctx.stroke();
 
   for (let i = 0; i < lines.length; i++) {
-    ctx.fillStyle = (i === 0) ? borderCol : '#f8fafc';
+    ctx.fillStyle = (i === 0) ? borderCol : (isLight ? '#0f172a' : '#f8fafc');
     ctx.fillText(lines[i], tipX + 8, tipY + 13 + i * 15);
   }
 }
+
+// 다크 / 라이트 테마 동기화 (런처 · PDN 허브 · 독립 탭 연동)
+const PDN_THEME_KEY = 'frame_launcher_theme';
+function applyPdnTheme(theme, persist = false) {
+  const resolved = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = resolved;
+  const btn = document.getElementById('btn_theme_toggle');
+  if (btn) btn.textContent = resolved === 'light' ? '🌙 다크' : '☀️ 라이트';
+  if (persist) {
+    try { localStorage.setItem(PDN_THEME_KEY, resolved); } catch (_e) {}
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'frame-launcher-theme', theme: resolved }, '*');
+      }
+    } catch (_e) {}
+  }
+  if (typeof drawPlot === 'function') drawPlot();
+  if (typeof mpCtrl !== 'undefined' && mpCtrl && typeof mpCtrl.refreshTheme === 'function') {
+    mpCtrl.refreshTheme();
+  }
+}
+function togglePdnTheme() {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  applyPdnTheme(next, true);
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === PDN_THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+    applyPdnTheme(e.newValue, false);
+  }
+});
+window.addEventListener('message', (e) => {
+  const msg = e && e.data;
+  if (msg && msg.type === 'frame-launcher-theme' && (msg.theme === 'light' || msg.theme === 'dark')) {
+    applyPdnTheme(msg.theme, false);
+  }
+});
 
 window.addEventListener('DOMContentLoaded', () => {
   initBoundsTable();
@@ -2120,6 +2242,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  applyPdnTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', false);
   calculateAll(false);
 });
 </script>

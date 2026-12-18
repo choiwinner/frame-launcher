@@ -4,7 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ADS Study Lab</title>
-<link rel="stylesheet" href="./style.css?v=651124e6d1">
+<link rel="stylesheet" href="./style.css?v=651124e6d1-2">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('frame_launcher_theme') === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  } catch (_e) {
+    document.documentElement.dataset.theme = 'dark';
+  }
+})();
+</script>
 </head>
 <body>
 <div class="app">
@@ -13,6 +23,7 @@
       <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="6" fill="var(--accent)"/><path d="M6 21h6l3-10 3 10h8" fill="none" stroke="var(--on-accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="6" cy="21" r="1.8" fill="var(--on-accent)"/><circle cx="26" cy="21" r="1.8" fill="var(--on-accent)"/></svg>
       <span class="bname">ADS Study Lab<small>SI · PI · EMI 독학 워크벤치</small></span>
     </a>
+    <button type="button" class="theme-switch-btn" id="btn-ads-theme" title="다크 / 라이트 모드 전환">☀️ 라이트 모드로 전환</button>
     <nav id="nav" aria-label="학습 메뉴">
       <!-- 좁은 화면에서는 묶음 이름이 탭이 되고, 고른 묶음의 화면들만 아래 줄에 나온다 -->
       <div class="gtabs" id="gtabs">
@@ -1005,6 +1016,42 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="./app.js?v=651124e6d1"></script>
+<script src="./app.js?v=651124e6d1-2"></script>
+<script>
+(function () {
+  var THEME_KEY = 'frame_launcher_theme';
+  var btn = document.getElementById('btn-ads-theme');
+  function applyTheme(theme, persist) {
+    var resolved = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = resolved;
+    if (btn) btn.textContent = resolved === 'light' ? '🌙 다크 모드로 전환' : '☀️ 라이트 모드로 전환';
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, resolved); } catch (_e) {}
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'frame-launcher-theme', theme: resolved }, '*');
+        }
+      } catch (_e) {}
+    }
+  }
+  applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', false);
+  if (btn) {
+    btn.addEventListener('click', function () {
+      applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true);
+    });
+  }
+  window.addEventListener('storage', function (e) {
+    if (e.key === THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+      applyTheme(e.newValue, false);
+    }
+  });
+  window.addEventListener('message', function (e) {
+    var msg = e && e.data;
+    if (msg && msg.type === 'frame-launcher-theme' && (msg.theme === 'light' || msg.theme === 'dark')) {
+      applyTheme(msg.theme, false);
+    }
+  });
+})();
+</script>
 </body>
 </html>

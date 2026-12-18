@@ -28,7 +28,19 @@ LAB_ZONES = (
     "캐비닛 #4",
 )
 
-LAB_LEVELS = ("", "1단", "2단", "3단", "4단")
+LAB_LEVELS = (
+    "",
+    "1단",
+    "2단",
+    "3단",
+    "4단",
+    "B1 - 상단",
+    "B1 - 중단",
+    "B1 - 하단",
+    "B2 - 상단",
+    "B2 - 중단",
+    "B2 - 하단",
+)
 
 
 class LoanRecord(BaseModel):
@@ -60,6 +72,8 @@ class ResourceItem(BaseModel):
     borrowed_in_qty: int = Field(0, ge=0)    # 대여 수량 (타팀에서 빌려온 수량)
     image: str = ""                          # apps/resource-manager/images/ 내 파일명
     note: str = ""
+    is_unused: bool = False                  # 미사용 자원 여부 (기본 목록에서 숨김)
+    order: int = 0                           # 표시 정렬 순서
     loans: list[LoanRecord] = Field(default_factory=list)
 
 
@@ -79,6 +93,7 @@ class ResourceItemCreate(BaseModel):
     borrowed_in_qty: int = Field(0, ge=0)
     image: str = ""
     note: str = ""
+    is_unused: bool = False
 
 
 class ResourceItemUpdate(BaseModel):
@@ -97,7 +112,14 @@ class ResourceItemUpdate(BaseModel):
     borrowed_in_qty: Optional[int] = Field(None, ge=0)
     image: Optional[str] = None
     note: Optional[str] = None
+    is_unused: Optional[bool] = None
+    order: Optional[int] = None
     loans: Optional[list[LoanRecord]] = None
+
+
+class ResourceReorderRequest(BaseModel):
+    """자원 표시 순서 일괄 변경 요청 (관리자 전용)"""
+    ordered_ids: list[str] = Field(..., min_length=1)
 
 
 class T5833SlotMount(BaseModel):

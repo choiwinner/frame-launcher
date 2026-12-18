@@ -6,6 +6,7 @@
 <title>Keysight ADS Z(2,2) 검증 데모 비디오 — sample_pdn_board.s2p</title>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #0b0f19;
     --panel: #131b2c;
     --panel-border: #25344f;
@@ -863,7 +864,75 @@
 
   .plot-box { position: relative; flex: 1; min-height: 0; width: 100%; }
   .plot-box canvas { width: 100%; height: 100%; display: block; border-radius: 5px; }
+
+  /* 라이트 모드 오버라이드 (시네마 데모 무대 영역은 선명한 영상 톤 유지, 외부 페이지·컨트롤·표 고대비 적용) */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f1f5f9;
+    --panel: #ffffff;
+    --panel-border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent: #0284c7;
+    --green: #15803d;
+    --yellow: #b45309;
+    --orange: #c2410c;
+    --red: #dc2626;
+    --purple: #7e22ce;
+    --code-bg: #f8fafc;
+  }
+  :root[data-theme="light"] .topbar h1 { color: #0f172a; }
+  :root[data-theme="light"] .pill { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+  :root[data-theme="light"] .pill.green { background: #dcfce7; border-color: #86efac; color: #15803d; }
+  :root[data-theme="light"] .pill.link { background: #ffffff; border-color: #cbd5e1; color: #1e293b; }
+  :root[data-theme="light"] .pill.link:hover { border-color: #0284c7; color: #0369a1; }
+  :root[data-theme="light"] .player-card { box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); }
+  /* 영상 무대 내부는 다크 시네마 토큰을 스코프 유지해 내부 그래픽/자막 가독성 보장 */
+  :root[data-theme="light"] .stage-wrap {
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --red: #f87171;
+    --purple: #c084fc;
+    --code-bg: #090e18;
+    --panel: #131b2c;
+    --panel-border: #25344f;
+    color: #e2e8f0;
+  }
+  :root[data-theme="light"] .controls-bar { background: #f8fafc; border-top-color: #cbd5e1; }
+  :root[data-theme="light"] .timeline-track { background: #cbd5e1; }
+  :root[data-theme="light"] .tick-mark { background: rgba(255, 255, 255, 0.9); }
+  :root[data-theme="light"] .cbtn { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
+  :root[data-theme="light"] .cbtn:hover { border-color: #0284c7; color: #0369a1; }
+  :root[data-theme="light"] .cbtn.primary { color: #ffffff; }
+  :root[data-theme="light"] .cbtn.active { border-color: #16a34a; color: #15803d; background: #dcfce7; }
+  :root[data-theme="light"] .speed-sel { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+  :root[data-theme="light"] .chap-card { background: #ffffff; border-color: #cbd5e1; }
+  :root[data-theme="light"] .chap-card.active { background: #e0f2fe; border-color: #0284c7; }
+  :root[data-theme="light"] .chap-card .c-title { color: #0f172a; }
+  :root[data-theme="light"] .companion { background: #ffffff; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05); }
+  :root[data-theme="light"] .comp-tab { background: #f8fafc; color: #334155; border-color: #cbd5e1; }
+  :root[data-theme="light"] .comp-tab.active { color: #0369a1; border-color: #0284c7; background: #e0f2fe; }
+  :root[data-theme="light"] .verify-table th { background: #f1f5f9; color: #334155; }
+  :root[data-theme="light"] .verify-table th,
+  :root[data-theme="light"] .verify-table td { border-bottom-color: #e2e8f0; color: #0f172a; }
+  :root[data-theme="light"] .companion .code-snippet { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+  :root[data-theme="light"] .companion .callout { background: #f0f9ff; color: #0f172a; }
+  :root[data-theme="light"] .companion .callout.warn { background: #fef3c7; color: #78350f; }
+  :root[data-theme="light"] .companion .callout.ok { background: #dcfce7; color: #14532d; }
 </style>
+<script>
+  (function () {
+    try {
+      if (localStorage.getItem('frame_launcher_theme') === 'light') {
+        document.documentElement.dataset.theme = 'light';
+      }
+    } catch (_e) {}
+  })();
+</script>
 </head>
 <body>
 <div class="shell">
@@ -874,6 +943,7 @@
       <div class="sub">구성: <b>해석 원리</b>(범용 벌크·디캡 1/2 SRF) → Model B 추출 → <b>식별 분석</b> → ADS <code>Z(2,2)</code> 검증 → <b>LTspice Droop</b> → <b>다포트(.s4p~.sNp) 멀티-파워 탭 모델링</b></div>
     </div>
     <div class="pill-row">
+      <button type="button" class="pill link" id="btnDemoTheme" title="다크 / 라이트 모드 전환">☀️ 라이트</button>
       <span class="pill green">● 실시간 PDNCore 연산</span>
       <span class="pill">오프라인 100% 폐쇄망</span>
       <a class="pill link" href="pdn_pi_ladder_modeler_b.html">📐 Model B 열기</a>
@@ -3457,6 +3527,40 @@ Zin_short_rlc = mag(1 / Y_mat(4,4))</pre>
     else if (e.code === 'ArrowRight') { e.preventDefault(); stepScene(1); }
     else if (e.code === 'ArrowLeft') { e.preventDefault(); stepScene(-1); }
     else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); restartDemo(); }
+  });
+
+  // 다크 / 라이트 테마 동기화
+  const DEMO_THEME_KEY = 'frame_launcher_theme';
+  const btnDemoTheme = document.getElementById('btnDemoTheme');
+  function applyDemoTheme(theme, persist) {
+    const resolved = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = resolved;
+    if (btnDemoTheme) btnDemoTheme.textContent = resolved === 'light' ? '🌙 다크' : '☀️ 라이트';
+    if (persist) {
+      try { localStorage.setItem(DEMO_THEME_KEY, resolved); } catch (_e) {}
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'frame-launcher-theme', theme: resolved }, '*');
+        }
+      } catch (_e) {}
+    }
+  }
+  applyDemoTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', false);
+  if (btnDemoTheme) {
+    btnDemoTheme.addEventListener('click', () => {
+      applyDemoTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true);
+    });
+  }
+  window.addEventListener('storage', (e) => {
+    if (e.key === DEMO_THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+      applyDemoTheme(e.newValue, false);
+    }
+  });
+  window.addEventListener('message', (e) => {
+    const msg = e && e.data;
+    if (msg && msg.type === 'frame-launcher-theme' && (msg.theme === 'light' || msg.theme === 'dark')) {
+      applyDemoTheme(msg.theme, false);
+    }
   });
 
   updatePlayUi();

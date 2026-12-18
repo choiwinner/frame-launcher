@@ -4,6 +4,7 @@
    ============================================ */
 
 :root {
+    color-scheme: dark;
     --bg-root: #090e1a;
     --bg-panel: #0f172a;
     --bg-card: rgba(17, 25, 40, 0.78);
@@ -626,6 +627,27 @@ body.mode-heatsink {
     box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
 }
 
+.theme-pill-btn {
+    padding: 8px 13px;
+    border-radius: 11px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-hud);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.theme-pill-btn:hover {
+    border-color: var(--accent-active);
+}
+
 /* --- 좌측 하단 고정 HUD 스택 (Rubber Socket 압축량 + 다이얼 게이지) --- */
 .viewport-bottom-left {
     position: absolute;
@@ -1132,4 +1154,266 @@ body.mode-heatsink {
     .legend-card {
         width: 248px;
     }
+}
+
+/* ============================================
+   라이트 모드 테마 오버라이드 (고대비 가독성 보장)
+   ============================================ */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg-root: #f1f5f9;
+    --bg-panel: #ffffff;
+    --bg-card: #ffffff;
+    --bg-hud: rgba(255, 255, 255, 0.94);
+    --bg-input: #ffffff;
+
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #475569;
+
+    --border-subtle: rgba(15, 23, 42, 0.12);
+    --border-medium: rgba(15, 23, 42, 0.22);
+
+    --accent-latch: #4f46e5;
+    --accent-latch-light: #6366f1;
+    --accent-heatsink: #9333ea;
+    --accent-heatsink-light: #a855f7;
+    --accent-active: #4f46e5;
+}
+
+:root[data-theme="light"] .control-panel {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    border-right-color: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .mode-switcher {
+    background: #f1f5f9;
+    border-color: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .mode-btn:hover {
+    background: rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme="light"] #btn-latch.active {
+    background: #e0e7ff;
+    border-color: #6366f1;
+    color: #312e81;
+    box-shadow: 0 2px 10px rgba(79, 70, 229, 0.16);
+}
+
+:root[data-theme="light"] #btn-heatsink.active {
+    background: #f3e8ff;
+    border-color: #9333ea;
+    color: #581c87;
+    box-shadow: 0 2px 10px rgba(147, 51, 234, 0.16);
+}
+
+:root[data-theme="light"] .section {
+    background: #ffffff;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+:root[data-theme="light"] .section-header {
+    border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .section-badge,
+:root[data-theme="light"] .param-code {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+:root[data-theme="light"] .recipe-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="light"] .input-group {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .input-label {
+    color: #1e293b;
+}
+
+:root[data-theme="light"] .input-slider {
+    background: linear-gradient(
+        to right,
+        var(--accent-active) 0%,
+        var(--accent-active) var(--progress, 50%),
+        rgba(15, 23, 42, 0.14) var(--progress, 50%),
+        rgba(15, 23, 42, 0.14) 100%
+    );
+}
+
+:root[data-theme="light"] .status-banner.status-pass {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #15803d;
+}
+:root[data-theme="light"] .status-banner.status-cond {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #b45309;
+}
+:root[data-theme="light"] .status-banner.status-fail {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+:root[data-theme="light"] .status-banner.status-nocontact {
+    background: #ffedd5;
+    border-color: #fdba74;
+    color: #c2410c;
+}
+
+:root[data-theme="light"] .metric-card,
+:root[data-theme="light"] .compression-box {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .metric-card.metric-accent {
+    background: #eef2ff;
+    border-color: #a5b4fc;
+}
+
+:root[data-theme="light"] .compression-value {
+    color: #b45309;
+}
+
+:root[data-theme="light"] .compression-bar,
+:root[data-theme="light"] .comp-hud-bar {
+    background: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .alert-box.alert-crushed,
+:root[data-theme="light"] .comp-hud-alert.alert-crushed {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+:root[data-theme="light"] .alert-box.alert-gap,
+:root[data-theme="light"] .comp-hud-alert.alert-gap {
+    background: #ffedd5;
+    border-color: #fdba74;
+    color: #c2410c;
+}
+
+:root[data-theme="light"] .canvas-panel {
+    background: radial-gradient(ellipse 75% 65% at 50% 45%, #f8fafc 0%, #eef2f7 75%, #e2e8f0 100%);
+}
+
+:root[data-theme="light"] .seg-group,
+:root[data-theme="light"] .theme-pill-btn {
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09);
+}
+
+:root[data-theme="light"] .seg-btn:hover {
+    background: rgba(15, 23, 42, 0.07);
+}
+
+:root[data-theme="light"] .compression-hud,
+:root[data-theme="light"] .dial-gauge-hud,
+:root[data-theme="light"] .legend-card {
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .comp-hud-label {
+    color: #334155;
+}
+
+:root[data-theme="light"] .compression-hud.status-pass .comp-hud-badge {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #15803d;
+}
+:root[data-theme="light"] .compression-hud.status-cond .comp-hud-badge {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #b45309;
+}
+:root[data-theme="light"] .compression-hud.status-fail .comp-hud-badge {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+:root[data-theme="light"] .compression-hud.status-nocontact .comp-hud-badge {
+    background: #ffedd5;
+    border-color: #fdba74;
+    color: #c2410c;
+}
+
+:root[data-theme="light"] .comp-hud-val {
+    color: #b45309;
+}
+:root[data-theme="light"] .compression-hud.status-pass .comp-hud-val {
+    color: #15803d;
+}
+:root[data-theme="light"] .compression-hud.status-fail .comp-hud-val {
+    color: #dc2626;
+}
+:root[data-theme="light"] .compression-hud.status-nocontact .comp-hud-val {
+    color: #c2410c;
+}
+
+:root[data-theme="light"] .dial-ring-bg {
+    stroke: rgba(15, 23, 42, 0.14);
+}
+:root[data-theme="light"] .dial-face {
+    fill: #f8fafc;
+    stroke: rgba(79, 70, 229, 0.38);
+}
+:root[data-theme="light"] .dial-tick {
+    stroke: #94a3b8;
+}
+:root[data-theme="light"] .dial-tick-major {
+    stroke: #1e293b;
+}
+:root[data-theme="light"] .dial-center-cap {
+    fill: #1e293b;
+    stroke: #ffffff;
+}
+:root[data-theme="light"] .dial-readout-val {
+    color: #0f172a;
+}
+:root[data-theme="light"] .dial-readout-sub {
+    color: #0369a1;
+}
+
+:root[data-theme="light"] .legend-header {
+    background: #f8fafc;
+}
+:root[data-theme="light"] .legend-toggle {
+    background: #ffffff;
+    color: #334155;
+}
+:root[data-theme="light"] .legend-swatch {
+    border-color: rgba(15, 23, 42, 0.22);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+:root[data-theme="light"] .legend-formula {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #92400e;
+}
+
+:root[data-theme="light"] .dim-chip {
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+}
+:root[data-theme="light"] .dim-chip-warn {
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+:root[data-theme="light"] .dim-chip-gap {
+    border-color: #fdba74;
+    color: #c2410c;
+}
+
+:root[data-theme="light"] .viewport-hint {
+    background: rgba(255, 255, 255, 0.9);
+    border-color: rgba(15, 23, 42, 0.14);
+    color: #334155;
 }

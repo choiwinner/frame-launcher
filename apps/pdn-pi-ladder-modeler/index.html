@@ -6,6 +6,7 @@
     <title>PDN RLC 등가 모델러</title>
     <style>
         :root {
+            color-scheme: dark;
             --bg-bar: #0b1120;
             --bg-frame: #0f172a;
             --border: rgba(148, 163, 184, 0.16);
@@ -13,6 +14,17 @@
             --text-secondary: #94a3b8;
             --accent: #38bdf8;
             --accent-bg: rgba(56, 189, 248, 0.16);
+        }
+
+        :root[data-theme="light"] {
+            color-scheme: light;
+            --bg-bar: #ffffff;
+            --bg-frame: #f4f7fb;
+            --border: rgba(15, 23, 42, 0.12);
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --accent: #0284c7;
+            --accent-bg: #e0f2fe;
         }
 
         * {
@@ -152,12 +164,50 @@
             display: none;
         }
 
+        :root[data-theme="light"] .hub-tab:hover {
+            background: rgba(15, 23, 42, 0.06);
+        }
+
+        :root[data-theme="light"] .hub-tab.active {
+            border-color: #7dd3fc;
+            color: #0369a1;
+        }
+
+        :root[data-theme="light"] .tab-badge {
+            background: #bae6fd;
+            color: #0369a1;
+        }
+
+        :root[data-theme="light"] .hub-hint {
+            color: #475569;
+        }
+
+        :root[data-theme="light"] .hub-open-btn {
+            background: #f8fafc;
+            border-color: rgba(15, 23, 42, 0.16);
+            color: #1e293b;
+        }
+
+        :root[data-theme="light"] .hub-open-btn:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
         @media (max-width: 780px) {
             .hub-hint {
                 display: none;
             }
         }
     </style>
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('frame_launcher_theme') === 'light') {
+                    document.documentElement.dataset.theme = 'light';
+                }
+            } catch (_e) {}
+        })();
+    </script>
 </head>
 <body>
     <div class="hub-layout">
@@ -175,6 +225,9 @@
             </nav>
             <div class="hub-actions">
                 <span class="hub-hint">다포트(.s4p~.sNp) 멀티-파워 자동 인식 · 파일 첨부 불가 시 [메모장 텍스트 붙여넣기] 사용</span>
+                <button type="button" class="hub-open-btn" id="btn-theme-toggle" title="다크 / 라이트 모드 전환">
+                    ☀️ 라이트
+                </button>
                 <button type="button" class="hub-open-btn" id="btn-open-current" title="현재 탭을 새 창으로 열기">
                     ↗ 현재 탭 새 창
                 </button>
@@ -208,13 +261,77 @@
 
     <script>
         (function () {
+            const THEME_STORAGE_KEY = 'frame_launcher_theme';
             const tabs = Array.from(document.querySelectorAll('.hub-tab'));
+            const themeBtn = document.getElementById('btn-theme-toggle');
             const frameMap = {
                 'model-b': document.getElementById('frame-model-b'),
                 'model-a': document.getElementById('frame-model-a'),
                 'demo': document.getElementById('frame-demo')
             };
             let activeTab = 'model-b';
+            let currentTheme = 'dark';
+            try {
+                if (localStorage.getItem(THEME_STORAGE_KEY) === 'light') currentTheme = 'light';
+            } catch (_e) {}
+
+            function syncThemeToChildren() {
+                Object.values(frameMap).forEach((iframe) => {
+                    try {
+                        if (iframe && iframe.getAttribute('src') && iframe.contentWindow) {
+                            iframe.contentWindow.postMessage({
+                                type: 'frame-launcher-theme',
+                                theme: currentTheme
+                            }, '*');
+                        }
+                    } catch (_e) {}
+                });
+            }
+
+            function applyTheme(theme, persist, notifyParent) {
+                currentTheme = theme === 'light' ? 'light' : 'dark';
+                document.documentElement.dataset.theme = currentTheme;
+                if (themeBtn) {
+                    themeBtn.textContent = currentTheme === 'light' ? '🌙 다크' : '☀️ 라이트';
+                }
+                if (persist) {
+                    try { localStorage.setItem(THEME_STORAGE_KEY, currentTheme); } catch (_e) {}
+                }
+                if (notifyParent && window.parent && window.parent !== window) {
+                    try {
+                        window.parent.postMessage({ type: 'frame-launcher-theme', theme: currentTheme }, '*');
+                    } catch (_e) {}
+                }
+                syncThemeToChildren();
+            }
+
+            applyTheme(currentTheme, false, false);
+
+            if (themeBtn) {
+                themeBtn.addEventListener('click', () => {
+                    applyTheme(currentTheme === 'light' ? 'dark' : 'light', true, true);
+                });
+            }
+
+            Object.values(frameMap).forEach((iframe) => {
+                if (!iframe) return;
+                iframe.addEventListener('load', () => {
+                    try {
+                        if (iframe.contentWindow) {
+                            iframe.contentWindow.postMessage({
+                                type: 'frame-launcher-theme',
+                                theme: currentTheme
+                            }, '*');
+                        }
+                    } catch (_e) {}
+                });
+            });
+
+            window.addEventListener('storage', (e) => {
+                if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+                    applyTheme(e.newValue, false, false);
+                }
+            });
 
             function switchTab(tabKey) {
                 if (!frameMap[tabKey]) return;
@@ -250,10 +367,20 @@
                 }
             });
 
-            // 모델 B <-> 모델 A 간 다포트 Touchstone 파일 및 파워별 IR Drop/매핑 상태 중계
+            // 모델 B <-> 모델 A 메시지 및 테마 동기화 중계
             window.addEventListener('message', (e) => {
                 const msg = e && e.data;
-                if (!msg || msg.type !== 'pdn-transfer-multipower' || !msg.targetTab || !msg.payload) return;
+                if (!msg) return;
+                if (msg.type === 'frame-launcher-theme' && (msg.theme === 'light' || msg.theme === 'dark')) {
+                    const fromChild = Object.values(frameMap).some((f) => f && f.contentWindow === e.source);
+                    if (msg.theme !== currentTheme) {
+                        applyTheme(msg.theme, fromChild, fromChild);
+                    } else if (!fromChild) {
+                        syncThemeToChildren();
+                    }
+                    return;
+                }
+                if (msg.type !== 'pdn-transfer-multipower' || !msg.targetTab || !msg.payload) return;
                 const targetFrame = frameMap[msg.targetTab];
                 if (!targetFrame) return;
                 const wasUnloaded = !targetFrame.getAttribute('src');

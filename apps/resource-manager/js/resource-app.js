@@ -7,6 +7,30 @@
 
 const API_BASE = '/api/resources';
 const TOKEN_STORAGE_KEY = 'resource_manager_admin_token';
+const THEME_STORAGE_KEY = 'frame_launcher_theme';
+
+const SHELF_LEVEL_OPTIONS = [
+    { value: '', label: '미지정' },
+    { value: '1단', label: '1단 (하단)' },
+    { value: '2단', label: '2단' },
+    { value: '3단', label: '3단' },
+    { value: '4단', label: '4단 (상단)' }
+];
+
+const CABINET_LEVEL_OPTIONS = [
+    { value: '', label: '미지정' },
+    { value: 'B1 - 상단', label: 'B1 (상단) - 상단' },
+    { value: 'B1 - 중단', label: 'B1 (상단) - 중단' },
+    { value: 'B1 - 하단', label: 'B1 (상단) - 하단' },
+    { value: 'B2 - 상단', label: 'B2 (하단) - 상단' },
+    { value: 'B2 - 중단', label: 'B2 (하단) - 중단' },
+    { value: 'B2 - 하단', label: 'B2 (하단) - 하단' }
+];
+
+const CABINET_LEVEL_ORDER = {
+    'B1 - 상단': 1, 'B1 - 중단': 2, 'B1 - 하단': 3,
+    'B2 - 상단': 4, 'B2 - 중단': 5, 'B2 - 하단': 6
+};
 
 const CATEGORY_ICONS = {
     'Board': '🟩',
@@ -30,8 +54,17 @@ class ResourceManagerApp {
         this.locationFilter = 'all';
         this.labZoneFilter = 'all';
         this.searchQuery = '';
+        this.showUnused = false;
         this.selectedItemId = null;
         this.selectedSectorId = 'R1-L';
+
+        // 관리자 전용: 다중 선택 및 드래그 앤 드롭 순서 변경 상태
+        this.checkedIds = new Set();
+        this.draggingIds = [];
+        this.isReordering = false;
+
+        // 테마 상태
+        this.theme = this._readSavedTheme();
 
         // 현재 편집 중인 모달의 대여 이력 임시 배열
         this.editingLoans = [];
@@ -43,28 +76,54 @@ class ResourceManagerApp {
     }
 
     async init() {
+        this.applyTheme(this.theme, false);
         this.bindEvents();
         this.setAdminState(false, '');
         await this.loadState();
         await this.initDigitalTwin();
     }
 
+    _readSavedTheme() {
+        try {
+            return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
+        } catch {
+            return 'dark';
+        }
+    }
+
+    applyTheme(theme, persist = true) {
+        this.theme = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = this.theme;
+        const btn = document.getElementById('btn-theme-toggle');
+        if (btn) {
+            btn.textContent = this.theme === 'light' ? '🌙 다크' : '☀️ 라이트';
+        }
+        if (this.twin && typeof this.twin.setTheme === 'function') {
+            this.twin.setTheme(this.theme);
+        }
+        if (persist) {
+            try { localStorage.setItem(THEME_STORAGE_KEY, this.theme); } catch { /* 무시 */ }
+            try { window.parent?.postMessage({ type: 'frame-launcher-theme', theme: this.theme }, '*'); } catch { /* 무시 */ }
+        }
+    }
+
     async initDigitalTwin() {
         const container = document.getElementById('twin-container');
         try {
-            const { DigitalTwinRenderer } = await import('./three-renderer.js?v=6');
+            const { DigitalTwinRenderer } = await import('./three-renderer.js?v=7');
             this.twin = new DigitalTwinRenderer(container, {
                 onSelectBuilding: (targetView) => this.switchTwinView(targetView),
                 onSelectLabZone: (zoneName) => this.handleSelectLabZoneFrom3D(zoneName),
                 onSelectSector: (sectorId) => this.handleSelectSectorFrom3D(sectorId)
             });
+            this.twin.setTheme(this.theme);
             if (this.state) {
-                this.twin.updateData(this.state);
+                this.twin.updateData(this.state, { showUnused: this.showUnused });
             }
         } catch (err) {
             console.warn('3D 디지털 트윈 초기화 실패:', err);
             const fallback = document.createElement('div');
-            fallback.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:0.9rem;';
+            fallback.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:0.9rem;';
             fallback.textContent = 'WebGL 3D 뷰를 초기화할 수 없어 현황판 테이블 모드로 동작합니다.';
             container.appendChild(fallback);
         }
@@ -114,11 +173,19 @@ class ResourceManagerApp {
         const syncBar = document.getElementById('shop-sync-bar');
         if (syncBar) syncBar.hidden = !isAdmin;
 
-        // 관리자 잠금 시 열려 있던 편집 전용 모달 닫기
+        // 관리자 전용 순서/선택 열 제어
+        const thSelect = document.getElementById('th-select');
+        const thOrder = document.getElementById('th-order');
+        if (thSelect) thSelect.hidden = !isAdmin;
+        if (thOrder) thOrder.hidden = !isAdmin;
+
+        // 관리자 잠금 시 열려 있던 편집 전용 모달 및 선택 초기화
         if (!isAdmin) {
+            this.checkedIds.clear();
             const shopModal = document.getElementById('shop-modal');
             if (shopModal) shopModal.hidden = true;
         }
+        this.updateBulkOrderBar();
 
         if (this.state) {
             this.renderTable();
@@ -140,6 +207,20 @@ class ResourceManagerApp {
     // =====================================================
     bindEvents() {
         // 상단 액션
+        document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+            this.applyTheme(this.theme === 'light' ? 'dark' : 'light', true);
+        });
+        window.addEventListener('storage', (e) => {
+            if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+                this.applyTheme(e.newValue, false);
+            }
+        });
+        window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'frame-launcher-theme') {
+                this.applyTheme(e.data.theme, false);
+            }
+        });
+
         document.getElementById('btn-open-manual').addEventListener('click', () => {
             document.getElementById('manual-modal').hidden = false;
         });
@@ -238,6 +319,39 @@ class ResourceManagerApp {
             this.renderTable();
         });
 
+        // 미사용 자원 보기 토글
+        document.getElementById('btn-toggle-unused').addEventListener('click', () => {
+            this.showUnused = !this.showUnused;
+            this.renderAll();
+        });
+
+        // Lab실 구역 변경 시 단/칸 옵션 자동 전환 (선반: 1~4단 / 캐비닛: B1·B2 상·중·하)
+        document.getElementById('item-lab-zone').addEventListener('change', (e) => {
+            this.populateLabLevelOptions(e.target.value, '');
+        });
+
+        // 관리자 전용: 전체 선택 & 다중 순서 일괄 이동 버튼
+        document.getElementById('check-all-items').addEventListener('change', (e) => {
+            if (!this.isAdmin) return;
+            const visible = this.getFilteredItems();
+            if (e.target.checked) {
+                visible.forEach((it) => this.checkedIds.add(it.id));
+            } else {
+                visible.forEach((it) => this.checkedIds.delete(it.id));
+            }
+            this.renderTable();
+            this.updateBulkOrderBar();
+        });
+        document.getElementById('btn-bulk-top').addEventListener('click', () => this.moveSelectedItems('top'));
+        document.getElementById('btn-bulk-up').addEventListener('click', () => this.moveSelectedItems('up'));
+        document.getElementById('btn-bulk-down').addEventListener('click', () => this.moveSelectedItems('down'));
+        document.getElementById('btn-bulk-bottom').addEventListener('click', () => this.moveSelectedItems('bottom'));
+        document.getElementById('btn-bulk-clear').addEventListener('click', () => {
+            this.checkedIds.clear();
+            this.renderTable();
+            this.updateBulkOrderBar();
+        });
+
         // 모달 닫기 공통
         document.querySelectorAll('[data-close-modal]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -278,18 +392,35 @@ class ResourceManagerApp {
     renderAll() {
         if (!this.state) return;
         this.renderKpis();
+        this.renderUnusedToggleButton();
         this.renderCategoryTabs();
         this.renderTable();
+        this.updateBulkOrderBar();
         if (this.twin) {
-            this.twin.updateData(this.state);
+            this.twin.updateData(this.state, { showUnused: this.showUnused });
         }
+    }
+
+    renderUnusedToggleButton() {
+        const btn = document.getElementById('btn-toggle-unused');
+        if (!btn || !this.state) return;
+        const unusedCount = this.state.summary?.unused_item_count ??
+            (this.state.items || []).filter((i) => i.is_unused).length;
+        btn.classList.toggle('btn-toggle-active', this.showUnused);
+        btn.textContent = this.showUnused
+            ? `👁️ 미사용 자원 숨기기 (${unusedCount})`
+            : `👁️ 미사용 자원 보기 (${unusedCount})`;
     }
 
     renderKpis() {
         const s = this.state.summary;
         const shop = this.state.shop_stats;
+        const activeCount = s.active_item_count ?? s.item_count;
+        const unusedCount = s.unused_item_count ?? 0;
         document.getElementById('kpi-total').textContent = `${s.total_qty}`;
-        document.getElementById('kpi-item-count').textContent = `등록 ${s.item_count}종`;
+        document.getElementById('kpi-item-count').textContent = unusedCount > 0
+            ? `사용 중 ${activeCount}종 · 미사용 ${unusedCount}종`
+            : `등록 ${activeCount}종`;
         document.getElementById('kpi-lab').textContent = `${s.lab_qty}`;
         document.getElementById('kpi-shop').textContent = `${s.shop_qty}`;
         document.getElementById('kpi-t5833-slots').textContent =
@@ -300,7 +431,8 @@ class ResourceManagerApp {
 
     renderCategoryTabs() {
         const container = document.getElementById('category-tabs');
-        const items = this.state.items || [];
+        const allItems = this.state.items || [];
+        const items = this.showUnused ? allItems : allItems.filter((i) => !i.is_unused);
         const cats = ['all', ...(this.state.categories || [])];
 
         container.innerHTML = cats.map((cat) => {
@@ -322,6 +454,7 @@ class ResourceManagerApp {
     getFilteredItems() {
         const items = this.state?.items || [];
         return items.filter((it) => {
+            if (!this.showUnused && it.is_unused) return false;
             if (this.activeCategory !== 'all' && it.category !== this.activeCategory) return false;
             if (this.locationFilter === 'lab' && it.lab_qty <= 0) return false;
             if (this.locationFilter === 'shop' && it.shop_qty <= 0 && it.mounted_in_t5833 <= 0) return false;
@@ -343,13 +476,21 @@ class ResourceManagerApp {
     renderTable() {
         const tbody = document.getElementById('resource-tbody');
         const list = this.getFilteredItems();
+        const colSpan = this.isAdmin ? 12 : 10;
+
+        // 전체 선택 체크박스 상태 동기화
+        const checkAll = document.getElementById('check-all-items');
+        if (checkAll) {
+            checkAll.checked = this.isAdmin && list.length > 0 && list.every((it) => this.checkedIds.has(it.id));
+            checkAll.indeterminate = this.isAdmin && !checkAll.checked && list.some((it) => this.checkedIds.has(it.id));
+        }
 
         if (!list.length) {
-            tbody.innerHTML = `<tr><td colspan="10" class="empty-cell">조건에 해당하는 자원 항목이 없습니다.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${colSpan}" class="empty-cell">조건에 해당하는 자원 항목이 없습니다.</td></tr>`;
             return;
         }
 
-        tbody.innerHTML = list.map((it) => {
+        tbody.innerHTML = list.map((it, idx) => {
             const icon = CATEGORY_ICONS[it.category] || '📦';
             const thumb = it.resolved_image
                 ? `<img src="${escapeHtml(it.resolved_image)}" alt="${escapeHtml(it.name)}" loading="lazy">`
@@ -361,9 +502,11 @@ class ResourceManagerApp {
                     ? '<span class="pill pill-128">128Para</span>'
                     : (it.para_type ? `<span class="pill pill-para-other">${escapeHtml(it.para_type)}</span>` : ''));
 
+            const unusedChip = it.is_unused ? '<span class="pill pill-unused">미사용</span>' : '';
+
             const zoneText = it.lab_zone
                 ? `<span class="pill pill-zone">${escapeHtml(it.lab_zone)}${it.lab_level ? ' · ' + escapeHtml(it.lab_level) : ''}</span>`
-                : '<span style="color:#64748b;font-size:0.76rem;">미지정</span>';
+                : '<span class="text-muted-sm">미지정</span>';
 
             const mountedBadge = it.mounted_in_t5833 > 0
                 ? `<span class="pill pill-mounted" title="T5833 설비 장착 수량">T5833 ${it.mounted_in_t5833}</span>`
@@ -374,11 +517,30 @@ class ResourceManagerApp {
                 : `<span class="pill pill-warn" title="(Lab+Shop+반출) - (보유+대여)">차이 ${it.qty_diff > 0 ? '+' : ''}${it.qty_diff}</span>`;
 
             const metaParts = [it.manufacturer, it.spec].filter(Boolean).join(' · ');
-            const rowClass = this.selectedItemId === it.id ? 'row-selected' : '';
+            const isChecked = this.isAdmin && this.checkedIds.has(it.id);
+            const rowClasses = [
+                this.selectedItemId === it.id ? 'row-selected' : '',
+                isChecked ? 'row-checked' : '',
+                it.is_unused ? 'row-unused' : ''
+            ].filter(Boolean).join(' ');
             const actionLabel = this.isAdmin ? '✏️ 수정' : '🔍 상세';
 
+            const adminCells = this.isAdmin ? `
+                <td class="admin-col center">
+                    <input type="checkbox" class="row-checkbox" data-id="${escapeHtml(it.id)}" ${isChecked ? 'checked' : ''} aria-label="${escapeHtml(it.name)} 선택">
+                </td>
+                <td class="admin-col center">
+                    <div class="order-controls">
+                        <span class="drag-handle" title="드래그하여 순서 변경 (체크 시 묶음 이동)">⋮⋮</span>
+                        <button type="button" class="order-btn btn-move-up" data-id="${escapeHtml(it.id)}" ${idx === 0 ? 'disabled' : ''} title="위로 이동">▲</button>
+                        <button type="button" class="order-btn btn-move-down" data-id="${escapeHtml(it.id)}" ${idx === list.length - 1 ? 'disabled' : ''} title="아래로 이동">▼</button>
+                    </div>
+                </td>
+            ` : '';
+
             return `
-                <tr data-item-id="${escapeHtml(it.id)}" class="${rowClass}">
+                <tr data-item-id="${escapeHtml(it.id)}" class="${rowClasses}" ${this.isAdmin ? 'draggable="true"' : ''}>
+                    ${adminCells}
                     <td><div class="thumb-box">${thumb}</div></td>
                     <td>
                         <div class="item-name-cell">
@@ -386,6 +548,7 @@ class ResourceManagerApp {
                                 <span class="pill pill-cat">${escapeHtml(it.category)}</span>
                                 <span class="item-title">${escapeHtml(it.name)}</span>
                                 ${paraChip}
+                                ${unusedChip}
                             </div>
                             ${metaParts ? `<span class="item-meta">${escapeHtml(metaParts)}</span>` : ''}
                         </div>
@@ -406,9 +569,83 @@ class ResourceManagerApp {
 
         // 행 클릭 → 3D 포커스, 버튼 클릭 → 상세/수정 모달
         tbody.querySelectorAll('tr[data-item-id]').forEach((tr) => {
+            const itemId = tr.dataset.itemId;
             tr.addEventListener('click', (e) => {
-                if (e.target.closest('.btn-open-item')) return;
-                this.focusItemIn3D(tr.dataset.itemId);
+                if (e.target.closest('.btn-open-item, .row-checkbox, .order-controls')) return;
+                this.focusItemIn3D(itemId);
+            });
+
+            // 관리자 전용: 드래그 앤 드롭 (단일 + 다중 묶음 이동)
+            if (this.isAdmin) {
+                tr.addEventListener('dragstart', (e) => {
+                    // 선택된 항목 중 하나를 드래그하면 선택된 모든 항목을 묶음으로 이동
+                    if (this.checkedIds.has(itemId) && this.checkedIds.size > 1) {
+                        const visibleIds = list.map((x) => x.id);
+                        this.draggingIds = visibleIds.filter((id) => this.checkedIds.has(id));
+                    } else {
+                        this.draggingIds = [itemId];
+                    }
+                    tr.classList.add('row-dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', this.draggingIds.join(','));
+                });
+
+                tr.addEventListener('dragend', () => {
+                    this.draggingIds = [];
+                    tbody.querySelectorAll('tr').forEach((r) => {
+                        r.classList.remove('row-dragging', 'drop-before', 'drop-after');
+                    });
+                });
+
+                tr.addEventListener('dragover', (e) => {
+                    if (!this.draggingIds.length || this.draggingIds.includes(itemId)) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    const rect = tr.getBoundingClientRect();
+                    const isAfter = (e.clientY - rect.top) > rect.height / 2;
+                    tr.classList.toggle('drop-before', !isAfter);
+                    tr.classList.toggle('drop-after', isAfter);
+                });
+
+                tr.addEventListener('dragleave', () => {
+                    tr.classList.remove('drop-before', 'drop-after');
+                });
+
+                tr.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const rect = tr.getBoundingClientRect();
+                    const placeAfter = (e.clientY - rect.top) > rect.height / 2;
+                    tr.classList.remove('drop-before', 'drop-after');
+                    if (this.draggingIds.length && !this.draggingIds.includes(itemId)) {
+                        this.dropItemsRelativeTo(this.draggingIds, itemId, placeAfter);
+                    }
+                });
+            }
+        });
+
+        // 체크박스 & 상/하 이동 버튼 이벤트
+        tbody.querySelectorAll('.row-checkbox').forEach((cb) => {
+            cb.addEventListener('click', (e) => e.stopPropagation());
+            cb.addEventListener('change', () => {
+                const id = cb.dataset.id;
+                if (cb.checked) this.checkedIds.add(id);
+                else this.checkedIds.delete(id);
+                this.renderTable();
+                this.updateBulkOrderBar();
+            });
+        });
+
+        tbody.querySelectorAll('.btn-move-up').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.moveItems([btn.dataset.id], 'up');
+            });
+        });
+
+        tbody.querySelectorAll('.btn-move-down').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.moveItems([btn.dataset.id], 'down');
             });
         });
 
@@ -418,6 +655,108 @@ class ResourceManagerApp {
                 this.openItemModal(btn.dataset.id);
             });
         });
+    }
+
+    // =====================================================
+    //  관리자 전용: 단일 / 다중 선택 순서 변경 로직
+    // =====================================================
+    updateBulkOrderBar() {
+        const bar = document.getElementById('bulk-order-bar');
+        const countEl = document.getElementById('bulk-selected-count');
+        if (!bar || !countEl) return;
+
+        // 존재하지 않는 ID 정리
+        const validIds = new Set((this.state?.items || []).map((i) => i.id));
+        for (const id of Array.from(this.checkedIds)) {
+            if (!validIds.has(id)) this.checkedIds.delete(id);
+        }
+
+        const count = this.checkedIds.size;
+        bar.hidden = !this.isAdmin || count === 0;
+        countEl.textContent = `${count}개 선택됨`;
+    }
+
+    moveSelectedItems(direction) {
+        if (!this.isAdmin || this.checkedIds.size === 0) return;
+        const visibleIds = this.getFilteredItems().map((i) => i.id);
+        const targetIds = visibleIds.filter((id) => this.checkedIds.has(id));
+        if (!targetIds.length) return;
+        this.moveItems(targetIds, direction);
+    }
+
+    async moveItems(movingIds, direction) {
+        if (!this.isAdmin || this.isReordering || !movingIds.length) return;
+        const visibleIds = this.getFilteredItems().map((i) => i.id);
+        const movingSet = new Set(movingIds);
+        let nextVisible = [...visibleIds];
+
+        if (direction === 'top') {
+            const picked = nextVisible.filter((id) => movingSet.has(id));
+            const rest = nextVisible.filter((id) => !movingSet.has(id));
+            nextVisible = [...picked, ...rest];
+        } else if (direction === 'bottom') {
+            const picked = nextVisible.filter((id) => movingSet.has(id));
+            const rest = nextVisible.filter((id) => !movingSet.has(id));
+            nextVisible = [...rest, ...picked];
+        } else if (direction === 'up') {
+            for (let i = 1; i < nextVisible.length; i++) {
+                if (movingSet.has(nextVisible[i]) && !movingSet.has(nextVisible[i - 1])) {
+                    [nextVisible[i - 1], nextVisible[i]] = [nextVisible[i], nextVisible[i - 1]];
+                }
+            }
+        } else if (direction === 'down') {
+            for (let i = nextVisible.length - 2; i >= 0; i--) {
+                if (movingSet.has(nextVisible[i]) && !movingSet.has(nextVisible[i + 1])) {
+                    [nextVisible[i + 1], nextVisible[i]] = [nextVisible[i], nextVisible[i + 1]];
+                }
+            }
+        }
+
+        await this.commitVisibleReorder(visibleIds, nextVisible);
+    }
+
+    async dropItemsRelativeTo(movingIds, targetId, placeAfter) {
+        if (!this.isAdmin || this.isReordering || !movingIds.length) return;
+        const visibleIds = this.getFilteredItems().map((i) => i.id);
+        const movingSet = new Set(movingIds);
+        const picked = visibleIds.filter((id) => movingSet.has(id));
+        const rest = visibleIds.filter((id) => !movingSet.has(id));
+        const targetIdx = rest.indexOf(targetId);
+        if (targetIdx === -1) return;
+
+        const insertIdx = placeAfter ? targetIdx + 1 : targetIdx;
+        const nextVisible = [
+            ...rest.slice(0, insertIdx),
+            ...picked,
+            ...rest.slice(insertIdx)
+        ];
+        await this.commitVisibleReorder(visibleIds, nextVisible);
+    }
+
+    /**
+     * 현재 필터링된 목록의 새 순서를 전체 items 순서에 안전하게 반영하고 서버 저장
+     */
+    async commitVisibleReorder(prevVisibleIds, nextVisibleIds) {
+        if (prevVisibleIds.join(',') === nextVisibleIds.join(',')) return;
+        const fullIds = (this.state?.items || []).map((i) => i.id);
+        const visibleSet = new Set(prevVisibleIds);
+        let ptr = 0;
+        const mergedFullIds = fullIds.map((id) => (visibleSet.has(id) ? nextVisibleIds[ptr++] : id));
+
+        this.isReordering = true;
+        try {
+            const res = await this.apiRequest('/items/reorder', {
+                method: 'PUT',
+                body: JSON.stringify({ ordered_ids: mergedFullIds })
+            });
+            this.state = res.state;
+            this.renderAll();
+            this.showToast('자원 순서가 저장되었습니다.', 'ok');
+        } catch (err) {
+            this.showToast(`순서 저장 실패: ${err.message}`, 'err');
+        } finally {
+            this.isReordering = false;
+        }
     }
 
     // =====================================================
@@ -479,7 +818,12 @@ class ResourceManagerApp {
         document.getElementById('filter-lab-zone').value = zoneName;
         this.renderTable();
 
-        const itemsInZone = (this.state?.items || []).filter((i) => i.lab_zone === zoneName);
+        const allInZone = (this.state?.items || []).filter((i) => i.lab_zone === zoneName && (this.showUnused || !i.is_unused));
+        // 캐비닛은 B1 상단 -> B2 하단 순서로 정렬
+        const itemsInZone = zoneName.startsWith('캐비닛')
+            ? [...allInZone].sort((a, b) => (CABINET_LEVEL_ORDER[a.lab_level] || 99) - (CABINET_LEVEL_ORDER[b.lab_level] || 99))
+            : allInZone;
+
         if (this.twin) {
             this.twin.setHighlights({ zone: zoneName, sector: null, itemId: null });
             this.twin.focusOnLabZone(zoneName);
@@ -488,7 +832,7 @@ class ResourceManagerApp {
         const hud = document.getElementById('twin-selection-hud');
         document.getElementById('sel-hud-title').textContent = `🏢 Lab실 (C56F) · ${zoneName}`;
         if (!itemsInZone.length) {
-            document.getElementById('sel-hud-body').innerHTML = '<div style="color:#94a3b8;">배정된 품목이 없습니다.</div>';
+            document.getElementById('sel-hud-body').innerHTML = '<div class="text-muted-sm">배정된 품목이 없습니다.</div>';
         } else {
             document.getElementById('sel-hud-body').innerHTML = itemsInZone
                 .map((it) => `<div class="sel-hud-item"><span>${escapeHtml(it.lab_level || '-')} · ${escapeHtml(it.name)}</span><strong>${it.lab_qty}ea</strong></div>`)
@@ -535,9 +879,9 @@ class ResourceManagerApp {
             });
         }
         if (!rows.length) {
-            rows.push('<div style="color:#94a3b8;">장착된 보드가 없습니다.</div>');
+            rows.push('<div class="text-muted-sm">장착된 보드가 없습니다.</div>');
         }
-        rows.push('<div style="font-size:0.7rem;color:#94a3b8;margin-top:2px;">※ 구성 변경은 관리자 모드에서 가능합니다.</div>');
+        rows.push('<div class="text-muted-xs" style="margin-top:2px;">※ 구성 변경은 관리자 모드에서 가능합니다.</div>');
         document.getElementById('sel-hud-body').innerHTML = rows.join('');
         hud.hidden = false;
     }
@@ -686,6 +1030,27 @@ class ResourceManagerApp {
         }
     }
 
+    /**
+     * Lab실 구역에 따라 단/칸 드롭다운 옵션 동적 구성
+     * - 선반 #1~#4: 1단 ~ 4단
+     * - 캐비닛 #1~#4: B1(상단/중단/하단), B2(상단/중단/하단)
+     */
+    populateLabLevelOptions(zone, selectedLevel = '') {
+        const sel = document.getElementById('item-lab-level');
+        const isCabinet = String(zone || '').startsWith('캐비닛');
+        const opts = isCabinet ? CABINET_LEVEL_OPTIONS : SHELF_LEVEL_OPTIONS;
+
+        sel.innerHTML = opts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+        // 혹시 기존에 없는 레거시 값이 들어오면 임시 옵션 보존
+        if (selectedLevel && !opts.some((o) => o.value === selectedLevel)) {
+            const extra = document.createElement('option');
+            extra.value = selectedLevel;
+            extra.textContent = selectedLevel;
+            sel.appendChild(extra);
+        }
+        sel.value = selectedLevel || '';
+    }
+
     openCreateItemModal() {
         if (!this.isAdmin) return this.openAuthModal();
         this.editingMode = 'create';
@@ -699,7 +1064,8 @@ class ResourceManagerApp {
         document.getElementById('item-manufacturer').value = '';
         document.getElementById('item-spec').value = '';
         document.getElementById('item-lab-zone').value = '';
-        document.getElementById('item-lab-level').value = '';
+        this.populateLabLevelOptions('', '');
+        document.getElementById('item-is-unused').checked = false;
         document.getElementById('item-total-qty').value = 0;
         document.getElementById('item-lab-qty').value = 0;
         document.getElementById('item-shop-qty').value = 0;
@@ -732,7 +1098,8 @@ class ResourceManagerApp {
         document.getElementById('item-manufacturer').value = item.manufacturer || '';
         document.getElementById('item-spec').value = item.spec || '';
         document.getElementById('item-lab-zone').value = item.lab_zone || '';
-        document.getElementById('item-lab-level').value = item.lab_level || '';
+        this.populateLabLevelOptions(item.lab_zone || '', item.lab_level || '');
+        document.getElementById('item-is-unused').checked = Boolean(item.is_unused);
         document.getElementById('item-total-qty').value = item.total_qty;
         document.getElementById('item-lab-qty').value = item.lab_qty;
         document.getElementById('item-shop-qty').value = item.shop_qty;
@@ -779,13 +1146,13 @@ class ResourceManagerApp {
     renderLoansList() {
         const wrap = document.getElementById('loans-list');
         if (!this.editingLoans.length) {
-            wrap.innerHTML = '<div style="font-size:0.76rem;color:#64748b;">등록된 대여·반출 이력이 없습니다.</div>';
+            wrap.innerHTML = '<div class="text-muted-sm">등록된 대여·반출 이력이 없습니다.</div>';
             return;
         }
         wrap.innerHTML = this.editingLoans.map((l, idx) => {
             const typeTag = l.type === 'lent_out'
-                ? '<span class="pill" style="background:rgba(251,146,60,0.18);color:#fdba74;">빌려줌</span>'
-                : '<span class="pill" style="background:rgba(34,197,94,0.16);color:#86efac;">빌려옴</span>';
+                ? '<span class="pill pill-loan-out">빌려줌</span>'
+                : '<span class="pill pill-loan-in">빌려옴</span>';
             const delBtn = this.isAdmin
                 ? `<button type="button" class="btn btn-sm btn-ghost btn-del-loan" data-idx="${idx}">반납/삭제</button>`
                 : '';
@@ -879,7 +1246,8 @@ class ResourceManagerApp {
             lent_out_qty: parseInt(document.getElementById('item-lent-qty').value, 10) || 0,
             borrowed_in_qty: parseInt(document.getElementById('item-borrowed-qty').value, 10) || 0,
             image: document.getElementById('item-image-select').value,
-            note: document.getElementById('item-note').value.trim()
+            note: document.getElementById('item-note').value.trim(),
+            is_unused: document.getElementById('item-is-unused').checked
         };
 
         try {
@@ -1086,14 +1454,14 @@ class ResourceManagerApp {
                 ${modeBodyHtml}
             </div>
             ${this.isAdmin ? `
-                <label style="display:flex;align-items:center;gap:6px;font-size:0.78rem;color:#cbd5e1;">
+                <label class="sync-checkbox-label">
                     <input type="checkbox" id="sector-sync-qty" checked>
                     저장 시 T5833 장착 수량을 현황표 Shop(C-Line 2F) 수량에 자동 반영
                 </label>
                 <div class="modal-foot">
                     <button type="button" class="btn btn-primary" id="btn-save-sector">💾 ${siteName} 저장</button>
                 </div>
-            ` : `<p class="form-help" style="color:#fbbf24;">※ 읽기 전용입니다. 구성을 변경하려면 상단에서 관리자 모드로 로그인하세요.</p>`}
+            ` : `<p class="form-help readonly-notice">※ 읽기 전용입니다. 구성을 변경하려면 상단에서 관리자 모드로 로그인하세요.</p>`}
         `;
 
         // 모드 변경 시 편집 폼 즉시 전환

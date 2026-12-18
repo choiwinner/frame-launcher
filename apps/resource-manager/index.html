@@ -4,7 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>자원 관리 현황판 · 3D Digital Twin</title>
-    <link rel="stylesheet" href="css/resource.css?v=2">
+    <link rel="stylesheet" href="css/resource.css?v=3">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('frame_launcher_theme') === 'light') {
+                    document.documentElement.dataset.theme = 'light';
+                }
+            } catch (_e) {}
+        })();
+    </script>
     <!-- 로컬 Three.js ES Module Import Map (100% 폐쇄망 오프라인 지원) -->
     <script type="importmap">
     {
@@ -28,6 +37,9 @@
             </div>
 
             <div class="topbar-actions">
+                <button type="button" class="btn btn-ghost" id="btn-theme-toggle" title="다크 / 라이트 모드 전환">
+                    ☀️ 라이트
+                </button>
                 <button type="button" class="btn btn-ghost" id="btn-open-manual" title="관리자 매뉴얼 및 이미지 등록 방법 보기">
                     📖 매뉴얼
                 </button>
@@ -161,9 +173,27 @@
                         placeholder="품목명, 제조사, 규격, 위치 검색..."
                         autocomplete="off"
                     >
+                    <button type="button" class="btn btn-ghost" id="btn-toggle-unused" title="미사용으로 등록된 자원 표시/숨김 전환">
+                        👁️ 미사용 자원 보기 (0)
+                    </button>
                     <button type="button" class="btn btn-success" id="btn-add-item-inline" title="새 품목 추가 (관리자 전용)" hidden>
                         ➕ 새 품목 추가
                     </button>
+                </div>
+            </div>
+
+            <!-- 관리자 전용: 다중 선택 일괄 순서 변경 바 -->
+            <div class="bulk-order-bar" id="bulk-order-bar" hidden>
+                <div class="bulk-order-info">
+                    <span class="bulk-count-badge" id="bulk-selected-count">0개 선택</span>
+                    <span>선택한 항목을 버튼으로 이동하거나, 선택한 행을 드래그해 원하는 위치로 한꺼번에 옮길 수 있습니다.</span>
+                </div>
+                <div class="bulk-order-actions">
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-bulk-top">⏫ 맨 위로</button>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-bulk-up">▲ 위로</button>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-bulk-down">▼ 아래로</button>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-bulk-bottom">⏬ 맨 아래로</button>
+                    <button type="button" class="btn btn-sm btn-danger-outline" id="btn-bulk-clear">✕ 선택 해제</button>
                 </div>
             </div>
 
@@ -172,6 +202,10 @@
                 <table class="resource-table">
                     <thead>
                         <tr>
+                            <th class="admin-col center" id="th-select" style="width:42px;" hidden>
+                                <input type="checkbox" id="check-all-items" title="현재 목록 전체 선택">
+                            </th>
+                            <th class="admin-col center" id="th-order" style="width:94px;" hidden>순서</th>
                             <th style="width:62px;">이미지</th>
                             <th>분류 / 품목명</th>
                             <th>Lab실 위치 (C56F)</th>
@@ -181,12 +215,12 @@
                             <th class="num">빌려준 (반출)</th>
                             <th class="num">대여 (차용)</th>
                             <th class="center">정합성</th>
-                            <th class="center" style="width:120px;">작업</th>
+                            <th class="center" style="width:100px;">작업</th>
                         </tr>
                     </thead>
                     <tbody id="resource-tbody">
                         <tr>
-                            <td colspan="10" class="empty-cell">데이터를 불러오는 중...</td>
+                            <td colspan="12" class="empty-cell">데이터를 불러오는 중...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -338,7 +372,7 @@
                                 </select>
                             </div>
                             <div class="form-field">
-                                <label for="item-lab-level">Lab실 단/층</label>
+                                <label for="item-lab-level">Lab실 세부 단/칸 (선반: 1~4단 / 캐비닛: B1·B2 상·중·하)</label>
                                 <select id="item-lab-level" class="select-input">
                                     <option value="">미지정</option>
                                     <option value="1단">1단 (하단)</option>
@@ -348,6 +382,11 @@
                                 </select>
                             </div>
                         </div>
+
+                        <label class="unused-toggle-box">
+                            <input type="checkbox" id="item-is-unused">
+                            <span><strong>미사용 자원으로 등록</strong> (기본 현황판에서 숨기고, '미사용 자원 보기' 버튼 클릭 시에만 표시)</span>
+                        </label>
                     </div>
                 </div>
 
@@ -496,12 +535,13 @@
                 </section>
 
                 <section class="manual-sec">
-                    <h3>3. 새 품목 추가 및 수정 방법 (예: MAG7H HBM4 256Para)</h3>
+                    <h3>3. 새 품목 추가 · 미사용 분류 · 순서 변경 (관리자 전용)</h3>
                     <ul>
-                        <li>상단 <strong>+ 항목 추가</strong> 또는 현황판 우측 <strong>➕ 새 품목 추가</strong> 버튼을 클릭합니다.</li>
-                        <li><strong>분류</strong>: 기본 6개 분류(Board, MPGA Socket, Rubber Socket, Heat Sink Debug Tool, Latch Debug Tool, 기타 부품) 중 선택하거나, <strong>+ 새 분류 직접 입력...</strong>으로 신규 분류를 만들 수 있습니다.</li>
-                        <li><strong>Board Para 구성</strong>: <code>32Para</code>, <code>128Para</code>, <code>256Para</code> 등 자유롭게 입력 가능합니다. (비워두어도 품목명에 <code>256Para</code>가 있으면 자동 추출됩니다.)</li>
-                        <li><strong>Lab실 보관 위치</strong>: <code>선반 #1~#4</code> / <code>캐비닛 #1~#4</code>와 <code>1단~4단</code>을 지정하면 3D Lab실(C56F) 해당 선반에 즉시 표시됩니다.</li>
+                        <li>관리자 로그인 후 상단 <strong>+ 항목 추가</strong> 또는 현황판 <strong>➕ 새 품목 추가</strong> 버튼을 클릭합니다.</li>
+                        <li><strong>분류 / Para</strong>: 기본 6개 분류 외 <strong>+ 새 분류 직접 입력...</strong>, Board Para는 <code>32Para</code>, <code>128Para</code>, <code>256Para</code> 등 자유 입력 가능합니다.</li>
+                        <li><strong>미사용 자원</strong>: 수정 창에서 <strong>미사용 자원으로 등록</strong>을 체크하면 기본 목록에서 숨겨지며, 필터 바의 <strong>👁️ 미사용 자원 보기</strong> 버튼으로 확인할 수 있습니다.</li>
+                        <li><strong>Lab실 위치</strong>: 선반(#1~#4)은 <code>1단~4단</code>, 오픈형 캐비닛(#1~#4)은 상단 <code>B1 (상단/중단/하단)</code> · 하단 <code>B2 (상단/중단/하단)</code> 6칸으로 세분화 지정할 수 있습니다.</li>
+                        <li><strong>순서 변경</strong>: 관리자 모드에서만 표시되는 <code>▲/▼</code> 버튼, 행 드래그 앤 드롭(<code>⋮⋮</code>), 또는 여러 항목 체크 후 <strong>다중 일괄 이동/드래그</strong>로 순서를 변경할 수 있습니다.</li>
                     </ul>
                 </section>
 
@@ -544,6 +584,6 @@
     <!-- 토스트 알림 -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <script type="module" src="js/resource-app.js?v=9"></script>
+    <script type="module" src="js/resource-app.js?v=10"></script>
 </body>
 </html>

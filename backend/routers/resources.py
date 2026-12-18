@@ -12,6 +12,7 @@ from models.resource_schemas import (
     AdminLoginRequest,
     ResourceItemCreate,
     ResourceItemUpdate,
+    ResourceReorderRequest,
     T5833SectorUpdate,
 )
 from services import resource_manager as rm
@@ -86,6 +87,16 @@ async def create_resource_item(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"item": item.model_dump(), "state": rm.get_full_state()}
+
+
+@router.put("/items/reorder")
+async def reorder_resource_items(
+    payload: ResourceReorderRequest,
+    _token: str = Depends(require_admin),
+):
+    """자원 목록 표시 순서 변경 (단일/다중 이동 지원, 관리자 전용)"""
+    rm.reorder_items(payload.ordered_ids)
+    return {"ok": True, "state": rm.get_full_state()}
 
 
 @router.put("/items/{item_id}")

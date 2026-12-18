@@ -4,8 +4,10 @@
  * - Three.js 3D 뷰 & 2D 단면도 전환 지원 (3D 로드 실패 시 2D 자동 폴백)
  * - 슬라이더/수치 입력, 레시피, HUD 범례, 다이얼 게이지 동기화
  */
-import { CanvasRenderer } from './canvas-renderer.js?v=6';
+import { CanvasRenderer } from './canvas-renderer.js?v=7';
 import { RUBBER_RECIPES, OFFSET_RECIPES, MPGA_RECIPES } from './recipes.js?v=3';
+
+const THEME_STORAGE_KEY = 'frame_launcher_theme';
 
 const LEGEND_DATA = {
     Latch: {
@@ -38,6 +40,7 @@ class SocketSimulator {
     constructor() {
         this.currentMode = 'Latch';
         this.viewMode = '2d'; // 초기 기본 뷰: '2d' ('2d' | '3d')
+        this.theme = this._readSavedTheme();
         this.threeRenderer = null;
 
         // Latch 모드 변수
@@ -73,6 +76,7 @@ class SocketSimulator {
         this.canvas2d = document.getElementById('sim-canvas');
         this.btnView3d = document.getElementById('btn-view-3d');
         this.btnView2d = document.getElementById('btn-view-2d');
+        this.btnThemeToggle = document.getElementById('btn-theme-toggle');
         this.threeControls = document.getElementById('three-controls');
         this.viewportHint = document.getElementById('viewport-hint');
 
@@ -100,6 +104,7 @@ class SocketSimulator {
 
     async init() {
         this._buildDialTicks();
+        this.applyTheme(this.theme, false);
 
         // 모드 전환 버튼
         this.btnLatch.addEventListener('click', () => this.switchMode('Latch'));
@@ -133,8 +138,11 @@ class SocketSimulator {
 
     async _initThreeRenderer() {
         try {
-            const { ThreeRenderer } = await import('./three-renderer.js?v=5');
+            const { ThreeRenderer } = await import('./three-renderer.js?v=6');
             this.threeRenderer = new ThreeRenderer(this.threeContainer);
+            if (typeof this.threeRenderer.setTheme === 'function') {
+                this.threeRenderer.setTheme(this.theme);
+            }
             // 사용자가 로딩 도중 이미 3D 모드를 선택했다면 즉시 반영
             if (this.viewMode === '3d') {
                 this.setViewMode('3d');
@@ -167,7 +175,54 @@ class SocketSimulator {
         }
     }
 
+    _readSavedTheme() {
+        try {
+            return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
+        } catch {
+            return 'dark';
+        }
+    }
+
+    applyTheme(theme, persist = true) {
+        this.theme = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = this.theme;
+        if (this.btnThemeToggle) {
+            this.btnThemeToggle.textContent = this.theme === 'light' ? '🌙 다크' : '☀️ 라이트';
+        }
+        if (this.canvasRenderer && typeof this.canvasRenderer.setTheme === 'function') {
+            this.canvasRenderer.setTheme(this.theme);
+        }
+        if (this.threeRenderer && typeof this.threeRenderer.setTheme === 'function') {
+            this.threeRenderer.setTheme(this.theme);
+        }
+        if (persist) {
+            try { localStorage.setItem(THEME_STORAGE_KEY, this.theme); } catch { /* 무시 */ }
+            try { window.parent?.postMessage({ type: 'frame-launcher-theme', theme: this.theme }, '*'); } catch { /* 무시 */ }
+        }
+        // 2D 단면도 색상 즉시 반영
+        if (this.canvas2d) {
+            this.updateSimulation();
+        }
+    }
+
     _bindViewportControls() {
+        if (this.btnThemeToggle) {
+            this.btnThemeToggle.addEventListener('click', () => {
+                this.applyTheme(this.theme === 'light' ? 'dark' : 'light', true);
+            });
+        }
+        window.addEventListener('storage', (e) => {
+            if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+                this.applyTheme(e.newValue, false);
+            }
+        });
+        window.addEventListener('message', (e) => {
+            const msg = e && e.data;
+            if (msg && msg.type === 'frame-launcher-theme' && (msg.theme === 'light' || msg.theme === 'dark')) {
+                this.applyTheme(msg.theme, false);
+            }
+        });
+
         this.btnView3d.addEventListener('click', () => {
             if (this.threeRenderer) {
                 this.setViewMode('3d');

@@ -13,6 +13,9 @@
   --val: #2c3a34;
   --g: var(--accent);
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0e1513; --panel: #151e1b; --soft: #1d2925; --line: #2c3a35;
@@ -334,6 +337,7 @@ figcaption { font-size: 0.8rem; color: var(--muted); }
   .prose { padding: 18px 16px 22px; }
   .vhead { padding-left: 11px; }
   .adswin, .card, .panel { scroll-margin-top: 96px; }
+  .theme-switch-btn { width: auto; flex: none; padding: 4px 10px; font-size: 0.78rem; }
 }
 @media (max-width: 520px) { .bname { display: none; } }
 
@@ -694,7 +698,9 @@ svg.sfig { display: block; width: 100%; height: auto; flex: none; }
 .appn a { flex: 1 1 220px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 13px; text-decoration: none; color: var(--ink); font-weight: 600; font-size: 0.92rem; display: flex; flex-direction: column; } .appn a.nx { text-align: right; }
 .appn a small { color: var(--g); font-weight: 700; font-size: 0.74rem; } .appn a:hover { border-color: var(--g); }
 
-/* Frame Launcher 판: 외부 링크 대신 주소 복사 */
+/* Frame Launcher 판: 외부 링크 대신 주소 복사 및 다크/라이트 모드 전환 버튼 */
 .xref { color: var(--accent); text-decoration: underline dotted; text-underline-offset: 3px; cursor: copy; }
 .xref:hover, .xref:focus-visible { text-decoration-style: solid; }
 .xnote { margin: 0 0 14px; padding: 9px 12px; border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); font-size: 0.86rem; }
+.theme-switch-btn { width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--soft); color: var(--ink); font-size: 0.8rem; font-weight: 600; text-align: center; white-space: nowrap; transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease; }
+.theme-switch-btn:hover { border-color: var(--accent); color: var(--accent); }

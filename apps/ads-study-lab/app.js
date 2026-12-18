@@ -4571,6 +4571,7 @@
     });
     window.addEventListener('resize', () => { if (active()) { draw(); revealChip(); } });
     const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)'); if (mq && mq.addEventListener) mq.addEventListener('change', () => { buildPalette(); draw(); });
+    new MutationObserver(() => { buildPalette(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     curTask = Math.min(STORE.get('schTask', 0), window.SCHX ? window.SCHX.TASKS.length - 1 : 0);
     const dl = /[?&]ex=(\d+)/.exec(location.search); if (dl && window.SCHX && window.SCHX.EXAMPLES[+dl[1] - 1]) { deep = +dl[1] - 1; }
     checkTasks();

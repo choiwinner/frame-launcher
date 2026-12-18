@@ -111,7 +111,7 @@ frame-launcher/
 
 ## 복사해서 바로 쓰는 HTML 스타터 템플릿
 
-Frame Launcher의 다크 테마와 잘 어울리는 기본 HTML 템플릿입니다.  
+Frame Launcher의 **다크 / 라이트 모드 전역 전환**과 자동 연동되는 기본 HTML 템플릿입니다.  
 아래 코드를 `apps/my-page.html`로 저장한 뒤 내용만 수정해서 바로 사용할 수 있습니다.
 
 ```html
@@ -122,61 +122,111 @@ Frame Launcher의 다크 테마와 잘 어울리는 기본 HTML 템플릿입니�
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>새 HTML 페이지</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            color-scheme: dark;
+            --bg: #0f172a;
+            --card: rgba(30, 41, 59, 0.78);
+            --border: rgba(148, 163, 184, 0.18);
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #6366f1;
         }
+        :root[data-theme="light"] {
+            color-scheme: light;
+            --bg: #f4f7fb;
+            --card: #ffffff;
+            --border: rgba(15, 23, 42, 0.14);
+            --text: #0f172a;
+            --muted: #475569;
+            --accent: #4f46e5;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, -apple-system, sans-serif;
-            background: #0f172a;
-            color: #f1f5f9;
+            background: var(--bg);
+            color: var(--text);
             min-height: 100vh;
-            padding: 40px 24px;
+            padding: 36px 24px;
             line-height: 1.6;
         }
-        .container {
-            max-width: 960px;
-            margin: 0 auto;
-        }
+        .container { max-width: 960px; margin: 0 auto; }
         .card {
-            background: rgba(30, 41, 59, 0.75);
-            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: var(--card);
+            border: 1px solid var(--border);
             border-radius: 16px;
             padding: 28px;
         }
-        h1 {
-            font-size: 1.8rem;
-            margin-bottom: 12px;
-        }
-        p {
-            color: #94a3b8;
-            margin-bottom: 20px;
-        }
-        button {
-            padding: 10px 18px;
+        .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+        h1 { font-size: 1.7rem; }
+        p { color: var(--muted); margin-bottom: 20px; }
+        .btn {
+            padding: 9px 16px;
             border: none;
             border-radius: 10px;
-            background: #6366f1;
+            background: var(--accent);
             color: #ffffff;
             font-weight: 600;
             cursor: pointer;
         }
-        button:hover {
-            background: #4f46e5;
+        .btn-ghost {
+            padding: 7px 12px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: transparent;
+            color: var(--text);
+            font-weight: 600;
+            cursor: pointer;
         }
     </style>
+    <script>
+        try {
+            if (localStorage.getItem('frame_launcher_theme') === 'light') {
+                document.documentElement.dataset.theme = 'light';
+            }
+        } catch (_e) {}
+    </script>
 </head>
 <body>
     <div class="container">
         <div class="card">
-            <h1>새 HTML 페이지</h1>
+            <div class="card-head">
+                <h1>새 HTML 페이지</h1>
+                <button type="button" class="btn-ghost" id="theme-btn">☀️ 라이트</button>
+            </div>
             <p>이 영역에 원하는 콘텐츠, 표, 차트, 인터랙티브 UI를 자유롭게 작성하세요.</p>
-            <button type="button" id="hello-btn">동작 테스트</button>
+            <button type="button" class="btn" id="hello-btn">동작 테스트</button>
         </div>
     </div>
 
     <script>
+        const THEME_KEY = 'frame_launcher_theme';
+        const themeBtn = document.getElementById('theme-btn');
+
+        function applyTheme(theme, persist) {
+            const resolved = theme === 'light' ? 'light' : 'dark';
+            document.documentElement.dataset.theme = resolved;
+            themeBtn.textContent = resolved === 'light' ? '🌙 다크' : '☀️ 라이트';
+            if (persist) {
+                try { localStorage.setItem(THEME_KEY, resolved); } catch (_e) {}
+                try { window.parent?.postMessage({ type: 'frame-launcher-theme', theme: resolved }, '*'); } catch (_e) {}
+            }
+        }
+
+        applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', false);
+        themeBtn.addEventListener('click', () => {
+            applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true);
+        });
+        window.addEventListener('storage', (e) => {
+            if (e.key === THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+                applyTheme(e.newValue, false);
+            }
+        });
+        window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'frame-launcher-theme') {
+                applyTheme(e.data.theme, false);
+            }
+        });
+
         document.getElementById('hello-btn').addEventListener('click', () => {
             alert('HTML 페이지가 정상적으로 동작합니다!');
         });
@@ -266,7 +316,18 @@ Frame Launcher의 다크 테마와 잘 어울리는 기본 HTML 템플릿입니�
 - **참고용 외부 사이트 링크**: `<a href="https://...">` 링크도 폐쇄망 점검에 잡히고 사내망에서는 열리지 않습니다. `https://`를 뺀 주소를 글로 남기거나, 누르면 주소가 복사되게 만드세요. (`apps/ads-study-lab/`의 참고 자료 화면 참고, 자세한 내용은 [폐쇄망 가이드 규칙 4](OFFLINE_DEPLOYMENT_GUIDE.md#규칙-4-참고용-외부-사이트-링크도-https로-걸지-않기))
 - 폐쇄망 환경 전체 설치·반입 및 오프라인 라이브러리 추가 절차는 [폐쇄망 배포 및 추가 가이드](OFFLINE_DEPLOYMENT_GUIDE.md)를 참고하세요.
 
-### 4. 한 페이지 카드 개수 변경하기
+### 4. 다크 / 라이트 모드 연동 규약 (`frame_launcher_theme`)
+
+Frame Launcher와 모든 내장 앱은 동일한 오리진(`http://localhost:8000`)에서 동작하며, 다음 규칙으로 다크/라이트 테마를 실시간 동기화합니다.
+
+- **저장 키**: `localStorage.getItem('frame_launcher_theme')` (`'dark'` 또는 `'light'`, 기본 `'dark'`)
+- **HTML 속성**: `document.documentElement.dataset.theme = 'light' | 'dark'`
+- **실시간 메시지**: 런처 ↔ iframe 간 `postMessage({ type: 'frame-launcher-theme', theme }, '*')` 및 `window.addEventListener('storage', ...)`
+- **라이트 모드 가독성 체크포인트**:
+  - 밝은 글자색(`#ffffff`, `#f8fafc`, `#cbd5e1`, `#86efac`, `#fcd34d`, `#fca5a5`)을 인라인 스타일이나 CSS에 고정하지 말고 CSS 변수(`var(--text)`, `var(--muted)`) 또는 `:root[data-theme="light"]` 오버라이드를 사용하세요.
+  - Canvas / SVG 차트 내부 텍스트와 선 색상도 `document.documentElement.dataset.theme === 'light'` 여부에 따라 어두운 톤으로 분기해야 라이트 모드에서 글자가 사라지지 않습니다.
+
+### 5. 한 페이지 카드 개수 변경하기
 
 `backend/config/apps.json` 하단의 `pages_config.cards_per_page` 값을 바꾸면 페이지당 카드 개수를 조절할 수 있습니다. 가로 3칸 구성이므로 **3의 배수(`6`, `9`, `12` 등)**를 권장합니다.
 

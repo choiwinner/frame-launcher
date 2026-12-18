@@ -38,6 +38,8 @@ export class DigitalTwinRenderer {
         this.highlightedZone = null;
         this.highlightedSector = null;
         this.highlightedItemId = null;
+        this.showUnused = false;
+        this.theme = 'dark';
         this.state = null;
 
         this.clickableMeshes = [];
@@ -141,20 +143,45 @@ export class DigitalTwinRenderer {
     }
 
     _setupFloor() {
-        const grid = new THREE.GridHelper(68, 48, 0x334155, 0x1e293b);
-        grid.position.y = -0.02;
-        grid.material.opacity = 0.36;
-        grid.material.transparent = true;
-        this.scene.add(grid);
+        this.floorGrid = new THREE.GridHelper(68, 48, 0x334155, 0x1e293b);
+        this.floorGrid.position.y = -0.02;
+        this.floorGrid.material.opacity = 0.36;
+        this.floorGrid.material.transparent = true;
+        this.scene.add(this.floorGrid);
 
-        const shadowPlane = new THREE.Mesh(
+        this.shadowPlane = new THREE.Mesh(
             new THREE.PlaneGeometry(80, 80),
             new THREE.ShadowMaterial({ opacity: 0.28 })
         );
-        shadowPlane.rotation.x = -Math.PI / 2;
-        shadowPlane.position.y = -0.01;
-        shadowPlane.receiveShadow = true;
-        this.scene.add(shadowPlane);
+        this.shadowPlane.rotation.x = -Math.PI / 2;
+        this.shadowPlane.position.y = -0.01;
+        this.shadowPlane.receiveShadow = true;
+        this.scene.add(this.shadowPlane);
+    }
+
+    setTheme(theme) {
+        this.theme = theme === 'light' ? 'light' : 'dark';
+        const isLight = this.theme === 'light';
+        if (this.floorGrid) {
+            this.scene.remove(this.floorGrid);
+            this.floorGrid.geometry.dispose();
+            this.floorGrid = new THREE.GridHelper(
+                68, 48,
+                isLight ? 0x94a3b8 : 0x334155,
+                isLight ? 0xcbd5e1 : 0x1e293b
+            );
+            this.floorGrid.position.y = -0.02;
+            this.floorGrid.material.opacity = isLight ? 0.55 : 0.36;
+            this.floorGrid.material.transparent = true;
+            this.scene.add(this.floorGrid);
+        }
+        if (this.shadowPlane) {
+            this.shadowPlane.material.opacity = isLight ? 0.16 : 0.28;
+        }
+        if (this.mats) {
+            this.mats.labFloor.color.setHex(isLight ? 0xdbeafe : 0x132238);
+            this.mats.shopFloor.color.setHex(isLight ? 0xede9fe : 0x1a1c33);
+        }
     }
 
     _setupMaterials() {
@@ -486,6 +513,7 @@ export class DigitalTwinRenderer {
         if (options.highlightedZone !== undefined) this.highlightedZone = options.highlightedZone;
         if (options.highlightedSector !== undefined) this.highlightedSector = options.highlightedSector;
         if (options.highlightedItemId !== undefined) this.highlightedItemId = options.highlightedItemId;
+        if (options.showUnused !== undefined) this.showUnused = Boolean(options.showUnused);
         this._rebuildScene();
     }
 
@@ -712,7 +740,8 @@ export class DigitalTwinRenderer {
     //  1. S.PKG Test기술팀 Lab실 (C56F)
     // =====================================================
     _buildLabC56F(group, isOverview = false) {
-        const items = this.state.items || [];
+        const allItems = this.state.items || [];
+        const items = this.showUnused ? allItems : allItems.filter((it) => !it.is_unused);
         const roomW = 23.6;
         const roomD = 15.2;
 
@@ -835,26 +864,61 @@ export class DigitalTwinRenderer {
         parent.add(rack);
     }
 
+    /**
+     * 오픈(뚫린) 형태 6단 캐비닛 (상단 B1: 상/중/하 + 하단 B2: 상/중/하)
+     * - 앞면(+Z)과 뒷면(-Z)이 모두 뚫린 개방형 프레임으로 내부 내용물이 선명하게 보임
+     */
     _buildCabinet(parent, zoneName, x, z, zoneItems, isOverview) {
         const cab = new THREE.Group();
         cab.position.set(x, 0.24, z);
-        const w = 3.8;
-        const d = 1.8;
-        const h = 3.9;
+        const w = 3.9;
+        const d = 1.9;
+        const h = 4.8;
 
-        this._addBox(cab, w, 0.14, d, 0, 0.07, 0, this.mats.cabinetBody);
-        this._addBox(cab, w, 0.14, d, 0, h - 0.07, 0, this.mats.cabinetBody);
-        this._addBox(cab, 0.14, h, d, -w / 2 + 0.07, h / 2, 0, this.mats.cabinetBody);
-        this._addBox(cab, 0.14, h, d, w / 2 - 0.07, h / 2, 0, this.mats.cabinetBody);
-        this._addBox(cab, w, h, 0.12, 0, h / 2, d / 2 - 0.06, this.mats.cabinetBody);
-
-        const levelYs = [0.22, 1.12, 2.02, 2.92];
-        levelYs.slice(1).forEach((ly) => {
-            this._addBox(cab, w - 0.28, 0.08, d - 0.25, 0, ly, 0, this.mats.rackShelf);
+        // 4개 모서리 수직 스틸 프레임 (앞·뒤가 완전히 뚫린 구조!)
+        const postT = 0.14;
+        [
+            [-w / 2 + postT / 2, -d / 2 + postT / 2],
+            [w / 2 - postT / 2, -d / 2 + postT / 2],
+            [-w / 2 + postT / 2, d / 2 - postT / 2],
+            [w / 2 - postT / 2, d / 2 - postT / 2]
+        ].forEach(([px, pz]) => {
+            this._addBox(cab, postT, h, postT, px, h / 2, pz, this.mats.cabinetBody);
         });
-        this._addBox(cab, w - 0.26, h - 0.26, 0.06, 0, h / 2, -d / 2 + 0.04, this.mats.cabinetDoor, false);
 
-        this._populateZoneItems(cab, zoneItems, levelYs, w - 0.65, d - 0.55);
+        // 좌·우 측면 얇은 가드 바 (상단 B1 / 하단 B2 구분 유지 + 시야 개방)
+        this._addBox(cab, 0.06, 0.14, d - 0.18, -w / 2 + 0.05, h - 0.07, 0, this.mats.cabinetBody);
+        this._addBox(cab, 0.06, 0.14, d - 0.18, w / 2 - 0.05, h - 0.07, 0, this.mats.cabinetBody);
+        this._addBox(cab, 0.06, 0.14, d - 0.18, -w / 2 + 0.05, 0.07, 0, this.mats.cabinetBody);
+        this._addBox(cab, 0.06, 0.14, d - 0.18, w / 2 - 0.05, 0.07, 0, this.mats.cabinetBody);
+
+        // 천장판 & 바닥판
+        this._addBox(cab, w, 0.12, d, 0, h - 0.06, 0, this.mats.cabinetBody);
+        this._addBox(cab, w, 0.12, d, 0, 0.06, 0, this.mats.cabinetBody);
+
+        // 중앙 B1(상단) / B2(하단) 굵은 수평 구분 칸막이 (y = 2.42)
+        const dividerY = 2.42;
+        this._addBox(cab, w, 0.16, d + 0.04, 0, dividerY, 0, this.mats.cabinetBody);
+        // 앞·뒤 구분 라인 포인트 (시안)
+        this._addBox(cab, w - 0.12, 0.05, 0.05, 0, dividerY, d / 2 + 0.03, this.mats.botCyan, false);
+        this._addBox(cab, w - 0.12, 0.05, 0.05, 0, dividerY, -d / 2 - 0.03, this.mats.botCyan, false);
+
+        // 총 6개 수납 단 (아래 → 위 순서: 0=B2-하단, 1=B2-중단, 2=B2-상단, 3=B1-하단, 4=B1-중단, 5=B1-상단)
+        const levelYs = [
+            0.14,  // 0: B2 - 하단
+            0.88,  // 1: B2 - 중단
+            1.62,  // 2: B2 - 상단
+            2.54,  // 3: B1 - 하단
+            3.28,  // 4: B1 - 중단
+            4.02   // 5: B1 - 상단
+        ];
+        // 내부 선반판 (바닥 0.14와 칸막이 위 2.54 제외한 4개 중간 선반판)
+        [0.88, 1.62, 3.28, 4.02].forEach((ly) => {
+            this._addBox(cab, w - 0.24, 0.07, d - 0.16, 0, ly, 0, this.mats.rackShelf);
+        });
+
+        // 6단 부품 3D 스택 배치 (오픈형이라 앞/뒤 모두 선명히 보임!)
+        this._populateZoneItems(cab, zoneItems, levelYs, w - 0.56, d - 0.42, true);
 
         const totalInZone = zoneItems.reduce((acc, it) => acc + (it.lab_qty || 0), 0);
         const isHighlighted =
@@ -862,15 +926,25 @@ export class DigitalTwinRenderer {
             (this.highlightedItemId && zoneItems.some((it) => it.id === this.highlightedItemId));
 
         if (!isOverview) {
+            // 상단 캐비닛 이름 라벨
             const label = this._createLabelMesh(
                 `${zoneName} (${totalInZone}ea)`,
-                3.9, 0.85,
+                3.9, 0.82,
                 isHighlighted ? 'rgba(14, 116, 144, 0.96)' : 'rgba(15, 23, 42, 0.92)',
                 '#f8fafc',
                 isHighlighted ? '#38bdf8' : '#64748b'
             );
-            label.position.set(0, h + 0.6, 0);
+            label.position.set(0, h + 0.56, 0);
             cab.add(label);
+
+            // B1(상단) / B2(하단) 구역 미니 배지 (전면 우측 기둥에 부착)
+            const b1Tag = this._createLabelMesh('B1', 0.72, 0.4, 'rgba(14, 116, 144, 0.95)', '#e0f2fe', '#38bdf8');
+            b1Tag.position.set(w / 2 - 0.1, 3.62, d / 2 + 0.06);
+            cab.add(b1Tag);
+
+            const b2Tag = this._createLabelMesh('B2', 0.72, 0.4, 'rgba(67, 56, 202, 0.95)', '#e0e7ff', '#818cf8');
+            b2Tag.position.set(w / 2 - 0.1, 1.26, d / 2 + 0.06);
+            cab.add(b2Tag);
 
             const hitMesh = new THREE.Mesh(
                 new THREE.BoxGeometry(w + 0.2, h + 0.9, d + 0.2),
@@ -883,7 +957,7 @@ export class DigitalTwinRenderer {
         }
 
         const ledMat = totalInZone >= 3 ? this.mats.ledGreen : (totalInZone > 0 ? this.mats.ledYellow : this.mats.ledGray);
-        this._addBox(cab, 0.35, 0.16, 0.16, w / 2 - 0.3, h + 0.05, -d / 2, ledMat, false);
+        this._addBox(cab, 0.35, 0.16, 0.16, w / 2 - 0.3, h + 0.05, d / 2, ledMat, false);
 
         if (isHighlighted) {
             this._addBox(cab, w + 0.3, 0.08, d + 0.3, 0, 0.04, 0, this.mats.highlightRing, false);
@@ -892,43 +966,75 @@ export class DigitalTwinRenderer {
         parent.add(cab);
     }
 
-    _populateZoneItems(parent, zoneItems, levelYs, innerW, innerD) {
-        const byLevel = { 0: [], 1: [], 2: [], 3: [] };
+    /**
+     * 단(Level) 문자열을 배열 인덱스로 해석
+     * - 선반(4단): 1단(0) ~ 4단(3)
+     * - 캐비닛(6단): B2-하단(0), B2-중단(1), B2-상단(2), B1-하단(3), B1-중단(4), B1-상단(5)
+     */
+    _resolveLevelIndex(levelText, isCabinet) {
+        const s = String(levelText || '').replace(/\s+/g, '').toUpperCase();
+        if (isCabinet) {
+            if (s.includes('B1')) {
+                if (s.includes('상단')) return 5;
+                if (s.includes('중단')) return 4;
+                if (s.includes('하단')) return 3;
+                return 5;
+            }
+            if (s.includes('B2')) {
+                if (s.includes('상단')) return 2;
+                if (s.includes('중단')) return 1;
+                if (s.includes('하단')) return 0;
+                return 2;
+            }
+            // 레거시 숫자 단(1단~4단) 호환 매핑
+            const legacyMap = { '1단': 5, '2단': 4, '3단': 3, '4단': 2 };
+            if (legacyMap[s] !== undefined) return legacyMap[s];
+            return 5;
+        }
+        const lvlNum = parseInt(s.replace(/[^0-9]/g, ''), 10);
+        return Math.max(0, Math.min(3, (isNaN(lvlNum) ? 1 : lvlNum) - 1));
+    }
+
+    _populateZoneItems(parent, zoneItems, levelYs, innerW, innerD, isCabinet = false) {
+        const byLevel = {};
+        for (let k = 0; k < levelYs.length; k++) byLevel[k] = [];
+
         zoneItems.forEach((it) => {
-            const lvlNum = parseInt(String(it.lab_level || '1').replace(/[^0-9]/g, ''), 10);
-            const idx = Math.max(0, Math.min(3, (isNaN(lvlNum) ? 1 : lvlNum) - 1));
+            const idx = this._resolveLevelIndex(it.lab_level, isCabinet);
             byLevel[idx].push(it);
         });
 
+        const unitH = isCabinet ? 0.11 : 0.14;
+        const maxStacks = isCabinet ? 4 : 5;
+
         Object.entries(byLevel).forEach(([idxStr, list]) => {
             if (!list.length) return;
-            const yBase = levelYs[Number(idxStr)] + 0.06;
+            const yBase = levelYs[Number(idxStr)] + 0.05;
             const slotW = innerW / Math.max(1, list.length);
 
             list.forEach((item, i) => {
                 const qty = item.lab_qty || 0;
                 const cx = -innerW / 2 + slotW * (i + 0.5);
-                const boxW = Math.min(0.98, slotW * 0.8);
+                const boxW = Math.min(0.96, slotW * 0.8);
                 const boxD = Math.min(1.05, innerD * 0.82);
                 const color = CATEGORY_COLORS[item.category] || 0x38bdf8;
                 const isSelected = this.highlightedItemId === item.id;
 
                 if (qty <= 0) {
                     const wire = new THREE.LineSegments(
-                        new THREE.EdgesGeometry(new THREE.BoxGeometry(boxW, 0.16, boxD)),
+                        new THREE.EdgesGeometry(new THREE.BoxGeometry(boxW, 0.14, boxD)),
                         new THREE.LineBasicMaterial({
                             color: isSelected ? 0x38bdf8 : color,
                             transparent: true,
-                            opacity: isSelected ? 0.95 : 0.35
+                            opacity: isSelected ? 0.95 : 0.42
                         })
                     );
-                    wire.position.set(cx, yBase + 0.08, 0);
+                    wire.position.set(cx, yBase + 0.07, 0);
                     parent.add(wire);
                     return;
                 }
 
-                const stacks = Math.min(5, Math.max(1, Math.ceil(qty / 2)));
-                const unitH = 0.14;
+                const stacks = Math.min(maxStacks, Math.max(1, Math.ceil(qty / 2)));
                 const isBoard = item.category === 'Board';
                 const is128Board = isBoard && (item.para_type === '128Para' || String(item.name || '').includes('128Para'));
 
@@ -943,7 +1049,7 @@ export class DigitalTwinRenderer {
                     });
 
                 for (let s = 0; s < stacks; s++) {
-                    this._addBox(parent, boxW, unitH - 0.02, boxD, cx, yBase + s * unitH + unitH / 2, 0, mat);
+                    this._addBox(parent, boxW, unitH - 0.018, boxD, cx, yBase + s * unitH + unitH / 2, 0, mat);
                 }
             });
         });

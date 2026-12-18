@@ -6,6 +6,8 @@ import { fetchApps, fetchCategories } from './api.js?v=4';
 import { renderCards, renderLoading } from './card-renderer.js?v=4';
 import { renderPagination, getPageFromHash, setPageHash } from './pagination.js?v=4';
 
+const THEME_STORAGE_KEY = 'frame_launcher_theme';
+
 class FrameLauncher {
     constructor() {
         // DOM 요소
@@ -15,6 +17,7 @@ class FrameLauncher {
         this.appStats = document.getElementById('app-stats');
         this.searchInput = document.getElementById('search-input');
         this.searchClear = document.getElementById('search-clear');
+        this.themeToggleBtn = document.getElementById('theme-toggle');
 
         // 모달 DOM 요소
         this.modalOverlay = document.getElementById('modal-overlay');
@@ -23,11 +26,13 @@ class FrameLauncher {
         this.modalTitle = document.getElementById('modal-title-text');
         this.modalIcon = document.getElementById('modal-title-icon');
         this.modalPath = document.getElementById('modal-path');
+        this.modalBtnTheme = document.getElementById('modal-btn-theme');
         this.modalBtnReload = document.getElementById('modal-btn-reload');
         this.modalBtnClose = document.getElementById('modal-btn-close');
         this.modalBtnNewTab = document.getElementById('modal-btn-newtab');
 
         // 상태
+        this.theme = this.readSavedTheme();
         this.currentPage = getPageFromHash();
         this.currentCategory = 'all';
         this.searchQuery = '';
@@ -38,6 +43,9 @@ class FrameLauncher {
     }
 
     async init() {
+        // 저장된 다크/라이트 테마 적용
+        this.applyTheme(this.theme, false);
+
         // 이벤트 바인딩
         this.bindEvents();
 
@@ -46,6 +54,51 @@ class FrameLauncher {
 
         // 앱 목록 렌더링
         await this.loadApps();
+    }
+
+    /**
+     * 저장된 테마 읽기 ('dark' | 'light')
+     */
+    readSavedTheme() {
+        try {
+            return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
+        } catch {
+            return 'dark';
+        }
+    }
+
+    /**
+     * 테마 적용 및 iframe / 타 탭 동기화
+     * @param {'dark'|'light'} theme
+     * @param {boolean} persist
+     */
+    applyTheme(theme, persist = true) {
+        this.theme = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = this.theme;
+        const label = this.theme === 'light' ? '🌙 다크' : '☀️ 라이트';
+        if (this.themeToggleBtn) this.themeToggleBtn.textContent = label;
+        if (this.modalBtnTheme) this.modalBtnTheme.textContent = label;
+
+        if (persist) {
+            try {
+                localStorage.setItem(THEME_STORAGE_KEY, this.theme);
+            } catch { /* 무시 */ }
+        }
+        this.syncThemeToIframe();
+    }
+
+    /**
+     * 현재 열린 iframe 앱에 테마 상태 전달
+     */
+    syncThemeToIframe() {
+        try {
+            if (this.modalIframe && this.modalIframe.contentWindow && this.modalIframe.src !== 'about:blank') {
+                this.modalIframe.contentWindow.postMessage(
+                    { type: 'frame-launcher-theme', theme: this.theme },
+                    '*'
+                );
+            }
+        } catch { /* 무시 */ }
     }
 
     bindEvents() {
@@ -87,9 +140,32 @@ class FrameLauncher {
             }
         });
 
-        // iframe 로드 완료 시 로딩 오버레이 해제
+        // 다크/라이트 테마 전환 버튼 (헤더 & 모달)
+        const toggleTheme = () => {
+            this.applyTheme(this.theme === 'light' ? 'dark' : 'light', true);
+        };
+        if (this.themeToggleBtn) this.themeToggleBtn.addEventListener('click', toggleTheme);
+        if (this.modalBtnTheme) this.modalBtnTheme.addEventListener('click', toggleTheme);
+
+        // 다른 탭 및 iframe 내부 앱에서 테마 변경 시 실시간 동기화
+        window.addEventListener('storage', (e) => {
+            if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+                this.applyTheme(e.newValue, false);
+            }
+        });
+        window.addEventListener('message', (e) => {
+            const msg = e && e.data;
+            if (msg && msg.type === 'frame-launcher-theme' && (msg.theme === 'light' || msg.theme === 'dark')) {
+                if (msg.theme !== this.theme) {
+                    this.applyTheme(msg.theme, true);
+                }
+            }
+        });
+
+        // iframe 로드 완료 시 로딩 오버레이 해제 및 현재 테마 전달
         this.modalIframe.addEventListener('load', () => {
             this.hideModalLoading();
+            this.syncThemeToIframe();
         });
 
         // 전역 단축키 (ESC: 모달 닫기/검색 초기화, /: 검색 포커스)

@@ -5,7 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Frame Launcher - 다크형 액자식 앱 런처. 다양한 웹 앱과 HTML 페이지를 카드 형태로 관리하고 실행합니다.">
     <title>Frame Launcher</title>
-    <link rel="stylesheet" href="/css/style.css?v=5">
+    <link rel="stylesheet" href="/css/style.css?v=6">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('frame_launcher_theme') === 'light') {
+                    document.documentElement.dataset.theme = 'light';
+                }
+            } catch (_e) {}
+        })();
+    </script>
 </head>
 <body>
 
@@ -24,26 +33,35 @@
                 </div>
             </div>
 
-            <!-- 검색 바 -->
-            <div class="search-box">
-                <span class="search-icon" aria-hidden="true">🔍</span>
-                <input
-                    type="text"
-                    id="search-input"
-                    class="search-input"
-                    placeholder="앱 이름, 설명, 카테고리, 개발자 ID 검색..."
-                    autocomplete="off"
-                    aria-label="앱 검색"
-                >
+            <!-- 우측 컨트롤: 검색 바 + 다크/라이트 테마 전환 -->
+            <div class="header-right">
+                <div class="search-box">
+                    <span class="search-icon" aria-hidden="true">🔍</span>
+                    <input
+                        type="text"
+                        id="search-input"
+                        class="search-input"
+                        placeholder="앱 이름, 설명, 카테고리, 개발자 ID 검색..."
+                        autocomplete="off"
+                        aria-label="앱 검색"
+                    >
+                    <button
+                        type="button"
+                        id="search-clear"
+                        class="search-clear"
+                        title="검색어 지우기"
+                        aria-label="검색어 지우기"
+                        hidden
+                    >✕</button>
+                    <kbd class="search-shortcut" aria-hidden="true">/</kbd>
+                </div>
                 <button
                     type="button"
-                    id="search-clear"
-                    class="search-clear"
-                    title="검색어 지우기"
-                    aria-label="검색어 지우기"
-                    hidden
-                >✕</button>
-                <kbd class="search-shortcut" aria-hidden="true">/</kbd>
+                    id="theme-toggle"
+                    class="theme-toggle-btn"
+                    title="다크 / 라이트 모드 전환"
+                    aria-label="다크 / 라이트 모드 전환"
+                >☀️ 라이트</button>
             </div>
         </div>
     </header>
@@ -86,6 +104,9 @@
                 <span class="modal-path" id="modal-path"></span>
             </div>
             <div class="modal-actions">
+                <button type="button" class="modal-btn" id="modal-btn-theme" title="다크 / 라이트 모드 전환">
+                    ☀️ 라이트
+                </button>
                 <button type="button" class="modal-btn" id="modal-btn-reload" title="새로고침">
                     ↻ 새로고침
                 </button>
@@ -106,6 +127,6 @@
         </div>
     </div>
 
-    <script type="module" src="/js/app.js?v=4"></script>
+    <script type="module" src="/js/app.js?v=5"></script>
 </body>
 </html>

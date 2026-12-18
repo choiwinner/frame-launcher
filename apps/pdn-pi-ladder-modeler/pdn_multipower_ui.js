@@ -9,6 +9,17 @@
     '#38bdf8', '#4ade80', '#fbbf24', '#c084fc',
     '#fb923c', '#f472b6', '#2dd4bf', '#a3e635',
   ];
+  const RAIL_COLORS_LIGHT = [
+    '#0284c7', '#15803d', '#b45309', '#7e22ce',
+    '#c2410c', '#be185d', '#0f766e', '#4d7c0f',
+  ];
+  function isLightTheme() {
+    return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light';
+  }
+  function railColor(idx) {
+    const palette = isLightTheme() ? RAIL_COLORS_LIGHT : RAIL_COLORS;
+    return palette[idx % palette.length];
+  }
 
   function escHtml(s) {
     return String(s == null ? '' : s)
@@ -287,6 +298,144 @@
         padding: 1px 6px;
         color: #cbd5e1;
         font-family: monospace;
+      }
+
+      /* 라이트 모드 멀티-파워 UI 오버라이드 */
+      :root[data-theme="light"] .mp-bar {
+        background: linear-gradient(180deg, #ffffff, #f8fafc);
+        border-color: #7dd3fc;
+      }
+      :root[data-theme="light"] .mp-badge {
+        background: #e0f2fe;
+        border-color: #7dd3fc;
+        color: #0369a1;
+      }
+      :root[data-theme="light"] .mp-badge.warn {
+        background: #fef3c7;
+        border-color: #fcd34d;
+        color: #b45309;
+      }
+      :root[data-theme="light"] .mp-btn {
+        background: #ffffff;
+        color: #1e293b;
+        border-color: #cbd5e1;
+      }
+      :root[data-theme="light"] .mp-btn:hover {
+        border-color: #0284c7;
+        color: #0369a1;
+      }
+      :root[data-theme="light"] .mp-btn.primary {
+        background: #0284c7;
+        color: #ffffff;
+        border-color: #0284c7;
+      }
+      :root[data-theme="light"] .mp-btn.primary:hover {
+        background: #0369a1;
+        border-color: #0369a1;
+      }
+      :root[data-theme="light"] .mp-btn.active {
+        background: #e0f2fe;
+        border-color: #0284c7;
+        color: #0369a1;
+      }
+      :root[data-theme="light"] .mp-tabs {
+        border-top-color: rgba(15, 23, 42, 0.1);
+      }
+      :root[data-theme="light"] .mp-tab {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+        color: #334155;
+      }
+      :root[data-theme="light"] .mp-tab:hover {
+        border-color: #64748b;
+        color: #0f172a;
+      }
+      :root[data-theme="light"] .mp-tab.active {
+        background: #e0f2fe;
+        border-color: #0284c7;
+        color: #0f172a;
+      }
+      :root[data-theme="light"] .mp-tab.summary-tab.active {
+        border-color: #16a34a;
+        background: #dcfce7;
+      }
+      :root[data-theme="light"] .mp-pill {
+        background: #e2e8f0;
+        color: #334155;
+      }
+      :root[data-theme="light"] .mp-pill.ok { background: #dcfce7; color: #15803d; }
+      :root[data-theme="light"] .mp-pill.warn { background: #fef3c7; color: #b45309; }
+      :root[data-theme="light"] .mp-pill.err { background: #fee2e2; color: #b91c1c; }
+      :root[data-theme="light"] .mp-pill.sig { background: #f3e8ff; color: #6b21a8; }
+      :root[data-theme="light"] .mp-panel {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+      }
+      :root[data-theme="light"] .mp-panel-head {
+        color: #334155;
+      }
+      :root[data-theme="light"] .mp-table th {
+        color: #334155;
+        background: #e2e8f0;
+      }
+      :root[data-theme="light"] .mp-table th,
+      :root[data-theme="light"] .mp-table td {
+        border-bottom-color: #e2e8f0;
+      }
+      :root[data-theme="light"] .mp-table tr.is-active td {
+        background: rgba(2, 132, 199, 0.08);
+      }
+      :root[data-theme="light"] .mp-table input[type="text"],
+      :root[data-theme="light"] .mp-table select {
+        background: #ffffff;
+        border-color: #cbd5e1;
+        color: #0f172a;
+      }
+      :root[data-theme="light"] .mp-mini-btn {
+        background: #ffffff;
+        border-color: #cbd5e1;
+        color: #1e293b;
+      }
+      :root[data-theme="light"] .mp-mini-btn:hover {
+        border-color: #0284c7;
+        color: #0369a1;
+      }
+      :root[data-theme="light"] .mp-mini-btn.danger:hover {
+        border-color: #dc2626;
+        color: #dc2626;
+      }
+      :root[data-theme="light"] .mp-rail-tag {
+        background: #e0f2fe;
+        border-color: #7dd3fc;
+        color: #0369a1;
+      }
+      :root[data-theme="light"] .mp-rdc-hint {
+        background: #fef3c7;
+        border-color: #fcd34d;
+        color: #92400e;
+      }
+      :root[data-theme="light"] .mp-xtalk-banner {
+        background: #f3e8ff;
+        border-color: #d8b4fe;
+        color: #581c87;
+      }
+      :root[data-theme="light"] details.marker-fold {
+        border-color: #cbd5e1;
+        background: #f8fafc;
+      }
+      :root[data-theme="light"] details.marker-fold > summary {
+        color: #334155;
+      }
+      :root[data-theme="light"] details.marker-fold[open] > summary {
+        color: #0f172a;
+      }
+      :root[data-theme="light"] .mp-progress {
+        color: #0369a1;
+      }
+      :root[data-theme="light"] .mp-port-chip {
+        background: #ffffff;
+        border-color: #cbd5e1;
+        color: #334155;
       }
     `;
     document.head.appendChild(style);
@@ -774,8 +923,8 @@
         <div class="mp-top">
           <div class="mp-meta">
             <span class="mp-badge">⚡ 멀티-파워 모드</span>
-            <b style="color:#f8fafc;">${escHtml(state.filename)}</b>
-            <span style="color:#94a3b8;">${p.ports}-Port ${p.paramType} (${p.format}, v${p.version}, Z₀=${p.z0Nominal}Ω, ${p.points.length}pts)</span>
+            <b style="color:var(--text);">${escHtml(state.filename)}</b>
+            <span style="color:var(--text-muted);">${p.ports}-Port ${p.paramType} (${p.format}, v${p.version}, Z₀=${p.z0Nominal}Ω, ${p.points.length}pts)</span>
             <span class="mp-badge ${fittedCount === enabledRails.length && enabledRails.length > 0 ? '' : 'warn'}">파워 ${enabledRails.length}개 · 피팅 ${fittedCount}/${enabledRails.length}</span>
             ${state.fitAllProgress ? `<span class="mp-progress">${escHtml(state.fitAllProgress)}</span>` : ''}
           </div>
@@ -843,27 +992,27 @@
               <tbody>
         `;
         enabledRails.forEach((rail, idx) => {
-          const col = RAIL_COLORS[idx % RAIL_COLORS.length];
+          const col = railColor(idx);
           const isAct = state.activeRailId === rail.id;
           const rTot = computeRTotalOhm(rail);
           const est = rail.extracted ? rail.extracted.rTotalEst : null;
           const estCell = (est !== null && isFinite(est))
-            ? `<span style="color:#fde68a; font-family:monospace;">${(est * 1e3).toFixed(2)} mΩ</span> <button type="button" class="mp-mini-btn" data-apply-est="${escHtml(rail.id)}">적용</button>`
-            : '<span style="color:#64748b;">-</span>';
+            ? `<span style="color:var(--yellow); font-family:monospace;">${(est * 1e3).toFixed(2)} mΩ</span> <button type="button" class="mp-mini-btn" data-apply-est="${escHtml(rail.id)}">적용</button>`
+            : '<span style="color:var(--text-muted);">-</span>';
           const fitCell = rail.fitResult
-            ? `<span style="color:${rail.fitResult.rmsDb < 0.5 ? '#4ade80' : (rail.fitResult.rmsDb < 2 ? '#fbbf24' : '#f87171')}; font-weight:700; font-family:monospace;">${rail.fitResult.rmsDb.toFixed(3)} dB</span>`
-            : '<span style="color:#94a3b8;">대기</span>';
+            ? `<span style="color:${rail.fitResult.rmsDb < 0.5 ? 'var(--green)' : (rail.fitResult.rmsDb < 2 ? 'var(--yellow)' : 'var(--red)')}; font-weight:700; font-family:monospace;">${rail.fitResult.rmsDb.toFixed(3)} dB</span>`
+            : '<span style="color:var(--text-muted);">대기</span>';
           html += `
             <tr class="${isAct ? 'is-active' : ''}">
               <td>
-                <button type="button" class="mp-mini-btn" data-jump-rail="${escHtml(rail.id)}" style="border-color:${col}; color:#f8fafc;">
+                <button type="button" class="mp-mini-btn" data-jump-rail="${escHtml(rail.id)}" style="border-color:${col}; color:var(--text);">
                   <span class="mp-dot" style="display:inline-block; background:${col}; margin-right:4px;"></span>${escHtml(rail.name)}
                 </button>
               </td>
-              <td style="font-family:monospace; color:#94a3b8;">${formatPortPair(rail)}</td>
+              <td style="font-family:monospace; color:var(--text-muted);">${formatPortPair(rail)}</td>
               <td><input type="text" class="mp-num" data-batch-field="in_isink" data-rail-id="${escHtml(rail.id)}" value="${escHtml(rail.inputs.in_isink)}"></td>
               <td><input type="text" class="mp-num" data-batch-field="in_vdrop" data-rail-id="${escHtml(rail.id)}" value="${escHtml(rail.inputs.in_vdrop)}"></td>
-              <td style="font-family:monospace; color:#4ade80; font-weight:700;" data-rtotal-cell="${escHtml(rail.id)}">${(rTot * 1e3).toFixed(2)} mΩ</td>
+              <td style="font-family:monospace; color:var(--green); font-weight:700;" data-rtotal-cell="${escHtml(rail.id)}">${(rTot * 1e3).toFixed(2)} mΩ</td>
               <td>${estCell}</td>
               <td><input type="text" class="mp-num" data-batch-field="sim_vdc" data-rail-id="${escHtml(rail.id)}" value="${escHtml(rail.inputs.sim_vdc)}"></td>
               <td>${fitCell} <button type="button" class="mp-mini-btn" data-fit-one="${escHtml(rail.id)}">피팅</button></td>
@@ -1177,24 +1326,24 @@
         const p = f ? f.params : null;
         const rTot = f ? (isB ? f.R_total : f.Rdc) : computeRTotalOhm(rail);
         const rmsHtml = f
-          ? `<span style="color:${f.rmsDb < 0.5 ? '#4ade80' : (f.rmsDb < 2 ? '#fbbf24' : '#f87171')}; font-weight:700;">${f.rmsDb.toFixed(3)} dB</span>`
-          : '<span style="color:#94a3b8;">미피팅</span>';
+          ? `<span style="color:${f.rmsDb < 0.5 ? 'var(--green)' : (f.rmsDb < 2 ? 'var(--yellow)' : 'var(--red)')}; font-weight:700;">${f.rmsDb.toFixed(3)} dB</span>`
+          : '<span style="color:var(--text-muted);">미피팅</span>';
         const idHtml = f && f.identifiability
           ? (f.identifiability.unidentifiableList.length === 0
-            ? '<span style="color:#4ade80;">식별 가능</span>'
-            : `<span style="color:#fbbf24;">주의 (${f.identifiability.unidentifiableList.length})</span>`)
+            ? '<span style="color:var(--green);">식별 가능</span>'
+            : `<span style="color:var(--yellow);">주의 (${f.identifiability.unidentifiableList.length})</span>`)
           : '-';
         tableRows += `
           <tr>
-            <td><span class="mp-dot" style="display:inline-block; background:${col}; margin-right:5px;"></span><b>${escHtml(rail.name)}</b></td>
+            <td><span class="mp-dot" style="display:inline-block; background:${railColor(idx)}; margin-right:5px;"></span><b>${escHtml(rail.name)}</b></td>
             <td style="font-family:monospace;">${formatPortPair(rail)}</td>
-            <td style="font-family:monospace; color:#4ade80;">${(rTot * 1e3).toFixed(2)}</td>
+            <td style="font-family:monospace; color:var(--green);">${(rTot * 1e3).toFixed(2)}</td>
             <td style="font-family:monospace;">${p ? (p.C_bulk * 1e6).toFixed(0) : '-'}</td>
-            ${isB ? `<td style="font-family:monospace; color:#fbbf24;">${p ? (p.R_plane * 1e3).toFixed(2) : '-'}</td>` : ''}
-            ${isB ? `<td style="font-family:monospace; color:#fbbf24;">${p ? (p.L_plane * 1e12).toFixed(1) : '-'}</td>` : ''}
-            <td style="font-family:monospace; color:#38bdf8;">${p ? (p.C_m1 * 1e6).toFixed(1) : '-'}</td>
-            <td style="font-family:monospace; color:#c084fc;">${p ? (p.C_m2 * 1e6).toFixed(1) : '-'}</td>
-            ${isB ? `<td style="font-family:monospace; color:#fb923c;">${p ? (p.L_dut * 1e12).toFixed(1) : '-'}</td>` : ''}
+            ${isB ? `<td style="font-family:monospace; color:var(--yellow);">${p ? (p.R_plane * 1e3).toFixed(2) : '-'}</td>` : ''}
+            ${isB ? `<td style="font-family:monospace; color:var(--yellow);">${p ? (p.L_plane * 1e12).toFixed(1) : '-'}</td>` : ''}
+            <td style="font-family:monospace; color:var(--accent);">${p ? (p.C_m1 * 1e6).toFixed(1) : '-'}</td>
+            <td style="font-family:monospace; color:var(--purple);">${p ? (p.C_m2 * 1e6).toFixed(1) : '-'}</td>
+            ${isB ? `<td style="font-family:monospace; color:var(--orange);">${p ? (p.L_dut * 1e12).toFixed(1) : '-'}</td>` : ''}
             <td style="font-family:monospace;">${rmsHtml}</td>
             <td>${idHtml}</td>
             <td><button type="button" class="mp-mini-btn" data-sum-open="${escHtml(rail.id)}">상세</button></td>
@@ -1238,7 +1387,7 @@
             <h2>📈 전체 파워 |Z(f)| 겹쳐보기 비교 (색상 실선: 추출 RLC 모델 · 밝은 점선: 원본 측정 데이터)</h2>
             <canvas id="mpOverlayCanvas" width="700" height="320" style="width:100%; height:320px;"></canvas>
             <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:6px; font-size:10.5px;">
-              ${enabledRails.map((r, i) => `<span style="color:${RAIL_COLORS[i % RAIL_COLORS.length]};">― ${escHtml(r.name)} (${formatPortPair(r)})</span>`).join('')}
+              ${enabledRails.map((r, i) => `<span style="color:${railColor(i)}; font-weight:600;">― ${escHtml(r.name)} (${formatPortPair(r)})</span>`).join('')}
             </div>
           </div>
 
@@ -1356,8 +1505,9 @@
         const getF = (x) => Math.pow(10, logFmin + ((x - leftPad) / plotW) * (logFmax - logFmin));
 
         // 그리드
-        ctx.strokeStyle = '#26354a'; ctx.lineWidth = 1;
-        ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
+        const light = isLightTheme();
+        ctx.strokeStyle = light ? '#cbd5e1' : '#26354a'; ctx.lineWidth = 1;
+        ctx.fillStyle = light ? '#334155' : '#64748b'; ctx.font = '9px monospace';
         for (let e = logFmin; e <= logFmax; e++) {
           const x = getX(Math.pow(10, e));
           ctx.beginPath(); ctx.moveTo(x, topPad); ctx.lineTo(x, topPad + plotH); ctx.stroke();
@@ -1370,11 +1520,11 @@
           const lbl = zt < 0.1 ? (zt * 1000).toFixed(zt < 0.001 ? 2 : 0) + 'm' : zt.toPrecision(1);
           ctx.fillText(lbl, 6, y + 3);
         }
-        ctx.strokeStyle = '#475569'; ctx.strokeRect(leftPad, topPad, plotW, plotH);
+        ctx.strokeStyle = light ? '#94a3b8' : '#475569'; ctx.strokeRect(leftPad, topPad, plotW, plotH);
 
         // 각 파워 곡선 그리기 (모델 실선을 먼저 그린 뒤 원본 측정 점선을 위에 겹쳐 정합 가시성 확보)
         rails.forEach((rail, idx) => {
-          const col = RAIL_COLORS[idx % RAIL_COLORS.length];
+          const col = railColor(idx);
           if (rail.fitResult && rail.fitResult.evaluateZ) {
             ctx.strokeStyle = col;
             ctx.lineWidth = 2.6;
@@ -1389,7 +1539,7 @@
           }
           if (rail.extracted && rail.extracted.points.length > 1) {
             ctx.save();
-            ctx.strokeStyle = '#f8fafc';
+            ctx.strokeStyle = light ? '#1e293b' : '#f8fafc';
             ctx.globalAlpha = 0.72;
             ctx.lineWidth = 1.5;
             ctx.setLineDash([4, 4]);
@@ -1406,16 +1556,16 @@
         // 호버 툴팁
         if (summaryHover.inside && summaryHover.x >= leftPad && summaryHover.x <= leftPad + plotW && summaryHover.y >= topPad && summaryHover.y <= topPad + plotH) {
           const curF = getF(summaryHover.x);
-          ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+          ctx.strokeStyle = light ? 'rgba(51,65,85,0.45)' : 'rgba(148,163,184,0.45)';
           ctx.setLineDash([3, 3]);
           ctx.beginPath(); ctx.moveTo(summaryHover.x, topPad); ctx.lineTo(summaryHover.x, topPad + plotH); ctx.stroke();
           ctx.setLineDash([]);
-          const tipItems = [{ text: `주파수: ${core.formatFreq(curF)}`, color: '#38bdf8' }];
+          const tipItems = [{ text: `주파수: ${core.formatFreq(curF)}`, color: light ? '#0369a1' : '#38bdf8' }];
           rails.forEach((r, idx) => {
             if (r.fitResult && r.fitResult.evaluateZ) {
               tipItems.push({
                 text: `${r.name}: ${core.formatOhm(r.fitResult.evaluateZ(curF))}`,
-                color: RAIL_COLORS[idx % RAIL_COLORS.length],
+                color: railColor(idx),
               });
             }
           });
@@ -1426,8 +1576,8 @@
           let tx = summaryHover.x + 10, ty = summaryHover.y - th - 6;
           if (tx + tw > leftPad + plotW) tx = summaryHover.x - tw - 10;
           if (ty < topPad) ty = summaryHover.y + 10;
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-          ctx.strokeStyle = '#38bdf8';
+          ctx.fillStyle = light ? 'rgba(255, 255, 255, 0.96)' : 'rgba(15, 23, 42, 0.95)';
+          ctx.strokeStyle = light ? '#0284c7' : '#38bdf8';
           ctx.lineWidth = 1.2;
           ctx.fillRect(tx, ty, tw, th);
           ctx.strokeRect(tx, ty, tw, th);
@@ -1534,6 +1684,14 @@
       state.netlistExportMode = mode || 'single';
     }
 
+    function refreshTheme() {
+      if (!state.active) return;
+      renderBar();
+      if (state.activeRailId === '__summary__') {
+        renderSummaryView();
+      }
+    }
+
     return {
       state,
       loadMultiPortText,
@@ -1554,6 +1712,7 @@
       setNetlistExportMode,
       setMarkerFold,
       renderBar,
+      refreshTheme,
       formatPortPair,
     };
   }

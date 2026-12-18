@@ -74,9 +74,9 @@ export class ThreeRenderer {
     }
 
     _setupLights() {
-        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.85);
-        hemiLight.position.set(0, 30, 0);
-        this.scene.add(hemiLight);
+        this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.85);
+        this.hemiLight.position.set(0, 30, 0);
+        this.scene.add(this.hemiLight);
 
         const keyLight = new THREE.DirectionalLight(0xffffff, 1.55);
         keyLight.position.set(16, 28, 20);
@@ -103,21 +103,55 @@ export class ThreeRenderer {
     }
 
     _setupFloor() {
-        const floorY = -1.65;
-        const grid = new THREE.GridHelper(44, 44, 0x334155, 0x1e293b);
-        grid.position.y = floorY;
-        grid.material.opacity = 0.48;
-        grid.material.transparent = true;
-        this.scene.add(grid);
+        this.floorY = -1.65;
+        this.floorGrid = new THREE.GridHelper(44, 44, 0x334155, 0x1e293b);
+        this.floorGrid.position.y = this.floorY;
+        this.floorGrid.material.opacity = 0.48;
+        this.floorGrid.material.transparent = true;
+        this.scene.add(this.floorGrid);
 
-        const shadowPlane = new THREE.Mesh(
+        this.shadowPlane = new THREE.Mesh(
             new THREE.PlaneGeometry(50, 50),
             new THREE.ShadowMaterial({ opacity: 0.32 })
         );
-        shadowPlane.rotation.x = -Math.PI / 2;
-        shadowPlane.position.y = floorY + 0.01;
-        shadowPlane.receiveShadow = true;
-        this.scene.add(shadowPlane);
+        this.shadowPlane.rotation.x = -Math.PI / 2;
+        this.shadowPlane.position.y = this.floorY + 0.01;
+        this.shadowPlane.receiveShadow = true;
+        this.scene.add(this.shadowPlane);
+    }
+
+    /**
+     * 다크 / 라이트 테마 전환 시 3D 바닥 그리드 및 환경 조명 조정
+     * @param {'dark'|'light'} theme
+     */
+    setTheme(theme) {
+        const isLight = theme === 'light';
+        if (this.floorGrid) {
+            this.scene.remove(this.floorGrid);
+            this.floorGrid.geometry.dispose();
+            if (Array.isArray(this.floorGrid.material)) {
+                this.floorGrid.material.forEach((m) => m.dispose());
+            } else if (this.floorGrid.material) {
+                this.floorGrid.material.dispose();
+            }
+            this.floorGrid = new THREE.GridHelper(
+                44,
+                44,
+                isLight ? 0x94a3b8 : 0x334155,
+                isLight ? 0xcbd5e1 : 0x1e293b
+            );
+            this.floorGrid.position.y = this.floorY;
+            this.floorGrid.material.opacity = isLight ? 0.65 : 0.48;
+            this.floorGrid.material.transparent = true;
+            this.scene.add(this.floorGrid);
+        }
+        if (this.shadowPlane && this.shadowPlane.material) {
+            this.shadowPlane.material.opacity = isLight ? 0.16 : 0.32;
+        }
+        if (this.hemiLight) {
+            this.hemiLight.groundColor.setHex(isLight ? 0xe2e8f0 : 0x0f172a);
+            this.hemiLight.intensity = isLight ? 1.05 : 0.85;
+        }
     }
 
     _setupMaterials() {

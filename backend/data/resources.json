@@ -16,6 +16,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 1,
       "loans": []
     },
     {
@@ -34,6 +36,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 2,
       "loans": []
     },
     {
@@ -52,6 +56,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 3,
       "loans": []
     },
     {
@@ -70,6 +76,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 4,
       "loans": []
     },
     {
@@ -88,6 +96,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 5,
       "loans": []
     },
     {
@@ -106,6 +116,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 6,
       "loans": []
     },
     {
@@ -124,6 +136,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 7,
       "loans": []
     },
     {
@@ -142,6 +156,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 8,
       "loans": []
     },
     {
@@ -154,12 +170,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #1",
-      "lab_level": "1단",
+      "lab_level": "B1 - 상단",
       "shop_qty": 1,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 9,
       "loans": []
     },
     {
@@ -172,12 +190,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #1",
-      "lab_level": "2단",
+      "lab_level": "B1 - 중단",
       "shop_qty": 0,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 10,
       "loans": []
     },
     {
@@ -190,12 +210,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #1",
-      "lab_level": "3단",
+      "lab_level": "B1 - 하단",
       "shop_qty": 0,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 11,
       "loans": []
     },
     {
@@ -208,12 +230,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #2",
-      "lab_level": "1단",
+      "lab_level": "B1 - 상단",
       "shop_qty": 0,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 12,
       "loans": []
     },
     {
@@ -226,12 +250,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #2",
-      "lab_level": "2단",
+      "lab_level": "B1 - 중단",
       "shop_qty": 0,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 13,
       "loans": []
     },
     {
@@ -244,12 +270,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #3",
-      "lab_level": "1단",
+      "lab_level": "B1 - 상단",
       "shop_qty": 7,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 14,
       "loans": []
     },
     {
@@ -262,12 +290,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #3",
-      "lab_level": "2단",
+      "lab_level": "B1 - 중단",
       "shop_qty": 1,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 15,
       "loans": []
     },
     {
@@ -280,12 +310,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #3",
-      "lab_level": "3단",
+      "lab_level": "B1 - 하단",
       "shop_qty": 0,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 16,
       "loans": []
     },
     {
@@ -304,6 +336,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 17,
       "loans": []
     },
     {
@@ -322,6 +356,8 @@
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 18,
       "loans": []
     },
     {
@@ -334,12 +370,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #4",
-      "lab_level": "1단",
+      "lab_level": "B1 - 상단",
       "shop_qty": 0,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 19,
       "loans": []
     },
     {
@@ -352,12 +390,14 @@
       "total_qty": 0,
       "lab_qty": 0,
       "lab_zone": "캐비닛 #4",
-      "lab_level": "2단",
+      "lab_level": "B1 - 중단",
       "shop_qty": 1,
       "lent_out_qty": 0,
       "borrowed_in_qty": 0,
       "image": "",
       "note": "",
+      "is_unused": false,
+      "order": 20,
       "loans": []
     }
   ],
@@ -527,5 +567,5 @@
       ]
     }
   ],
-  "updated_at": "2026-12-12T00:33:01"
+  "updated_at": "2026-12-18T09:26:07"
 }

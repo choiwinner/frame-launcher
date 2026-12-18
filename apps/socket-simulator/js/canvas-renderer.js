@@ -14,6 +14,7 @@ export class CanvasRenderer {
         this.SCALE = 25;
         this.displayWidth = 0;
         this.displayHeight = 0;
+        this.theme = 'dark';
         this.onResizeCallback = null;
 
         // ResizeObserver로 캔버스 크기 자동 조정
@@ -30,6 +31,10 @@ export class CanvasRenderer {
         if (this.displayWidth < 10 || this.displayHeight < 10) {
             setTimeout(() => this._initResize(), 100);
         }
+    }
+
+    setTheme(theme) {
+        this.theme = theme === 'light' ? 'light' : 'dark';
     }
 
     setOnResize(callback) {
@@ -56,16 +61,23 @@ export class CanvasRenderer {
         const h = this.displayHeight;
         this.ctx.clearRect(0, 0, w, h);
 
-        // 다크 그라디언트 배경
+        const isLight = this.theme === 'light';
+        // 테마별 그라디언트 배경
         const grad = this.ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
-        grad.addColorStop(0, '#162238');
-        grad.addColorStop(0.75, '#0b1120');
-        grad.addColorStop(1, '#070b14');
+        if (isLight) {
+            grad.addColorStop(0, '#f8fafc');
+            grad.addColorStop(0.75, '#eef2f7');
+            grad.addColorStop(1, '#e2e8f0');
+        } else {
+            grad.addColorStop(0, '#162238');
+            grad.addColorStop(0.75, '#0b1120');
+            grad.addColorStop(1, '#070b14');
+        }
         this.ctx.fillStyle = grad;
         this.ctx.fillRect(0, 0, w, h);
 
         // 미세 엔지니어링 그리드
-        this.ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+        this.ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.065)' : 'rgba(148, 163, 184, 0.05)';
         this.ctx.lineWidth = 1;
         const step = 28;
         this.ctx.beginPath();
@@ -228,27 +240,34 @@ export class CanvasRenderer {
         this.drawText(cx, dk_top - 7, 'DIAL', '#ffffff', '700 9px Inter');
 
         // --- 참조 지시선 (우측 범례와 겹치지 않도록 선 길이 자동 보정) ---
+        const isLight = this.theme === 'light';
         const lineHalfW = Math.min(280, Math.max(190, this.displayWidth / 2 - 48));
+        const colErrLine = isLight ? '#dc2626' : '#f87171';
+        const colErrText = isLight ? '#b91c1c' : '#fca5a5';
+        const colGapLine = isLight ? '#ea580c' : '#fb923c';
+        const colGapText = isLight ? '#c2410c' : '#fdba74';
+        const colSpaceLine = isLight ? '#0284c7' : '#38bdf8';
+        const colSpaceText = isLight ? '#0369a1' : '#7dd3fc';
 
         if (device_crushed) {
             const intended_top = p_dev_bottom - d_h * SCALE;
-            this.drawArrowLine(cx + 166, intended_top, cx + 166, p_dev_top, '#f87171', 2);
-            this.drawText(cx + 174, (intended_top + p_dev_top) / 2, `Crushed ${short_len.toFixed(2)} mm`, '#fca5a5', '700 11px Inter', 'left');
+            this.drawArrowLine(cx + 166, intended_top, cx + 166, p_dev_top, colErrLine, 2);
+            this.drawText(cx + 174, (intended_top + p_dev_top) / 2, `Crushed ${short_len.toFixed(2)} mm`, colErrText, '700 11px Inter', 'left');
         } else if (space >= s_initial_stack - 1e-5) {
-            this.drawArrowLine(cx, p_dev_top, cx, p_hs_bottom, '#fb923c', 2);
-            this.drawText(cx + 12, (p_dev_top + p_hs_bottom) / 2, `Gap ${short_len.toFixed(2)} mm`, '#fdba74', '700 11px Inter', 'left');
+            this.drawArrowLine(cx, p_dev_top, cx, p_hs_bottom, colGapLine, 2);
+            this.drawText(cx + 12, (p_dev_top + p_hs_bottom) / 2, `Gap ${short_len.toFixed(2)} mm`, colGapText, '700 11px Inter', 'left');
         }
 
         // Limit 라인
         const limit_y = base_y - val1 * SCALE;
-        this.drawLine(cx - lineHalfW, limit_y, cx + lineHalfW, limit_y, '#f87171', 1.4, [6, 4]);
-        this.drawText(cx - lineHalfW, limit_y - 12, `Limit: ${val1.toFixed(2)} mm`, '#fca5a5', '600 11px Inter', 'left');
+        this.drawLine(cx - lineHalfW, limit_y, cx + lineHalfW, limit_y, colErrLine, 1.4, [6, 4]);
+        this.drawText(cx - lineHalfW, limit_y - 12, `Limit: ${val1.toFixed(2)} mm`, colErrText, '600 11px Inter', 'left');
 
         // Space 라인
         const space_y = base_y - space * SCALE;
         const spaceLabelOffset = Math.abs(space_y - limit_y) < 16 ? 14 : -12;
-        this.drawLine(cx - lineHalfW, space_y, cx + lineHalfW, space_y, '#38bdf8', 1.4, [6, 4]);
-        this.drawText(cx + lineHalfW, space_y + spaceLabelOffset, `Space: ${space.toFixed(2)} mm`, '#7dd3fc', '600 11px Inter', 'right');
+        this.drawLine(cx - lineHalfW, space_y, cx + lineHalfW, space_y, colSpaceLine, 1.4, [6, 4]);
+        this.drawText(cx + lineHalfW, space_y + spaceLabelOffset, `Space: ${space.toFixed(2)} mm`, colSpaceText, '600 11px Inter', 'right');
     }
 
     // =====================================================
@@ -350,29 +369,36 @@ export class CanvasRenderer {
             this.drawRect(cx + hs_outer - side_fin_len, fy - side_fin_thick / 2, cx + hs_outer, fy + side_fin_thick / 2, '#cbd5e1', '#64748b', 1);
         }
 
-        this.drawText(cx, fin_top_y - 16, 'Heat Sink', '#cbd5e1', '700 13px Inter');
+        const isLight = this.theme === 'light';
+        this.drawText(cx, fin_top_y - 16, 'Heat Sink', isLight ? '#1e293b' : '#cbd5e1', '700 13px Inter');
 
         // --- 참조 지시선 (우측 범례와 겹치지 않도록 선 길이 자동 보정) ---
         const lineHalfW = Math.min(295, Math.max(200, this.displayWidth / 2 - 48));
+        const colErrLine = isLight ? '#dc2626' : '#f87171';
+        const colErrText = isLight ? '#b91c1c' : '#fca5a5';
+        const colGapLine = isLight ? '#ea580c' : '#fb923c';
+        const colGapText = isLight ? '#c2410c' : '#fdba74';
+        const colTargetLine = isLight ? '#0284c7' : '#38bdf8';
+        const colTargetText = isLight ? '#0369a1' : '#7dd3fc';
 
         if (device_crushed) {
             const intended_top = p_dev_bottom - d_h * SCALE;
-            this.drawArrowLine(cx + 166, intended_top, cx + 166, p_dev_top, '#f87171', 2);
-            this.drawText(cx + 174, (intended_top + p_dev_top) / 2, `Crushed ${short_len.toFixed(2)} mm`, '#fca5a5', '700 11px Inter', 'left');
+            this.drawArrowLine(cx + 166, intended_top, cx + 166, p_dev_top, colErrLine, 2);
+            this.drawText(cx + 174, (intended_top + p_dev_top) / 2, `Crushed ${short_len.toFixed(2)} mm`, colErrText, '700 11px Inter', 'left');
         } else if (val2 >= s_initial_stack - 1e-5) {
-            this.drawArrowLine(cx, p_dev_top, cx, p_hs_groove_top, '#fb923c', 2);
-            this.drawText(cx + 12, (p_dev_top + p_hs_groove_top) / 2, `Gap ${short_len.toFixed(2)} mm`, '#fdba74', '700 11px Inter', 'left');
+            this.drawArrowLine(cx, p_dev_top, cx, p_hs_groove_top, colGapLine, 2);
+            this.drawText(cx + 12, (p_dev_top + p_hs_groove_top) / 2, `Gap ${short_len.toFixed(2)} mm`, colGapText, '700 11px Inter', 'left');
         }
 
         // Limit 라인
         const limit_y = base_y - val1 * SCALE;
-        this.drawLine(cx - lineHalfW, limit_y, cx + lineHalfW, limit_y, '#f87171', 1.4, [6, 4]);
-        this.drawText(cx - lineHalfW, limit_y - 12, `Limit: ${val1.toFixed(2)} mm`, '#fca5a5', '600 11px Inter', 'left');
+        this.drawLine(cx - lineHalfW, limit_y, cx + lineHalfW, limit_y, colErrLine, 1.4, [6, 4]);
+        this.drawText(cx - lineHalfW, limit_y - 12, `Limit: ${val1.toFixed(2)} mm`, colErrText, '600 11px Inter', 'left');
 
         // Target 라인
         const target_y = base_y - val2 * SCALE;
         const targetLabelOffset = Math.abs(target_y - limit_y) < 16 ? 14 : -12;
-        this.drawLine(cx - lineHalfW, target_y, cx + lineHalfW, target_y, '#38bdf8', 1.4, [6, 4]);
-        this.drawText(cx + lineHalfW, target_y + targetLabelOffset, `Target: ${val2.toFixed(2)} mm`, '#7dd3fc', '600 11px Inter', 'right');
+        this.drawLine(cx - lineHalfW, target_y, cx + lineHalfW, target_y, colTargetLine, 1.4, [6, 4]);
+        this.drawText(cx + lineHalfW, target_y + targetLabelOffset, `Target: ${val2.toFixed(2)} mm`, colTargetText, '600 11px Inter', 'right');
     }
 }

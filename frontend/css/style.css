@@ -5,6 +5,7 @@
 
 /* --- 커스텀 프로퍼티 (디자인 토큰) --- */
 :root {
+    color-scheme: dark;
     /* 배경색 */
     --bg-primary: #090e1a;
     --bg-secondary: #111827;
@@ -168,6 +169,37 @@ body::before {
     color: var(--text-muted);
     font-weight: 500;
     letter-spacing: 0.02em;
+}
+
+/* --- 우측 헤더 컨트롤 (검색창 + 테마 전환) --- */
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.theme-toggle-btn {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(15, 23, 42, 0.85);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all var(--transition-fast);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.theme-toggle-btn:hover {
+    border-color: var(--border-hover);
+    background: var(--accent-glow);
 }
 
 /* --- 검색창 --- */
@@ -1112,8 +1144,12 @@ body::before {
         align-items: stretch;
         gap: 14px;
     }
-    .search-box {
+    .header-right {
         width: 100%;
+    }
+    .search-box {
+        width: auto;
+        flex: 1;
     }
     .toolbar {
         flex-direction: column;
@@ -1164,4 +1200,255 @@ body::before {
 }
 ::-webkit-scrollbar-thumb:hover {
     background: rgba(148, 163, 184, 0.38);
+}
+
+/* ============================================
+   라이트 모드 테마 오버라이드 (고대비 가독성 보장)
+   ============================================ */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg-primary: #f4f7fb;
+    --bg-secondary: #ffffff;
+    --bg-surface: rgba(255, 255, 255, 0.94);
+    --bg-surface-hover: #ffffff;
+    --bg-elevated: #f1f5f9;
+    --bg-modal: rgba(241, 245, 249, 0.97);
+
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #475569;
+
+    --border-subtle: rgba(15, 23, 42, 0.11);
+    --border-medium: rgba(15, 23, 42, 0.2);
+    --border-hover: rgba(79, 70, 229, 0.5);
+
+    --accent-primary: #4f46e5;
+    --accent-secondary: #7c3aed;
+    --accent-glow: rgba(79, 70, 229, 0.1);
+}
+
+:root[data-theme="light"] body {
+    background-color: var(--bg-primary);
+    background-image:
+        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(99, 102, 241, 0.12), transparent 70%),
+        linear-gradient(180deg, #f8fafc 0%, #eef2f8 55%, #f4f7fb 100%);
+    color: var(--text-primary);
+}
+
+:root[data-theme="light"] body::before {
+    background-image: radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+}
+
+:root[data-theme="light"] .bg-glow {
+    opacity: 0.2;
+}
+
+:root[data-theme="light"] .header {
+    background: rgba(255, 255, 255, 0.88);
+    border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .header-title {
+    background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+:root[data-theme="light"] .search-box,
+:root[data-theme="light"] .theme-toggle-btn {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.14);
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+:root[data-theme="light"] .theme-toggle-btn:hover {
+    background: #eef2ff;
+    border-color: rgba(79, 70, 229, 0.45);
+    color: #3730a3;
+}
+
+:root[data-theme="light"] .search-shortcut {
+    background: #f1f5f9;
+    border-color: rgba(15, 23, 42, 0.12);
+    color: #475569;
+}
+
+:root[data-theme="light"] .category-btn {
+    background: #ffffff;
+    color: #334155;
+    border-color: rgba(15, 23, 42, 0.13);
+}
+
+:root[data-theme="light"] .category-btn:hover {
+    background: #eef2ff;
+    color: #3730a3;
+}
+
+:root[data-theme="light"] .category-btn.active {
+    color: #ffffff;
+}
+
+:root[data-theme="light"] .stat-pill {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.12);
+    color: #334155;
+}
+
+:root[data-theme="light"] .card {
+    background-color: #ffffff;
+    border-color: rgba(15, 23, 42, 0.11);
+    box-shadow:
+        0 4px 16px rgba(15, 23, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="light"] .card:hover,
+:root[data-theme="light"] .card:focus-visible {
+    background-color: #ffffff;
+    box-shadow:
+        0 14px 30px rgba(15, 23, 42, 0.12),
+        0 0 0 1px var(--card-accent-border, var(--border-hover));
+}
+
+:root[data-theme="light"] .card-author {
+    color: #1e293b;
+    background: #f1f5f9;
+    border-color: rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme="light"] .status-ready {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #15803d;
+}
+
+:root[data-theme="light"] .status-placeholder {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #475569;
+}
+
+:root[data-theme="light"] .card-preview {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.11);
+}
+
+:root[data-theme="light"] .preview-window {
+    background:
+        radial-gradient(circle at 85% 90%, var(--card-accent-soft, rgba(79, 70, 229, 0.1)), transparent 65%),
+        linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+}
+
+:root[data-theme="light"] .preview-topbar {
+    background: #e2e8f0;
+    border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .preview-url {
+    color: #334155;
+}
+
+:root[data-theme="light"] .preview-badge-icon {
+    background: #ffffff;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .skeleton-bar {
+    background: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .skeleton-chip {
+    background: rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .card-category {
+    background: #f1f5f9;
+    border-color: rgba(15, 23, 42, 0.12);
+    color: #334155;
+}
+
+:root[data-theme="light"] .card-arrow {
+    background: #f1f5f9;
+    border-color: rgba(15, 23, 42, 0.14);
+    color: #334155;
+}
+
+:root[data-theme="light"] .card.placeholder {
+    border-color: rgba(15, 23, 42, 0.22);
+    opacity: 0.82;
+}
+
+:root[data-theme="light"] .pagination-btn {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.14);
+    color: #334155;
+}
+
+:root[data-theme="light"] .pagination-btn:hover:not(:disabled) {
+    color: #3730a3;
+}
+
+:root[data-theme="light"] .modal-header {
+    background: rgba(255, 255, 255, 0.96);
+    border-bottom-color: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .modal-path {
+    background: #f1f5f9;
+    border-color: rgba(15, 23, 42, 0.12);
+    color: #475569;
+}
+
+:root[data-theme="light"] .modal-btn {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.16);
+    color: #1e293b;
+}
+
+:root[data-theme="light"] .modal-btn:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+:root[data-theme="light"] .modal-btn-close {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+:root[data-theme="light"] .modal-btn-close:hover {
+    background: #fee2e2;
+    border-color: #ef4444;
+    color: #991b1b;
+}
+
+:root[data-theme="light"] .modal-loading {
+    background: rgba(248, 250, 252, 0.92);
+    color: #334155;
+}
+
+:root[data-theme="light"] .modal-iframe-container iframe {
+    background: #f8fafc;
+}
+
+:root[data-theme="light"] .toast {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.16);
+    color: #0f172a;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] .empty-state {
+    background: rgba(255, 255, 255, 0.82);
+    border-color: rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] ::-webkit-scrollbar-thumb {
+    background: rgba(15, 23, 42, 0.22);
+}
+:root[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+    background: rgba(15, 23, 42, 0.36);
 }

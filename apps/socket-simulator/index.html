@@ -4,7 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>소켓 접촉 시뮬레이터</title>
-    <link rel="stylesheet" href="css/simulator.css?v=5">
+    <link rel="stylesheet" href="css/simulator.css?v=6">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('frame_launcher_theme') === 'light') {
+                    document.documentElement.dataset.theme = 'light';
+                }
+            } catch (_e) {}
+        })();
+    </script>
     <!-- Three.js 로컬 ES Module Import Map (100% 오프라인 지원) -->
     <script type="importmap">
     {
@@ -353,6 +362,10 @@
                     <button type="button" class="seg-btn" id="btn-view-3d">🧊 3D 뷰</button>
                 </div>
 
+                <button type="button" class="theme-pill-btn" id="btn-theme-toggle" title="다크 / 라이트 모드 전환">
+                    ☀️ 라이트
+                </button>
+
                 <div class="three-controls" id="three-controls" hidden>
                     <div class="seg-group" role="group" aria-label="3D 표시 방식">
                         <button type="button" class="seg-btn active" data-style="cutaway" title="앞면 절개 단면 보기">단면</button>
@@ -441,6 +454,6 @@
         </main>
     </div>
 
-    <script type="module" src="js/simulator.js?v=6"></script>
+    <script type="module" src="js/simulator.js?v=7"></script>
 </body>
 </html>

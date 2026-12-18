@@ -222,7 +222,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="OKins",
             spec="HBM3E",
             lab_zone="캐비닛 #1",
-            lab_level="1단",
+            lab_level="B1 - 상단",
         ),
         ResourceItem(
             id="mpga-okins-hbm4",
@@ -231,7 +231,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="OKins",
             spec="HBM4",
             lab_zone="캐비닛 #1",
-            lab_level="2단",
+            lab_level="B1 - 중단",
         ),
         ResourceItem(
             id="mpga-okins-hbm4e",
@@ -240,7 +240,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="OKins",
             spec="HBM4E",
             lab_zone="캐비닛 #1",
-            lab_level="3단",
+            lab_level="B1 - 하단",
         ),
         ResourceItem(
             id="mpga-tfe-hbm4",
@@ -249,7 +249,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="TFE",
             spec="HBM4",
             lab_zone="캐비닛 #2",
-            lab_level="1단",
+            lab_level="B1 - 상단",
         ),
         ResourceItem(
             id="mpga-tfe-hbm4e",
@@ -258,7 +258,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="TFE",
             spec="HBM4E",
             lab_zone="캐비닛 #2",
-            lab_level="2단",
+            lab_level="B1 - 중단",
         ),
         # --- Rubber Socket (3종) ---
         ResourceItem(
@@ -268,7 +268,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="",
             spec="HBM3E",
             lab_zone="캐비닛 #3",
-            lab_level="1단",
+            lab_level="B1 - 상단",
         ),
         ResourceItem(
             id="rubber-hbm4",
@@ -277,7 +277,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="",
             spec="HBM4",
             lab_zone="캐비닛 #3",
-            lab_level="2단",
+            lab_level="B1 - 중단",
         ),
         ResourceItem(
             id="rubber-hbm4e",
@@ -286,7 +286,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="",
             spec="HBM4E",
             lab_zone="캐비닛 #3",
-            lab_level="3단",
+            lab_level="B1 - 하단",
         ),
         # --- Heat Sink Debug Tool (2종) ---
         ResourceItem(
@@ -315,7 +315,7 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="",
             spec="HBM3E용",
             lab_zone="캐비닛 #4",
-            lab_level="1단",
+            lab_level="B1 - 상단",
         ),
         ResourceItem(
             id="latch-tool-hbm4",
@@ -324,9 +324,12 @@ def _create_default_data() -> ResourceStoreData:
             manufacturer="",
             spec="HBM4용",
             lab_zone="캐비닛 #4",
-            lab_level="2단",
+            lab_level="B1 - 중단",
         ),
     ]
+
+    for idx, item in enumerate(items, start=1):
+        item.order = idx
 
     return ResourceStoreData(
         items=items,
@@ -350,8 +353,28 @@ def _load_store() -> ResourceStoreData:
         raw = json.load(f)
 
     store = ResourceStoreData(**raw)
+    dirty = False
+
+    # 기존 캐비닛 레거시 단(1단~4단)을 B1/B2 구조로 자연스럽게 마이그레이션
+    legacy_cab_map = {
+        "1단": "B1 - 상단",
+        "2단": "B1 - 중단",
+        "3단": "B1 - 하단",
+        "4단": "B2 - 상단",
+    }
+    for idx, item in enumerate(store.items, start=1):
+        if item.order <= 0:
+            item.order = idx
+            dirty = True
+        if item.lab_zone.startswith("캐비닛") and item.lab_level in legacy_cab_map:
+            item.lab_level = legacy_cab_map[item.lab_level]
+            dirty = True
+
     if len(store.shop_sectors) != 8:
         store.shop_sectors = _create_default_sectors()
+        dirty = True
+
+    if dirty:
         _save_store(store)
     return store
 
@@ -464,7 +487,9 @@ def get_full_state() -> dict:
 
     enriched_items = []
     totals = {
-        "item_count": len(store.items),
+        "item_count": 0,
+        "active_item_count": 0,
+        "unused_item_count": 0,
         "total_qty": 0,
         "lab_qty": 0,
         "shop_qty": 0,
@@ -482,11 +507,16 @@ def get_full_state() -> dict:
         d["qty_diff"] = accounted - expected
         enriched_items.append(d)
 
-        totals["total_qty"] += item.total_qty
-        totals["lab_qty"] += item.lab_qty
-        totals["shop_qty"] += item.shop_qty
-        totals["lent_out_qty"] += item.lent_out_qty
-        totals["borrowed_in_qty"] += item.borrowed_in_qty
+        totals["item_count"] += 1
+        if item.is_unused:
+            totals["unused_item_count"] += 1
+        else:
+            totals["active_item_count"] += 1
+            totals["total_qty"] += item.total_qty
+            totals["lab_qty"] += item.lab_qty
+            totals["shop_qty"] += item.shop_qty
+            totals["lent_out_qty"] += item.lent_out_qty
+            totals["borrowed_in_qty"] += item.borrowed_in_qty
 
     # 기본 6개 분류 + 사용자가 추가한 신규 분류를 순서대로 통합
     categories = list(RESOURCE_CATEGORIES)
@@ -534,6 +564,7 @@ def create_item(payload: ResourceItemCreate) -> ResourceItem:
             if m:
                 para_type = f"{m.group(1)}Para"
 
+        next_order = max((i.order for i in store.items), default=0) + 1
         item = ResourceItem(
             id=new_id,
             category=category,
@@ -550,10 +581,38 @@ def create_item(payload: ResourceItemCreate) -> ResourceItem:
             borrowed_in_qty=payload.borrowed_in_qty,
             image=payload.image.strip(),
             note=payload.note.strip(),
+            is_unused=payload.is_unused,
+            order=next_order,
         )
         store.items.append(item)
         _save_store(store)
         return item
+
+
+def reorder_items(ordered_ids: list[str]) -> ResourceStoreData:
+    """전달된 ID 순서대로 자원 목록 순서를 영구 재배치"""
+    with _lock:
+        store = _load_store()
+        item_map = {item.id: item for item in store.items}
+        reordered: list[ResourceItem] = []
+        seen: set[str] = set()
+
+        for item_id in ordered_ids:
+            if item_id in item_map and item_id not in seen:
+                reordered.append(item_map[item_id])
+                seen.add(item_id)
+
+        # 전달되지 않은 항목이 있더라도 손실 없이 뒤에 유지
+        for item in store.items:
+            if item.id not in seen:
+                reordered.append(item)
+
+        for idx, item in enumerate(reordered, start=1):
+            item.order = idx
+
+        store.items = reordered
+        _save_store(store)
+        return store
 
 
 def update_item(item_id: str, payload: ResourceItemUpdate) -> Optional[ResourceItem]:

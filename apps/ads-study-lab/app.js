@@ -3473,11 +3473,28 @@
       [['44 Ohm', 29], ['38.7 Ohm', 37], ['34.1 Ohm', 45], ['30 Ohm', 53]].forEach(([z, x]) => { b.add('TLIN', x, 32, 0, { Z: z, E: '22', F: '1 GHz' }); b.wire(x - 5, 32, x - 3, 32); });
       b.wire(56, 32, 60, 32); split(60, 32, 'taper');
       b.add('Tran', 58, 6, 0, { StopTime: '5 nsec', MaxTimeStep: '0.005 nsec' });
+    } },
+    /* 예제 12 와 같은 두 회로에 PRBS 를 넣어 EYE 로 견준다. 예제 12 처럼 갈래 끝을 60 Ω 으로 정합하면 분기점 반사는 정합된 송신단에서 사라져
+       두 회로의 EYE 가 같다(둘 다 375 mV). 그래서 여기서는 갈래 끝을 종단 없이 입력 용량 1 pF 만 달았다: DUT 에서 되돌아온 반사가 분기점을
+       다시 지나야 하므로 분기점의 모양이 EYE 에 드러난다(5 Gbps: 계단 348 mV · 46 ps, 테이퍼 412 mV · 39 ps). 테이퍼가 늘 이기지는 않는다:
+       입력 용량을 2 pF 로 올리면 5 Gbps 에서 175 mV 대 159 mV 로 뒤집힌다. StopTime 25.4 ns 는 PRBS7 한 주기(127비트)라 접은 그림이 정상 상태다. */
+    { title: '13 분기 · 테이퍼 EYE 비교 — DUT 입력이 열려 있을 때 (VtPRBS, Tran)', eye: true, short: '분기 EYE', kind: 'EYE', build(b) {
+      const src = (y) => { b.add('VtPRBS', 6, y + 8, 0, { Vlow: '0 V', Vhigh: '1 V', BitRate: '5 GHz', RiseTime: '60 psec', FallTime: '60 psec' }); b.add('GROUND', 6, y + 10); b.add('R', 12, y, 0, { R: '50 Ohm' }); b.wire(6, y + 6, 6, y, 10, y);
+        b.add('TLIN', 21, y, 0, { Z: '50 Ohm', E: '360', F: '1 GHz' }); b.wire(14, y, 18, y); };
+      const split = (x, y, tag) => { b.add('TLIN', x + 7, y, 0, { Z: '60 Ohm', E: '180', F: '1 GHz' }); b.wire(x, y, x + 4, y); b.wire(x + 10, y, x + 16, y, x + 16, y + 2); b.label(x + 12, y, 'Vdut_' + tag);
+        b.add('C', x + 16, y + 4, 1, { C: '1 pF' }); b.add('GROUND', x + 16, y + 6);
+        b.add('TLIN', x + 7, y + 10, 0, { Z: '60 Ohm', E: '180', F: '1 GHz' }); b.wire(x, y, x, y + 10, x + 4, y + 10); b.wire(x + 10, y + 10, x + 16, y + 10, x + 16, y + 12);
+        b.add('C', x + 16, y + 14, 1, { C: '1 pF' }); b.add('GROUND', x + 16, y + 16); };
+      src(8); b.wire(24, 8, 30, 8); split(30, 8, 'step');
+      src(32);
+      [['44 Ohm', 29], ['38.7 Ohm', 37], ['34.1 Ohm', 45], ['30 Ohm', 53]].forEach(([z, x]) => { b.add('TLIN', x, 32, 0, { Z: z, E: '22', F: '1 GHz' }); b.wire(x - 5, 32, x - 3, 32); });
+      b.wire(56, 32, 60, 32); split(60, 32, 'taper');
+      b.add('Tran', 58, 6, 0, { StopTime: '25.4 nsec', MaxTimeStep: '5 psec' });
     } }
   ];
 
   /* 과제는 빈 화면에 직접 그리는 연습이고, ex 는 그 완성본인 예제의 번호(0부터)다. 화면에서는 과제 옆에 "완성본 ① …" 칩으로,
-     예제 줄에서는 그 칩에 "과제 n 완성본" 표시로 짝을 보인다. 예제 6 · 8 · 10 · 11 · 12 는 짝이 없는 보기용이다. */
+     예제 줄에서는 그 칩에 "과제 n 완성본" 표시로 짝을 보인다. 예제 6 · 8 · 10 · 11 · 12 · 13 은 짝이 없는 보기용이다. */
   const TASKS = [
     { id: 't1', ex: 0, title: '전압 분배기 — 배치 · 배선 · DC',
       goal: '소자를 놓고, 돌리고, 잇고, 값을 고치고, 해석하는 기본 순서를 한 번 끝까지 해 봅니다. 목표: Vout = 2.5 V.',

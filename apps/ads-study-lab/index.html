@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ADS Study Lab</title>
-<link rel="stylesheet" href="./style.css?v=b6e3ca58b0">
+<link rel="stylesheet" href="./style.css?v=0e9a8aaf2d">
 <script>
 (function () {
   try {
@@ -140,6 +140,10 @@
           <li><b>지워지는 주파수는 구간 길이가 정합니다.</b> 구간 길이가 L인 4단 테이퍼의 첫 주파수는 f ≈ c / (8·L·√ε<sub>eff</sub>)입니다. L = 10 mm, ε<sub>eff</sub> = 3.3이면 약 2.1 GHz입니다.</li>
           <li><b>받는 쪽 전압은 거의 그대로입니다.</b> 손실 없이 완벽하게 정합해도 30 Ω 쪽 전압은 √(30/50) = 0.775배이고, 정합하지 않으면 0.75배입니다. 테이퍼로 얻는 것은 전압이 아니라 <b>되돌아가는 반사가 줄어드는 것</b>입니다. 송신단이 정합돼 있지 않을 때 그 반사가 다시 튀어 수신단에 늦게 도착하는 것을 막습니다.</li></ul>
         <a class="tolab" href="#lab-channel">실습실 2의 “분기 정합 ① · ②” 예제에서 계단 한 번과 4단 테이퍼 비교하기</a>
+        <p><b>EYE로 보면 조건에 따라 결과가 갈립니다.</b> 송신단과 갈래 끝이 모두 정합돼 있으면 분기점에서 되돌아간 반사는 송신단에서 사라지므로, 테이퍼가 있든 없든 수신단 EYE 높이는 사실상 같습니다(예제 12의 회로에 5 Gbps를 넣어 계산하면 둘 다 375 mV). 차이는 반사가 한 번 더 분기점을 지날 때 나타납니다. 테스터 보드처럼 갈래 끝이 종단 없이 제품 입력 용량만 달려 있으면, 제품에서 되돌아온 신호가 분기점과 송신단 사이를 오가며 다음 비트에 겹칩니다.</p>
+        <ul><li><b>회로도 연습장 예제 13의 조건</b>(50 Ω 송신, 60 Ω 두 갈래, 갈래 끝 1 pF, 5 Gbps)에서 EYE 높이는 계단 한 번 348 mV, 4단 테이퍼 412 mV이고 교차점 퍼짐은 46 ps에서 39 ps로 줄어듭니다.</li>
+          <li><b>늘 좋아지지는 않습니다.</b> 같은 회로에서 입력 용량만 2 pF로 올리면 175 mV 대 159 mV로 오히려 뒤집힙니다. 테이퍼는 분기점의 반사를 주파수에 따라 다르게 바꿀 뿐이어서, 데이터 속도 · 선로 길이 · 부하에 맞춰 EYE로 확인해야 합니다.</li></ul>
+        <a class="tolab" href="#sch">회로도 연습장의 예제 12(계단파) · 13(EYE)에서 두 회로 비교하기</a>
         <h2>차동 신호</h2>
         <p>두 선에 반대 극성의 신호를 실으면 수신기는 두 선의 차이만 봅니다. 두 선에 똑같이 실린 잡음(공통모드)은 상쇄됩니다.</p>
         <p class="eq">Z<sub>diff</sub> = 2 · Z<sub>odd</sub> &nbsp;&nbsp;·&nbsp;&nbsp; Z<sub>comm</sub> = Z<sub>even</sub> / 2</p>
@@ -1023,7 +1027,7 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="./app.js?v=b6e3ca58b0"></script>
+<script src="./app.js?v=0e9a8aaf2d"></script>
 <script>
 (function () {
   var THEME_KEY = 'frame_launcher_theme';

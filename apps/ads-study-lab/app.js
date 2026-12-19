@@ -1952,6 +1952,10 @@
   const CH_PRESETS = {
     matched: { name: '정합된 150 mm 선로', rate: 10, els: [{ type: 'tl', z0: 50, len: 150, eeff: 3.3, tand: 0.02, w: 0.15 }] },
     step: { name: '임피던스 불연속 (50–35–50 Ω)', rate: 10, els: [{ type: 'tl', z0: 50, len: 60, eeff: 3.3, tand: 0.02, w: 0.15 }, { type: 'tl', z0: 35, len: 20, eeff: 3.3, tand: 0.02, w: 0.3 }, { type: 'tl', z0: 50, len: 60, eeff: 3.3, tand: 0.02, w: 0.15 }] },
+    // 분기 정합 짝: 50 Ω 선로가 60 Ω 선로 두 개로 갈라지면 분기점에서 60 ∥ 60 = 30 Ω 이 보인다. 두 갈래를 30 Ω 선로 하나로 바꿔 그렸고(두 갈래가 같을 때 같은 회로),
+    // 끝의 병렬 75 Ω 은 포트 2(50 Ω)와 합쳐 30 Ω 종단이 되게 한 것이다(75 ∥ 50 = 30). 테이퍼는 50 → 30 Ω 을 같은 비율(×0.88)로 네 번에 나눈다.
+    tstep: { name: '분기 정합 ① 계단 한 번 (50 → 30 Ω)', rate: 10, els: [{ type: 'tl', z0: 50, len: 60, eeff: 3.3, tand: 0.02, w: 0.15 }, { type: 'tl', z0: 30, len: 60, eeff: 3.3, tand: 0.02, w: 0.33 }, { type: 'shR', val: 75 }] },
+    taper: { name: '분기 정합 ② 4단 테이퍼 (50 → 44 → 38.7 → 34.1 → 30 Ω)', rate: 10, els: [{ type: 'tl', z0: 50, len: 60, eeff: 3.3, tand: 0.02, w: 0.15 }, { type: 'tl', z0: 44, len: 10, eeff: 3.3, tand: 0.02, w: 0.19 }, { type: 'tl', z0: 38.7, len: 10, eeff: 3.3, tand: 0.02, w: 0.23 }, { type: 'tl', z0: 34.1, len: 10, eeff: 3.3, tand: 0.02, w: 0.28 }, { type: 'tl', z0: 30, len: 60, eeff: 3.3, tand: 0.02, w: 0.33 }, { type: 'shR', val: 75 }] },
     stub: { name: '비아 스터브 공진', rate: 20, els: [{ type: 'tl', z0: 50, len: 80, eeff: 3.3, tand: 0.01, w: 0.15 }, { type: 'stub', z0: 40, len: 3, eeff: 4.2 }, { type: 'tl', z0: 50, len: 80, eeff: 3.3, tand: 0.01, w: 0.15 }] },
     conn: { name: '커넥터 기생 + AC 커플링 캡', rate: 10, els: [{ type: 'tl', z0: 50, len: 50, eeff: 3.3, tand: 0.02, w: 0.15 }, { type: 'shC', val: 0.5 }, { type: 'serL', val: 1.2 }, { type: 'shC', val: 0.5 }, { type: 'tl', z0: 50, len: 50, eeff: 3.3, tand: 0.02, w: 0.15 }, { type: 'serC', val: 100 }, { type: 'tl', z0: 50, len: 30, eeff: 3.3, tand: 0.02, w: 0.15 }] },
     mem: { name: '메모리 데이터 채널 (보드 + 소켓 + 패키지) · ODT 켬', rate: 3.2, set: MEM_SET, els: MEM_BOARD.concat(MEM_PKG) },
@@ -2003,6 +2007,8 @@
       <div class="card"><h3>EYE 다이어그램 (PRBS7) — 수신단</h3><canvas class="plot tall" id="ch-eye"></canvas><div class="metrics" id="ch-eyeout"></div><p class="cap" id="ch-eyecap"></p><p class="cap" id="ch-note" hidden></p></div>
       <div class="card"><h3>지터와 BER — 욕조 곡선</h3><canvas class="plot tall" id="ch-bath"></canvas><div class="metrics" id="ch-jit"></div><p class="cap">EYE 그림은 127비트 한 바퀴의 파형이라 채널이 만든 흔들림(ISI)만 담고 있습니다. 여기서는 그 퍼짐을 DJ로 재고, 입력한 RJ · 추가 DJ와 합쳐 목표 BER에서 교차점이 차지하는 폭 TJ = DJ + 2·Q·RJ를 계산합니다(dual-Dirac 모델. Q는 BER = ½·erfc(Q/√2)에서 구한 값으로 1e-12에서 2Q ≈ 14.07, 1e-16에서 ≈ 16.44). 파형에서 잰 DJ를 pk-pk 그대로 더했으므로 통계로 맞춘 dual-Dirac DJ보다 조금 보수적인 결과입니다.</p></div>`,
     tips: ['“임피던스 불연속” 예제에서 35 Ω 구간 길이를 5 mm와 40 mm로 바꿔 보세요. S11의 리플 간격과 TDR의 꺼진 폭이 어떻게 달라집니까?',
+      '“분기 정합 ①”과 “분기 정합 ②” 예제를 번갈아 불러 S11과 TDR을 비교하세요. 50 Ω 선로가 60 Ω 두 갈래로 나뉘는 곳(합쳐서 30 Ω)을 ①은 한 번에, ②는 네 번에 나눠 내려갑니다. ①의 S11은 어느 주파수에서나 −12 dB 근처인데 ②는 약 2 · 4 · 6 GHz에서 깊게 꺼집니다. 그런데 “S11 최악값”은 둘이 같습니다. 왜 낮은 주파수에서는 테이퍼가 소용없을까요?',
+      '“분기 정합 ②”에서 테이퍼 구간 세 개(44 · 38.7 · 34.1 Ω)의 길이를 10 → 5 mm로 줄이면 S11이 꺼지는 주파수가 어디로 옮겨 갑니까? f ≈ c / (8·L·√εeff)로 확인하세요(네 번의 반사가 서로 지우는 첫 주파수). 길이를 1 mm로 줄이면 ①과 거의 같아지는 것도 확인하세요.',
       '“비아 스터브” 예제에서 스터브 길이를 3 → 0.5 mm로 줄이면(백드릴) S21의 깊은 골이 어디로 이동합니까? f ≈ c / (4·L·√εeff)로 확인하세요.',
       'tanδ를 0.02(FR-4)에서 0.004(저손실 재료)로 바꾸고 나이퀴스트 주파수의 손실과 EYE 높이를 비교하세요.', '병렬 C 0.5 pF 하나가 10 Gbps와 25 Gbps에서 각각 얼마나 EYE를 닫는지 비교하세요.',
       '측정하거나 추출한 채널이 있으면 소자 종류를 <b>S-파라미터 파일 (.s2p)</b>로 바꾸고 파일을 선택하세요. 파일이 없으면 “예제 데이터”로 먼저 해 볼 수 있고, “.s2p로 내보내기”로 지금 채널을 파일로 저장해 ADS의 S2P 소자에 넣어 비교할 수도 있습니다.',
@@ -3452,11 +3458,26 @@
       b.add('S2P', 36, 10, 0, { File: 'example_pkg.s2p' }).ty = 1.6; b.add('GROUND', 36, 12); b.wire(21, 10, 33, 10);
       b.add('Term', 48, 14, 0, { Num: '2' }); b.add('GROUND', 48, 16); b.wire(39, 10, 48, 10, 48, 12);
       b.add('S_Param', 58, 8, 0, { Start: '0.02 GHz', Stop: '10 GHz', Step: '0.02 GHz' });
+    } },
+    /* 위 회로: 50 Ω 선로가 60 Ω 두 갈래로 바로 나뉜다(분기점에서 30 Ω, 반사 −0.25). 아래 회로: 분기 앞에 44 · 38.7 · 34.1 · 30 Ω 구간(각 22° @1 GHz ≈ 61 ps)을 넣어
+       네 번에 나눠 내려가고, 마지막 30 Ω 구간이 두 갈래의 합성 임피던스와 같다. 두 회로는 접지만 같이 쓴다. */
+    { title: '12 분기 반사와 테이퍼 선로 — 계단 한 번과 4단 비교 (TLIN, Tran)', short: '분기 · 테이퍼', kind: 'Tran', build(b) {
+      const src = (y) => { b.add('VtStep', 6, y + 8, 0, { Vlow: '0 V', Vhigh: '1 V', Delay: '0.2 nsec', Rise: '0.05 nsec' }); b.add('GROUND', 6, y + 10); b.add('R', 12, y, 0, { R: '50 Ohm' }); b.wire(6, y + 6, 6, y, 10, y);
+        b.add('TLIN', 21, y, 0, { Z: '50 Ohm', E: '360', F: '1 GHz' }); b.wire(14, y, 18, y); };
+      const split = (x, y, tag) => { b.add('TLIN', x + 7, y, 0, { Z: '60 Ohm', E: '180', F: '1 GHz' }); b.wire(x, y, x + 4, y); b.wire(x + 10, y, x + 16, y, x + 16, y + 2); b.label(x + 12, y, 'Vdut_' + tag);
+        b.add('R', x + 16, y + 4, 1, { R: '60 Ohm' }); b.add('GROUND', x + 16, y + 6);
+        b.add('TLIN', x + 7, y + 10, 0, { Z: '60 Ohm', E: '180', F: '1 GHz' }); b.wire(x, y, x, y + 10, x + 4, y + 10); b.wire(x + 10, y + 10, x + 16, y + 10, x + 16, y + 12);
+        b.add('R', x + 16, y + 14, 1, { R: '60 Ohm' }); b.add('GROUND', x + 16, y + 16); };
+      src(8); b.label(15, 8, 'Vin_step'); b.wire(24, 8, 30, 8); split(30, 8, 'step');
+      src(32); b.label(15, 32, 'Vin_taper');
+      [['44 Ohm', 29], ['38.7 Ohm', 37], ['34.1 Ohm', 45], ['30 Ohm', 53]].forEach(([z, x]) => { b.add('TLIN', x, 32, 0, { Z: z, E: '22', F: '1 GHz' }); b.wire(x - 5, 32, x - 3, 32); });
+      b.wire(56, 32, 60, 32); split(60, 32, 'taper');
+      b.add('Tran', 58, 6, 0, { StopTime: '5 nsec', MaxTimeStep: '0.005 nsec' });
     } }
   ];
 
   /* 과제는 빈 화면에 직접 그리는 연습이고, ex 는 그 완성본인 예제의 번호(0부터)다. 화면에서는 과제 옆에 "완성본 ① …" 칩으로,
-     예제 줄에서는 그 칩에 "과제 n 완성본" 표시로 짝을 보인다. 예제 6 · 8 · 10 · 11 은 짝이 없는 보기용이다. */
+     예제 줄에서는 그 칩에 "과제 n 완성본" 표시로 짝을 보인다. 예제 6 · 8 · 10 · 11 · 12 는 짝이 없는 보기용이다. */
   const TASKS = [
     { id: 't1', ex: 0, title: '전압 분배기 — 배치 · 배선 · DC',
       goal: '소자를 놓고, 돌리고, 잇고, 값을 고치고, 해석하는 기본 순서를 한 번 끝까지 해 봅니다. 목표: Vout = 2.5 V.',

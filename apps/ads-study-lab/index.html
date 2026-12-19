@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ADS Study Lab</title>
-<link rel="stylesheet" href="./style.css?v=651124e6d1-2">
+<link rel="stylesheet" href="./style.css?v=b6e3ca58b0">
 <script>
 (function () {
   try {
@@ -133,6 +133,13 @@
         <p>관통 비아의 쓰지 않는 부분인 <b>스터브</b>는 길이가 1/4 파장이 되는 주파수에서 신호를 단락시켜 S21에 깊은 골을 만듭니다.</p>
         <p class="eq">f<sub>스터브</sub> ≈ c / (4 · L<sub>스터브</sub> · √ε<sub>r</sub>)</p>
         <a class="tolab" href="#lab-channel">실습실 2에서 스터브 길이를 줄여 보기</a>
+        <h2>분기와 테이퍼 선로</h2>
+        <p>테스터 신호 하나를 여러 제품으로 나눌 때처럼 선로가 갈라지면, 갈라지는 점에서 신호는 두 선로를 <b>병렬</b>로 봅니다. 50 Ω 선로가 60 Ω 선로 두 개로 갈라지면 60 ∥ 60 = 30 Ω이 보이고, 반사 계수는 ρ = (30 − 50) / (30 + 50) = −0.25입니다. 전압의 25%가 되돌아갑니다.</p>
+        <p><b>테이퍼 선로(tapered line)</b>는 분기 직전의 선로 폭을 조금씩 넓혀 임피던스를 50 Ω에서 30 Ω까지 여러 번에 나눠 내리는 방법입니다. 같은 비율로 네 번에 나누면 50 → 44 → 38.7 → 34.1 → 30 Ω이고, 한 번의 반사는 약 −0.064로 줄어듭니다. 작은 반사 네 개는 구간을 왕복하는 시간만큼 어긋나서 돌아오므로, 그 어긋남이 반 주기가 되는 주파수에서 서로 지워집니다.</p>
+        <ul><li><b>낮은 주파수에서는 효과가 없습니다.</b> 테이퍼가 파장보다 훨씬 짧으면 네 반사가 거의 동시에 돌아와 그대로 더해지고, 합은 다시 −0.25입니다. 계단파로 보면 반사의 최종 크기는 같고 반사파의 에지만 완만해집니다.</li>
+          <li><b>지워지는 주파수는 구간 길이가 정합니다.</b> 구간 길이가 L인 4단 테이퍼의 첫 주파수는 f ≈ c / (8·L·√ε<sub>eff</sub>)입니다. L = 10 mm, ε<sub>eff</sub> = 3.3이면 약 2.1 GHz입니다.</li>
+          <li><b>받는 쪽 전압은 거의 그대로입니다.</b> 손실 없이 완벽하게 정합해도 30 Ω 쪽 전압은 √(30/50) = 0.775배이고, 정합하지 않으면 0.75배입니다. 테이퍼로 얻는 것은 전압이 아니라 <b>되돌아가는 반사가 줄어드는 것</b>입니다. 송신단이 정합돼 있지 않을 때 그 반사가 다시 튀어 수신단에 늦게 도착하는 것을 막습니다.</li></ul>
+        <a class="tolab" href="#lab-channel">실습실 2의 “분기 정합 ① · ②” 예제에서 계단 한 번과 4단 테이퍼 비교하기</a>
         <h2>차동 신호</h2>
         <p>두 선에 반대 극성의 신호를 실으면 수신기는 두 선의 차이만 봅니다. 두 선에 똑같이 실린 잡음(공통모드)은 상쇄됩니다.</p>
         <p class="eq">Z<sub>diff</sub> = 2 · Z<sub>odd</sub> &nbsp;&nbsp;·&nbsp;&nbsp; Z<sub>comm</sub> = Z<sub>even</sub> / 2</p>
@@ -1016,7 +1023,7 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="./app.js?v=651124e6d1-2"></script>
+<script src="./app.js?v=b6e3ca58b0"></script>
 <script>
 (function () {
   var THEME_KEY = 'frame_launcher_theme';

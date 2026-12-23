@@ -735,10 +735,17 @@
   }
 
   /* ───────── 소자 준비 ───────── */
-  const BRANCH = { L: 1, V_DC: 1, V_AC: 1, VtPulse: 1, VtStep: 1, VtSine: 1, VtPRBS: 1, I_Probe: 1, TLIN: 2, TLINP: 2, MLIN: 2, S2P: 2, CLIN: 4, MCLIN: 4 };
+  const BRANCH = { L: 1, V_DC: 1, V_AC: 1, VtPulse: 1, VtStep: 1, VtSine: 1, VtPRBS: 1, I_Probe: 1, TLIN: 2, TLINP: 2, MLIN: 2, SLIN: 2, S2P: 2, CLIN: 4, MCLIN: 4 };
   const VSRC = { V_DC: 1, V_AC: 1, VtPulse: 1, VtStep: 1, VtSine: 1, VtPRBS: 1 };
   const ISRC = { I_DC: 1, I_AC: 1, ItPulse: 1, ItPWL: 1 };
   const mcCache = {};
+  // 폭 W 와 기판에서 구한 특성 임피던스. 해석과 회로도 표시(소자 아래의 Z0)가 같은 식을 쓴다. type: 'MLIN' | 'SLIN'
+  function lineZ0(type, w, s) {
+    if (!(w > 0) || !(s.Er >= 1) || !(s.T >= 0)) throw new Error('W · Er · T 값을 확인하세요');
+    if (type === 'SLIN') { if (!(s.B > s.T)) throw new Error('SSUB 의 B 는 T 보다 커야 합니다'); return ENG.striplineFormula(w, s.B, s.T, s.Er); }
+    if (!(s.H > 0)) throw new Error('MSUB 의 H 는 0보다 커야 합니다');
+    return ENG.microstripFormula(w, s.H, s.T, s.Er);
+  }
 
   function prep(net) {
     const nv = net.nNodes - 1;
@@ -756,9 +763,9 @@
         const z = v.Z, k = Math.sqrt(v.K), len = v.L, anp = (v.A || 0) / 8.686, f0 = v.F || 0, td = v.TanD || 0;
         c.line = (f) => [{ z, a: (anp * (f0 > 0 ? Math.sqrt(f / f0) : 1) + Math.PI * f * k * td / C0) * len, b: 2 * Math.PI * f * k / C0 * len }];
       }
-      if (c.type === 'MLIN') {
-        const s = c.sub; if (!s) throw new Error(c.name + ': MSUB(기판 정의)이 회로도에 없습니다');
-        const m = ENG.microstripFormula(v.W, s.H, s.T, s.Er);
+      if (c.type === 'MLIN' || c.type === 'SLIN') {
+        const s = c.sub; if (!s) throw new Error(c.name + ': ' + (c.type === 'SLIN' ? 'SSUB' : 'MSUB') + '(기판 정의)이 회로도에 없습니다');
+        let m; try { m = lineZ0(c.type, v.W, s); } catch (e) { throw new Error(c.name + ': ' + e.message); }
         const p = { z0: m.z0, eeff: m.eeff, w: v.W, t: s.T, tand: s.TanD, len: v.L };
         c.info = { z0: m.z0, eeff: m.eeff };
         c.line = (f) => { const g = ENG.tlGammaL(p, f); return [{ z: m.z0, a: g[0], b: g[1] }]; };
@@ -809,7 +816,7 @@
           if (p[1] >= 0) { br[p[1]] += e[0]; bi[p[1]] += e[1]; }
           break;
         }
-        case 'TLIN': case 'TLINP': case 'MLIN': {
+        case 'TLIN': case 'TLINP': case 'MLIN': case 'SLIN': {
           const m = lineABCD(c.line(f)[0]);
           A(p[0], b, 1); A(p[1], b + 1, 1);
           A(b, p[0], 1); A(b, p[1], -m.ar, -m.ai); A(b, b + 1, m.br, m.bi);
@@ -1024,7 +1031,7 @@
     return out;
   }
 
-  return { evalExpr, evalVars, dc, ac, sp, tran, sweep, srcAt, parsePwl, UNIT, BRANCH };
+  return { evalExpr, evalVars, lineZ0, dc, ac, sp, tran, sweep, srcAt, parsePwl, UNIT, BRANCH };
 });
 
 /* ADS Study Lab — 캔버스 그래프 (마커 지원) */
@@ -3353,6 +3360,41 @@
   'use strict';
   const near = (a, b, tol) => Math.abs(a - b) <= (tol || 0.02) * Math.abs(b);
 
+  /* 분기 비교용 회로 두 개. 위: 50 Ω 선로가 60 Ω 두 갈래로 바로 나뉜다(분기점에서 30 Ω, 반사 −0.25). 아래: 분기 앞에 44 · 38.7 · 34.1 · 30 Ω 구간(각 약 61 ps)을
+     넣어 네 번에 나눠 내려가고, 마지막 30 Ω 구간이 두 갈래의 합성 임피던스와 같다. 두 회로는 접지(와 기판)만 같이 쓴다.
+     line = BR_IDEAL: 개념용. 선로를 임피던스 Z 와 전기적 길이 E 로 적는다(TLIN, 손실 없음).
+     line = BR_LAYOUT: Layout 용. 같은 선로를 폭 W 와 길이 L 로 적는다(SLIN + SSUB, 손실 있음). 폭은 SSUB(B 0.4 mm, Er 3.3, T 18 um)에서 위 임피던스가 나오도록
+     맞춘 값이라, 기판을 바꾸면 폭도 다시 정해야 한다. */
+  const tlin = (Z, E) => ['TLIN', { Z: Z + ' Ohm', E, F: '1 GHz' }], slin = (W, L) => ['SLIN', { W: W + ' mm', L: L + ' mm' }];
+  const BR_IDEAL = { main: tlin('50', '360'), arm: tlin('60', '180'), taper: ['44', '38.7', '34.1', '30'].map((z) => tlin(z, '22')) };
+  const BR_LAYOUT = { main: slin('0.201', '165'), arm: slin('0.137', '82.5'), taper: ['0.254', '0.315', '0.384', '0.462'].map((w) => slin(w, '10')), sub: { B: '0.4 mm', Er: '3.3', T: '18 um', TanD: '0.004' } };
+  function branchPair(b, line, src, end) {
+    const tl = (x, y, d) => b.add(d[0], x, y, 0, d[1]);
+    const feed = (y) => { b.add(src[0], 6, y + 8, 0, src[1]); b.add('GROUND', 6, y + 10); b.add('R', 12, y, 0, { R: '50 Ohm' }); b.wire(6, y + 6, 6, y, 10, y); tl(21, y, line.main); b.wire(14, y, 18, y); };
+    const split = (x, y, tag) => {
+      tl(x + 7, y, line.arm); b.wire(x, y, x + 4, y); b.wire(x + 10, y, x + 16, y, x + 16, y + 2); b.label(x + 12, y, 'Vdut_' + tag);
+      b.add(end[0], x + 16, y + 4, 1, end[1]); b.add('GROUND', x + 16, y + 6);
+      tl(x + 7, y + 10, line.arm); b.wire(x, y, x, y + 10, x + 4, y + 10); b.wire(x + 10, y + 10, x + 16, y + 10, x + 16, y + 12);
+      b.add(end[0], x + 16, y + 14, 1, end[1]); b.add('GROUND', x + 16, y + 16);
+    };
+    if (line.sub) b.add('SSUB', 78, 6, 0, line.sub);
+    feed(8); b.wire(24, 8, 30, 8); split(30, 8, 'step');
+    feed(32); line.taper.forEach((d, i) => { const x = 29 + 8 * i; tl(x, 32, d); b.wire(x - 5, 32, x - 3, 32); });
+    b.wire(56, 32, 60, 32); split(60, 32, 'taper');
+  }
+  const branchStep = (line) => (b) => {
+    branchPair(b, line, ['VtStep', { Vlow: '0 V', Vhigh: '1 V', Delay: '0.2 nsec', Rise: '0.05 nsec' }], ['R', { R: '60 Ohm' }]);
+    b.label(15, 8, 'Vin_step'); b.label(15, 32, 'Vin_taper');
+    b.add('Tran', 58, 6, 0, { StopTime: '5 nsec', MaxTimeStep: '0.005 nsec' });
+  };
+  const branchEye = (line) => (b) => {
+    branchPair(b, line, ['VtPRBS', { Vlow: '0 V', Vhigh: '1 V', BitRate: '5 GHz', RiseTime: '60 psec', FallTime: '60 psec' }], ['C', { C: '1 pF' }]);
+    b.add('Tran', 58, 6, 0, { StopTime: '25.4 nsec', MaxTimeStep: '5 psec' });
+  };
+  const BR_WHAT = '위 회로는 50 Ω 선로가 곧바로 두 갈래로 나뉘고, 아래 회로는 <b>테이퍼 임피던스 선로(Tapered Impedance Line)</b> 네 구간(TL5 ~ TL8)을 거쳐 나뉩니다. ';
+  const aboutIdeal = (n) => '<b>개념용</b> — 선로를 임피던스 <b>Z</b> 값으로만 적었습니다(손실 없음). ' + BR_WHAT + '같은 회로를 실제 배선의 폭 · 길이로 그린 것이 예제 ' + n + '입니다. <button type="button" class="ghost" data-taskex="' + (n - 1) + '">예제 ' + n + ' 열기</button>';
+  const aboutLayout = (n) => '<b>Layout용</b> — 같은 선로를 스트립라인의 폭 <b>W</b> · 길이 <b>L</b>과 기판(SSub1)으로 그렸습니다(손실 있음). ' + BR_WHAT + '구간을 두 번 클릭해 W나 L을 바꾸면 소자 아래의 Z0가 바로 바뀌고, {k:sim}로 다시 해석하면 결과가 따라옵니다. <button type="button" class="ghost" data-taskex="' + (n - 1) + '">개념용 예제 ' + n + ' 열기</button>';
+
   /* 좌표는 격자 단위. 2핀 소자는 중심에서 ±2, 선로는 ±3, 전원·Term은 위(+)·아래(−) ±2 */
   const EXAMPLES = [
     { title: '1 전압 분배기 (DC)', short: '전압 분배기', kind: 'DC', build(b) {
@@ -3459,42 +3501,19 @@
       b.add('Term', 48, 14, 0, { Num: '2' }); b.add('GROUND', 48, 16); b.wire(39, 10, 48, 10, 48, 12);
       b.add('S_Param', 58, 8, 0, { Start: '0.02 GHz', Stop: '10 GHz', Step: '0.02 GHz' });
     } },
-    /* 위 회로: 50 Ω 선로가 60 Ω 두 갈래로 바로 나뉜다(분기점에서 30 Ω, 반사 −0.25). 아래 회로: 분기 앞에 44 · 38.7 · 34.1 · 30 Ω 구간(각 22° @1 GHz ≈ 61 ps)을 넣어
-       네 번에 나눠 내려가고, 마지막 30 Ω 구간이 두 갈래의 합성 임피던스와 같다. 두 회로는 접지만 같이 쓴다. */
-    { title: '12 분기 반사와 테이퍼 선로 — 계단 한 번과 4단 비교 (TLIN, Tran)', short: '분기 · 테이퍼', kind: 'Tran', build(b) {
-      const src = (y) => { b.add('VtStep', 6, y + 8, 0, { Vlow: '0 V', Vhigh: '1 V', Delay: '0.2 nsec', Rise: '0.05 nsec' }); b.add('GROUND', 6, y + 10); b.add('R', 12, y, 0, { R: '50 Ohm' }); b.wire(6, y + 6, 6, y, 10, y);
-        b.add('TLIN', 21, y, 0, { Z: '50 Ohm', E: '360', F: '1 GHz' }); b.wire(14, y, 18, y); };
-      const split = (x, y, tag) => { b.add('TLIN', x + 7, y, 0, { Z: '60 Ohm', E: '180', F: '1 GHz' }); b.wire(x, y, x + 4, y); b.wire(x + 10, y, x + 16, y, x + 16, y + 2); b.label(x + 12, y, 'Vdut_' + tag);
-        b.add('R', x + 16, y + 4, 1, { R: '60 Ohm' }); b.add('GROUND', x + 16, y + 6);
-        b.add('TLIN', x + 7, y + 10, 0, { Z: '60 Ohm', E: '180', F: '1 GHz' }); b.wire(x, y, x, y + 10, x + 4, y + 10); b.wire(x + 10, y + 10, x + 16, y + 10, x + 16, y + 12);
-        b.add('R', x + 16, y + 14, 1, { R: '60 Ohm' }); b.add('GROUND', x + 16, y + 16); };
-      src(8); b.label(15, 8, 'Vin_step'); b.wire(24, 8, 30, 8); split(30, 8, 'step');
-      src(32); b.label(15, 32, 'Vin_taper');
-      [['44 Ohm', 29], ['38.7 Ohm', 37], ['34.1 Ohm', 45], ['30 Ohm', 53]].forEach(([z, x]) => { b.add('TLIN', x, 32, 0, { Z: z, E: '22', F: '1 GHz' }); b.wire(x - 5, 32, x - 3, 32); });
-      b.wire(56, 32, 60, 32); split(60, 32, 'taper');
-      b.add('Tran', 58, 6, 0, { StopTime: '5 nsec', MaxTimeStep: '0.005 nsec' });
-    } },
-    /* 예제 12 와 같은 두 회로에 PRBS 를 넣어 EYE 로 견준다. 예제 12 처럼 갈래 끝을 60 Ω 으로 정합하면 분기점 반사는 정합된 송신단에서 사라져
-       두 회로의 EYE 가 같다(둘 다 375 mV). 그래서 여기서는 갈래 끝을 종단 없이 입력 용량 1 pF 만 달았다: DUT 에서 되돌아온 반사가 분기점을
-       다시 지나야 하므로 분기점의 모양이 EYE 에 드러난다(5 Gbps: 계단 348 mV · 46 ps, 테이퍼 412 mV · 39 ps). 테이퍼가 늘 이기지는 않는다:
-       입력 용량을 2 pF 로 올리면 5 Gbps 에서 175 mV 대 159 mV 로 뒤집힌다. StopTime 25.4 ns 는 PRBS7 한 주기(127비트)라 접은 그림이 정상 상태다. */
-    { title: '13 분기 · 테이퍼 EYE 비교 — DUT 입력이 열려 있을 때 (VtPRBS, Tran)', eye: true, short: '분기 EYE', kind: 'EYE', build(b) {
-      const src = (y) => { b.add('VtPRBS', 6, y + 8, 0, { Vlow: '0 V', Vhigh: '1 V', BitRate: '5 GHz', RiseTime: '60 psec', FallTime: '60 psec' }); b.add('GROUND', 6, y + 10); b.add('R', 12, y, 0, { R: '50 Ohm' }); b.wire(6, y + 6, 6, y, 10, y);
-        b.add('TLIN', 21, y, 0, { Z: '50 Ohm', E: '360', F: '1 GHz' }); b.wire(14, y, 18, y); };
-      const split = (x, y, tag) => { b.add('TLIN', x + 7, y, 0, { Z: '60 Ohm', E: '180', F: '1 GHz' }); b.wire(x, y, x + 4, y); b.wire(x + 10, y, x + 16, y, x + 16, y + 2); b.label(x + 12, y, 'Vdut_' + tag);
-        b.add('C', x + 16, y + 4, 1, { C: '1 pF' }); b.add('GROUND', x + 16, y + 6);
-        b.add('TLIN', x + 7, y + 10, 0, { Z: '60 Ohm', E: '180', F: '1 GHz' }); b.wire(x, y, x, y + 10, x + 4, y + 10); b.wire(x + 10, y + 10, x + 16, y + 10, x + 16, y + 12);
-        b.add('C', x + 16, y + 14, 1, { C: '1 pF' }); b.add('GROUND', x + 16, y + 16); };
-      src(8); b.wire(24, 8, 30, 8); split(30, 8, 'step');
-      src(32);
-      [['44 Ohm', 29], ['38.7 Ohm', 37], ['34.1 Ohm', 45], ['30 Ohm', 53]].forEach(([z, x]) => { b.add('TLIN', x, 32, 0, { Z: z, E: '22', F: '1 GHz' }); b.wire(x - 5, 32, x - 3, 32); });
-      b.wire(56, 32, 60, 32); split(60, 32, 'taper');
-      b.add('Tran', 58, 6, 0, { StopTime: '25.4 nsec', MaxTimeStep: '5 psec' });
-    } }
+    /* 예제 12 ~ 15 는 같은 두 회로(branchPair)다. 12 · 13 = 개념용(임피던스 Z), 14 · 15 = Layout 용(폭 W · 길이 L). 12 · 14 = 계단파, 13 · 15 = EYE. */
+    { title: '12 분기와 테이퍼 임피던스 선로(Tapered Impedance Line) 개념 — 임피던스 Z로 비교 (TLIN, Tran)', short: '분기 · 테이퍼 개념', kind: 'Tran', about: aboutIdeal(14), build: branchStep(BR_IDEAL) },
+    /* EYE 예제의 조건: 갈래 끝을 60 Ω 으로 정합하면(예제 12 · 14) 분기점 반사는 정합된 송신단에서 사라져 두 회로의 EYE 가 거의 같다(Z 375 대 375, W · L 299 대 303 mV).
+       그래서 갈래 끝을 종단 없이 입력 용량 1 pF 만 달았다: DUT 에서 되돌아온 반사가 분기점을 다시 지나야 하므로 분기점의 모양이 EYE 에 드러난다
+       (5 Gbps: Z 348 대 412 mV, W · L 279 대 315 mV). 테이퍼가 늘 이기지는 않는다: 입력 용량을 2 pF 로 올리면 둘 다 뒤집힌다(175 대 159, 127 대 96 mV).
+       StopTime 25.4 ns 는 PRBS7 한 주기(127비트)라 접은 그림이 정상 상태다. */
+    { title: '13 분기와 테이퍼 임피던스 선로(Tapered Impedance Line) 개념 — EYE로 비교 (TLIN, VtPRBS, Tran)', eye: true, short: '분기 · 테이퍼 개념', kind: 'EYE', about: aboutIdeal(15), build: branchEye(BR_IDEAL) },
+    { title: '14 테이퍼 임피던스 선로(Tapered Impedance Line) Layout — 폭 W · 길이 L로 비교 (SLIN, Tran)', short: '분기 · 테이퍼 Layout', kind: 'Tran', about: aboutLayout(12), build: branchStep(BR_LAYOUT) },
+    { title: '15 테이퍼 임피던스 선로(Tapered Impedance Line) Layout — EYE로 비교 (SLIN, VtPRBS, Tran)', eye: true, short: '분기 · 테이퍼 Layout', kind: 'EYE', about: aboutLayout(13), build: branchEye(BR_LAYOUT) }
   ];
 
   /* 과제는 빈 화면에 직접 그리는 연습이고, ex 는 그 완성본인 예제의 번호(0부터)다. 화면에서는 과제 옆에 "완성본 ① …" 칩으로,
-     예제 줄에서는 그 칩에 "과제 n 완성본" 표시로 짝을 보인다. 예제 6 · 8 · 10 · 11 · 12 · 13 은 짝이 없는 보기용이다. */
+     예제 줄에서는 그 칩에 "과제 n 완성본" 표시로 짝을 보인다. 예제 6 · 8 · 10 ~ 15 는 짝이 없는 보기용이다. */
   const TASKS = [
     { id: 't1', ex: 0, title: '전압 분배기 — 배치 · 배선 · DC',
       goal: '소자를 놓고, 돌리고, 잇고, 값을 고치고, 해석하는 기본 순서를 한 번 끝까지 해 봅니다. 목표: Vout = 2.5 V.',
@@ -3619,6 +3638,8 @@
     CLIN: { sym: 'cl', pre: 'CLin', pins: P4, bb: [-3, -1.5, 3, 1.5], params: [['Ze', '60 Ohm'], ['Zo', '42 Ohm'], ['E', '90'], ['F', '1 GHz']], desc: '이상 결합 선로 (핀 1─4, 2─3)' },
     MSUB: { sym: 'block', pre: 'MSub', pins: [], bb: [-1.6, -1, 1.6, 1], params: [['H', '0.2 mm'], ['Er', '4.2'], ['T', '35 um'], ['TanD', '0.02']], head: 'MSub', desc: '마이크로스트립 기판 정의', nonel: 1 },
     MLIN: { sym: 'tl', pre: 'TL', pins: [[-3, 0], [3, 0]], bb: [-3, -0.6, 3, 0.6], params: [['Subst', 'MSub1', 'str'], ['W', '0.35 mm'], ['L', '50 mm']], desc: '마이크로스트립 선로' },
+    SSUB: { sym: 'block', pre: 'SSub', pins: [], bb: [-1.6, -1, 1.6, 1], params: [['B', '0.4 mm'], ['Er', '3.3'], ['T', '18 um'], ['TanD', '0.004']], head: 'SSub', desc: '스트립라인 기판 정의 (B=두 접지면 사이 간격, 도체는 한가운데)', nonel: 1 },
+    SLIN: { sym: 'tl', pre: 'TL', pins: [[-3, 0], [3, 0]], bb: [-3, -0.6, 3, 0.6], params: [['Subst', 'SSub1', 'str'], ['W', '0.2 mm'], ['L', '50 mm']], desc: '스트립라인 선로. 폭 W 가 특성 임피던스를, 길이 L 이 지연을 정합니다' },
     S2P: { sym: 's2p', pre: 'SNP', pins: [[-3, 0], [3, 0], [0, 2]], bb: [-3, -1.2, 3, 2], params: [['File', 'example_board.s2p', 'enum', SNPFILES.map((x) => x[0])]], desc: '2포트 S-파라미터 파일 소자 (핀 1 · 2 · Ref)' },
     MCLIN: { sym: 'cl', pre: 'CLin', pins: P4, bb: [-3, -1.5, 3, 1.5], params: [['Subst', 'MSub1', 'str'], ['W', '0.35 mm'], ['S', '0.35 mm'], ['L', '50 mm']], desc: '마이크로스트립 결합 선로 (핀 1─4, 2─3)' },
     VAR: { sym: 'block', pre: 'VAR', pins: [], bb: [-1.6, -1, 1.6, 1], params: [['eq', 'X=1.0', 'text']], head: 'VAR', desc: '변수 · 수식', nonel: 1 },
@@ -3637,6 +3658,7 @@
     ['Simulation-Transient', ['Tran']],
     ['TLines-Ideal', ['TLIN', 'TLINP', 'CLIN']],
     ['TLines-Microstrip', ['MSUB', 'MLIN', 'MCLIN']],
+    ['TLines-Stripline', ['SSUB', 'SLIN']],
     ['Data Items', ['S2P']],
     ['Probe Components', ['I_Probe']]
   ];
@@ -3767,6 +3789,18 @@
     return { map, names, pos, labeled, nNodes: names.length, hasGnd: !!gnd, open, pins };
   }
 
+  const SUBOF = { MLIN: 'MSUB', MCLIN: 'MSUB', SLIN: 'SSUB' };
+  // 폭으로 임피던스가 정해지는 선로(MLIN · SLIN)의 지금 Z0. 회로도에 계산값으로 적어 준다 — 해석하기 전에도, 값을 고치는 중에도 바로 바뀐다. 못 구하면 null
+  function lineZ(c) {
+    if (c.type !== 'MLIN' && c.type !== 'SLIN') return null;
+    const list = S.comps.filter((x) => x.type === SUBOF[c.type] && !x.off), sb = list.find((x) => x.name === c.p.Subst) || (list.length === 1 ? list[0] : null); if (!sb) return null;
+    try {
+      const vars = CKT.evalVars(S.comps.filter((x) => x.type === 'VAR' && !x.off).map((x) => x.p.eq)), s = {};
+      for (const q of DEF[sb.type].params) s[q[0]] = CKT.evalExpr(sb.p[q[0]], vars);
+      const z = CKT.lineZ0(c.type, CKT.evalExpr(c.p.W, vars), s).z0; return isFinite(z) && z > 0 ? z : null;
+    } catch (e) { return null; }
+  }
+
   function buildNet() {
     const ex = extract();
     const act = S.comps.filter((c) => !c.off);
@@ -3779,8 +3813,8 @@
       }
       return v;
     };
-    const subs = {};
-    for (const c of act) if (c.type === 'MSUB') subs[c.name] = num(c);
+    const subs = { MSUB: {}, SSUB: {} };
+    for (const c of act) if (subs[c.type]) subs[c.type][c.name] = num(c);
     const comps = [], ctrl = [];
     for (const c of act) {
       const d = DEF[c.type];
@@ -3790,7 +3824,7 @@
       const fail = (what, er) => { const x = new Error(c.name + what + er.message); x.comp = c.id; return x; };
       if (c.type === 'ItPWL') { try { e.v.pts = CKT.parsePwl(c.p.I_Tran, vars); } catch (er) { throw fail(' 의 I_Tran: ', er); } }
       if (c.type === 'S2P') { try { e.abcd = window.LAB.snp.abcd(c.p.File); } catch (er) { throw fail(': ', er); } }
-      if (c.type === 'MLIN' || c.type === 'MCLIN') e.sub = subs[c.p.Subst] || (Object.keys(subs).length === 1 ? subs[Object.keys(subs)[0]] : null);
+      if (SUBOF[c.type]) { const m = subs[SUBOF[c.type]], k = Object.keys(m); e.sub = m[c.p.Subst] || (k.length === 1 ? m[k[0]] : null); }
       comps.push(e);
     }
     return { net: { nNodes: ex.nNodes, comps }, ex, ctrl, vars };
@@ -4013,6 +4047,7 @@
     if (c.type === 'VAR') return out.concat(String(c.p.eq).split(/[\n;]/).filter((x) => x.trim()));
     const show = d.show || d.params.map((q) => q[0]);
     for (const k of show) { if (c.type === 'AC' && ((k === 'Step' && c.p.Sweep === 'Log') || (k === 'Dec' && c.p.Sweep !== 'Log'))) continue; out.push(k + '=' + c.p[k]); }
+    const z = lineZ(c); if (z) out.push('(Z0 ' + z.toFixed(1) + ' Ω)');
     return out;
   }
   function textPos(c) { const b = bbOf(c), d = DEF[c.type]; const base = d.sym === 'block' ? [b[0], b[3] + 0.4] : (b[2] - b[0] >= b[3] - b[1] ? [b[0] + 0.2, b[3] + 0.3] : [b[2] + 0.4, b[1] + 0.3]); return [base[0] + (c.tx || 0), base[1] + (c.ty || 0)]; }
@@ -4035,7 +4070,7 @@
     const val = css('--val') || css('--ink'), mut = css('--muted'), mono = css('--font-mono'), far = view.s < 6.5;
     lines.forEach((t, i) => {
       const x = X(tp[0]), y = Y(tp[1]) + i * fs * 1.2, q = t.indexOf('=');
-      if (i === 0 || q < 0) { if (far && i > 0) return; ctx.font = (i === 0 ? '700 ' : '') + fs + 'px ' + mono; ctx.fillStyle = col; ctx.fillText(t, x, y); return; }
+      if (i === 0 || q < 0) { if (far && i > 0) return; ctx.font = (i === 0 ? '700 ' : '') + fs + 'px ' + mono; ctx.fillStyle = i > 0 && t[0] === '(' ? css('--accent') : col; ctx.fillText(t, x, y); return; }
       if (far) return;
       const k = t.slice(0, q + 1);
       ctx.font = fs + 'px ' + mono; ctx.fillStyle = mut; ctx.fillText(k, x, y);
@@ -4355,6 +4390,8 @@
       else if (q[2] === 'enum') h += '<label class="dfld">' + q[0] + '<select data-p="' + q[0] + '">' + q[3].map((o) => '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></label>';
       else h += '<label class="dfld">' + q[0] + '<input type="text" data-p="' + q[0] + '" value="' + esc(v) + '" autocomplete="off" spellcheck="false"></label>';
     }
+    const isW = c.type === 'MLIN' || c.type === 'SLIN'; // 폭을 고치는 동안 그 폭의 Z0 를 바로 보여 준다
+    if (isW) h += '<p class="cap" id="dlg-z0"></p>';
     if (c.type === 'S2P') h += '<p class="cap">' + SNPFILES.map((x) => '<b>' + esc(x[0]) + '</b> — ' + esc(x[1])).join('<br>') + '<br>내 파일을 쓰려면 실습실 2에서 소자 종류를 “S-파라미터 파일 (.s2p)”로 바꿔 파일을 넣은 뒤 여기서 lab2_channel.s2p를 고르세요. ADS의 S2P는 File 칸에 파일 경로를 직접 적습니다.</p>';
     if (c.type === 'ItPulse' || c.type === 'ItPWL') h += '<p class="cap">전류는 기호의 화살표 방향으로 흐릅니다. 전원 레일에서 전류를 끌어 쓰는 부하로 쓰려면 화살표가 접지를 향하도록 돌려 놓으세요.</p>';
     h += '<p class="cap">값에는 단위를 붙일 수 있습니다: 50 Ohm, 1 kOhm, 2.2 pF, 10 nH, 1 GHz, 100 psec, 5 mm, 35 um. VAR에 정의한 변수와 수식(예: Rs*2)도 됩니다.' + (c.type === 'AC' ? ' Sweep=Log 이면 Dec(디케이드당 점 수)를, Linear 이면 Step을 씁니다.' : '') + '</p>';
@@ -4367,6 +4404,15 @@
       STAT.n.edit = (STAT.n.edit || 0) + 1;
       changed(); renderTune(); return true;
     });
+    if (isW) {
+      const show = () => {
+        const q = Object.assign({}, c, { p: Object.assign({}, c.p) }), el = $('#dlg-z0'); if (!el) return;
+        $$('#sch-dlg [data-p]').forEach((k) => { q.p[k.dataset.p] = k.value.trim(); });
+        const z = lineZ(q);
+        el.innerHTML = z ? '이 폭의 특성 임피던스 <b>Z0 = ' + z.toFixed(1) + ' Ω</b> (기판 값과 W로 계산)' : 'Z0를 계산할 수 없습니다. W 값과 기판(' + SUBOF[c.type] + ')을 확인하세요.';
+      };
+      $$('#sch-dlg [data-p]').forEach((k) => k.addEventListener('input', show)); show();
+    }
   }
   function hotkeyDialog() {
     let capture = null;
@@ -4493,7 +4539,8 @@
       const other = T.findIndex((x) => x.ex === scr && !x.drill);
       note = scr === t.ex
         ? (t.drill ? '지금 화면: <b>예제 ' + (scr + 1) + '</b> · 이 과제를 연습할 회로입니다.' : '지금 화면: 이 과제의 <b>완성본</b>(예제 ' + (scr + 1) + ')입니다. 그래서 단계가 미리 ✓ 됩니다. 직접 그리려면 ‘빈 회로도로 시작’을 누르세요.')
-        : '지금 화면: <b>예제 ' + (scr + 1) + '</b> · ' + (t.drill ? '' : '과제 ' + (curTask + 1) + '의 회로가 아닙니다. ') + (other >= 0 ? '과제 ' + (other + 1) + '의 완성본입니다. <button type="button" class="ghost" data-task="' + other + '">과제 ' + (other + 1) + ' 열기</button>' : '보기용 예제라 따라 그리는 과제가 없습니다.');
+        : '지금 화면: <b>예제 ' + (scr + 1) + (E[scr].about ? ' ' + esc(E[scr].short) : '') + '</b> · ' + (t.drill ? '' : '과제 ' + (curTask + 1) + '의 회로가 아닙니다. ') + (other >= 0 ? '과제 ' + (other + 1) + '의 완성본입니다. <button type="button" class="ghost" data-task="' + other + '">과제 ' + (other + 1) + ' 열기</button>' : '보기용 예제라 따라 그리는 과제가 없습니다.');
+      if (E[scr] && E[scr].about) note += '<br>' + kb(E[scr].about);
     }
     host.innerHTML = '<div class="taskhead"><h2>연습 과제<small>직접 그리기</small></h2><span class="tprog"><b>' + nDone + '</b> / ' + T.length + ' 완료</span></div>' +
       '<div class="tasktabs" role="group" aria-label="과제 번호">' + T.map((x, i) => '<button type="button" class="ttab' + (i === curTask ? ' on' : '') + (done[x.id] ? ' done' : '') + '" data-task="' + i + '" title="' + esc((i + 1) + '. ' + x.title) + (done[x.id] ? ' (완료)' : '') + '"' + (i === curTask ? ' aria-current="true"' : '') + '>' + (i + 1) + '</button>').join('') + '</div>' +

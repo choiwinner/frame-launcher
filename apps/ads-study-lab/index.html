@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ADS Study Lab</title>
-<link rel="stylesheet" href="./style.css?v=0e9a8aaf2d">
+<link rel="stylesheet" href="./style.css?v=1c35dc1cb0">
 <script>
 (function () {
   try {
@@ -140,10 +140,17 @@
           <li><b>지워지는 주파수는 구간 길이가 정합니다.</b> 구간 길이가 L인 4단 테이퍼의 첫 주파수는 f ≈ c / (8·L·√ε<sub>eff</sub>)입니다. L = 10 mm, ε<sub>eff</sub> = 3.3이면 약 2.1 GHz입니다.</li>
           <li><b>받는 쪽 전압은 거의 그대로입니다.</b> 손실 없이 완벽하게 정합해도 30 Ω 쪽 전압은 √(30/50) = 0.775배이고, 정합하지 않으면 0.75배입니다. 테이퍼로 얻는 것은 전압이 아니라 <b>되돌아가는 반사가 줄어드는 것</b>입니다. 송신단이 정합돼 있지 않을 때 그 반사가 다시 튀어 수신단에 늦게 도착하는 것을 막습니다.</li></ul>
         <a class="tolab" href="#lab-channel">실습실 2의 “분기 정합 ① · ②” 예제에서 계단 한 번과 4단 테이퍼 비교하기</a>
-        <p><b>EYE로 보면 조건에 따라 결과가 갈립니다.</b> 송신단과 갈래 끝이 모두 정합돼 있으면 분기점에서 되돌아간 반사는 송신단에서 사라지므로, 테이퍼가 있든 없든 수신단 EYE 높이는 사실상 같습니다(예제 12의 회로에 5 Gbps를 넣어 계산하면 둘 다 375 mV). 차이는 반사가 한 번 더 분기점을 지날 때 나타납니다. 테스터 보드처럼 갈래 끝이 종단 없이 제품 입력 용량만 달려 있으면, 제품에서 되돌아온 신호가 분기점과 송신단 사이를 오가며 다음 비트에 겹칩니다.</p>
-        <ul><li><b>회로도 연습장 예제 13의 조건</b>(50 Ω 송신, 60 Ω 두 갈래, 갈래 끝 1 pF, 5 Gbps)에서 EYE 높이는 계단 한 번 348 mV, 4단 테이퍼 412 mV이고 교차점 퍼짐은 46 ps에서 39 ps로 줄어듭니다.</li>
-          <li><b>늘 좋아지지는 않습니다.</b> 같은 회로에서 입력 용량만 2 pF로 올리면 175 mV 대 159 mV로 오히려 뒤집힙니다. 테이퍼는 분기점의 반사를 주파수에 따라 다르게 바꿀 뿐이어서, 데이터 속도 · 선로 길이 · 부하에 맞춰 EYE로 확인해야 합니다.</li></ul>
-        <a class="tolab" href="#sch">회로도 연습장의 예제 12(계단파) · 13(EYE)에서 두 회로 비교하기</a>
+        <p><b>Layout에서는 임피던스를 폭으로 만듭니다.</b> PCB에는 “44 Ω 선로”라는 부품이 없습니다. 층 구조가 정해지면 선로 폭 W가 임피던스를, 길이 L이 지연을 정하므로, 테이퍼는 폭이 조금씩 넓어지는 배선이 됩니다. 두 접지면 사이 B = 0.4 mm, ε<sub>r</sub> = 3.3, 동박 T = 18 um인 스트립라인이면 아래와 같습니다.</p>
+        <figure><svg viewBox="0 0 358 248" role="img" aria-label="위에서 본 배선 그림 두 개. 위는 50 옴 선로가 폭 변화 없이 두 갈래로 나뉘고, 아래는 폭이 0.254, 0.315, 0.384, 0.462 mm로 네 번 넓어진 뒤 두 갈래로 나뉜다." font-size="12.5" style="display:block;width:100%;height:auto;max-width:520px"><g fill="var(--copper)"><rect x="8" y="56" width="248" height="12.1"/><rect x="252" y="23.9" width="8.2" height="76.2"/><rect x="252" y="23.9" width="98" height="8.2"/><rect x="252" y="91.9" width="98" height="8.2"/><rect x="8" y="182" width="52" height="12.1"/><rect x="60" y="180.4" width="48" height="15.2"/><rect x="108" y="178.6" width="48" height="18.9"/><rect x="156" y="176.5" width="48" height="23"/><rect x="204" y="174.1" width="48" height="27.7"/><rect x="252" y="149.9" width="8.2" height="76.2"/><rect x="252" y="149.9" width="98" height="8.2"/><rect x="252" y="217.9" width="98" height="8.2"/></g><g fill="var(--ink)"><text x="8" y="22" text-anchor="start" font-weight="700">계단 한 번</text><text x="130" y="48" text-anchor="middle">50 Ω</text><text x="130" y="86" text-anchor="middle" fill="var(--muted)">0.201</text><text x="305" y="18" text-anchor="middle">60 Ω</text><text x="305" y="47" text-anchor="middle" fill="var(--muted)">0.137</text><text x="305" y="86" text-anchor="middle">60 Ω</text><text x="305" y="115" text-anchor="middle" fill="var(--muted)">0.137</text><text x="8" y="148" text-anchor="start" font-weight="700">4단 테이퍼</text><text x="34" y="168" text-anchor="middle">50 Ω</text><text x="34" y="217" text-anchor="middle" fill="var(--muted)">0.201</text><text x="84" y="168" text-anchor="middle">44 Ω</text><text x="84" y="217" text-anchor="middle" fill="var(--muted)">0.254</text><text x="132" y="168" text-anchor="middle">38.7 Ω</text><text x="132" y="217" text-anchor="middle" fill="var(--muted)">0.315</text><text x="180" y="168" text-anchor="middle">34.1 Ω</text><text x="180" y="217" text-anchor="middle" fill="var(--muted)">0.384</text><text x="228" y="168" text-anchor="middle">30 Ω</text><text x="228" y="217" text-anchor="middle" fill="var(--muted)">0.462</text><text x="305" y="144" text-anchor="middle">60 Ω</text><text x="305" y="173" text-anchor="middle" fill="var(--muted)">0.137</text><text x="305" y="212" text-anchor="middle">60 Ω</text><text x="305" y="241" text-anchor="middle" fill="var(--muted)">0.137</text></g></svg><figcaption>위에서 본 배선. 숫자는 임피던스와 폭 W(mm)이고 폭은 서로 비율을 맞춰 그렸습니다. 길이는 비율이 아니며, 테이퍼 한 구간은 10 mm입니다. 기판이 바뀌면 같은 임피던스를 내는 폭도 달라집니다.</figcaption></figure>
+        <p><b>EYE로 보면 조건에 따라 결과가 갈립니다.</b> 송신단과 갈래 끝이 모두 정합돼 있으면 분기점에서 되돌아간 반사는 송신단에서 사라지므로, 테이퍼가 있든 없든 수신단 EYE 높이는 거의 같습니다(예제 12의 회로에 5 Gbps를 넣어 계산하면 둘 다 375 mV). 차이는 반사가 한 번 더 분기점을 지날 때 나타납니다. 테스터 보드처럼 갈래 끝이 종단 없이 제품 입력 용량만 달려 있으면, 제품에서 되돌아온 신호가 분기점과 송신단 사이를 오가며 다음 비트에 겹칩니다.</p>
+        <div class="tablewrap"><table class="data">
+          <tr><th>조건</th><th>계단 한 번</th><th>4단 테이퍼</th></tr>
+          <tr><td>개념용 1 pF</td><td>348 mV · 46 ps</td><td>412 mV · 39 ps</td></tr>
+          <tr><td>Layout용 1 pF</td><td>279 mV · 53 ps</td><td>315 mV · 41 ps</td></tr>
+          <tr><td>Layout용 2 pF</td><td>127 mV · 113 ps</td><td>96 mV · 127 ps</td></tr>
+        </table></div>
+        <p>5 Gbps에서 잰 EYE 높이와 교차점 퍼짐이고, pF는 갈래 끝에 단 입력 용량입니다. 개념용은 예제 13(손실 없음), Layout용은 예제 15(손실 있음)입니다. 폭과 길이로 그리면 도체와 유전체 손실이 들어가 EYE가 전체적으로 작아지지만, 1 pF에서 테이퍼 쪽이 나은 것은 같습니다. <b>늘 좋아지지는 않습니다.</b> 입력 용량을 2 pF로 올리면 결과가 뒤집힙니다. 테이퍼는 분기점의 반사를 주파수에 따라 다르게 바꿀 뿐이어서, 데이터 속도 · 선로 길이 · 부하에 맞춰 EYE로 확인해야 합니다.</p>
+        <a class="tolab" href="#sch">회로도 연습장에서 비교하기: 예제 12 · 13은 임피던스(개념), 예제 14 · 15는 폭 · 길이(Layout)</a>
         <h2>차동 신호</h2>
         <p>두 선에 반대 극성의 신호를 실으면 수신기는 두 선의 차이만 봅니다. 두 선에 똑같이 실린 잡음(공통모드)은 상쇄됩니다.</p>
         <p class="eq">Z<sub>diff</sub> = 2 · Z<sub>odd</sub> &nbsp;&nbsp;·&nbsp;&nbsp; Z<sub>comm</sub> = Z<sub>even</sub> / 2</p>
@@ -456,10 +463,10 @@
             <p class="cap"><kbd>Ctrl+R</kbd>(Rotate)과 <kbd>F5</kbd>(Move Component Text)는 ADS 기본 키이지만 브라우저에서는 새로고침 키입니다. 이 화면에서는 새로고침 대신 명령이 실행되게 해 두었습니다(Hot Key 설정에서 명령을 다른 키로 옮겨도 이 두 키로는 새로고침되지 않습니다). 그래도 페이지가 새로고침되는 환경에서는 보조 키 <kbd>Shift+R</kbd> · <kbd>Shift+T</kbd>를 쓰세요. 보조 키는 이 연습장에서 정한 것이라, 실제 ADS에서는 <kbd>Ctrl+R</kbd> · <kbd>F5</kbd>를 씁니다.</p></section>
           <section class="panel"><h2>이 해석기의 범위</h2>
             <ul class="plain">
-              <li><b>선형 소자 전용</b>입니다: R, L, C, 전압원(V_DC, V_AC, VtPulse, VtStep, VtSine, VtPRBS), 전류원(I_DC, I_AC, ItPulse, ItPWL), Term, 이상 선로(TLIN, TLINP, CLIN), 마이크로스트립(MLIN, MCLIN), S-파라미터 블록(S2P). 다이오드·트랜지스터와 IBIS 버퍼 모델은 없으므로, 드라이버는 전압원 + 출력저항으로, 칩의 부하 전류는 전류원으로 흉내 냅니다.</li>
+              <li><b>선형 소자 전용</b>입니다: R, L, C, 전압원(V_DC, V_AC, VtPulse, VtStep, VtSine, VtPRBS), 전류원(I_DC, I_AC, ItPulse, ItPWL), Term, 이상 선로(TLIN, TLINP, CLIN), 마이크로스트립(MLIN, MCLIN), 스트립라인(SLIN), S-파라미터 블록(S2P). 다이오드·트랜지스터와 IBIS 버퍼 모델은 없으므로, 드라이버는 전압원 + 출력저항으로, 칩의 부하 전류는 전류원으로 흉내 냅니다.</li>
               <li><b>S2P</b>는 이 도구에 들어 있는 예제 채널과, 실습실 2에서 지금 만든 채널(<code>lab2_channel.s2p</code>)을 불러옵니다. 자신의 Touchstone 파일을 쓰려면 실습실 2에서 소자 종류를 “S-파라미터 파일 (.s2p)”로 골라 파일을 불러온 뒤, 여기서 <code>lab2_channel.s2p</code>를 고릅니다. 4포트(.s4p)는 아직 지원하지 않습니다.</li>
               <li><b>VtPRBS</b>는 PRBS7(127비트) 고정이고 Seed(1~127)는 시작 위치만 바꿉니다. 실제 ADS의 VtPRBS는 레지스터 길이·탭을 따로 정합니다.</li>
-              <li><b>MLIN</b>은 해석식, <b>MCLIN</b>은 실습실 1과 같은 2D 필드솔버로 Ze·Zo와 모드별 속도를 구합니다(처음 한 번 0.1~1초).</li>
+              <li><b>MLIN</b>과 <b>SLIN</b>은 해석식으로 폭 W에서 Z0를 구해 소자 아래 괄호에 적습니다(SLIN은 도체가 두 접지면 한가운데 있는 구조). 폭이 바뀌는 계단 자체의 기생 성분은 넣지 않았습니다. <b>MCLIN</b>은 실습실 1과 같은 2D 필드솔버로 Ze·Zo와 모드별 속도를 구합니다(처음 한 번 0.1~1초).</li>
               <li><b>Tran</b>은 신호원을 주기 파형으로 보고 주파수별 해를 겹치는 방식입니다(해석 구간은 StopTime의 두 배, 시간 점은 최대 32768개). 손실이 전혀 없는 LC나 종단 없는 선로처럼 울림이 가라앉지 않는 회로는 파형 앞부분에 잔물결이 남습니다.</li>
               <li><b>EYE</b>는 Tran 파형의 처음 2 UI를 버리고 2 UI 폭으로 접은 그림입니다. 높이는 EYE 가운데(±0.05 UI), 교차점 퍼짐은 중간 전압을 지나는 시각의 최대−최소입니다. 무작위 지터와 BER 외삽은 실습실 2에서 다룹니다.</li>
               <li>값은 <code>50 Ohm</code>, <code>2.2 pF</code>, <code>1 GHz</code>, <code>100 psec</code>, <code>5 mm</code>처럼 단위를 붙여 쓰고, VAR 변수와 수식도 쓸 수 있습니다.</li>
@@ -1027,7 +1034,7 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="./app.js?v=0e9a8aaf2d"></script>
+<script src="./app.js?v=1c35dc1cb0"></script>
 <script>
 (function () {
   var THEME_KEY = 'frame_launcher_theme';
